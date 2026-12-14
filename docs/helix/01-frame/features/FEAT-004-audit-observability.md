@@ -26,14 +26,14 @@ ddx:
 
 ## Overview
 
-Every session leaves a complete audit record the firm owns: who acted, on which
-matter, with which workflow, model and tools, and what was refused. The record is the
+Every session leaves a complete audit record the organization owns: who acted, on which
+engagement, with which workflow, model and tools, and what was refused. The record is the
 joined OpenTelemetry trace across Quoin, the model gateway and tool servers, and it
-carries no matter content.
+carries no engagement content.
 
 ## Ideal Future State
 
-A risk reviewer queries by matter and sees each session, each tool call and each
+A risk reviewer queries by engagement and sees each session, each tool call and each
 refusal with its reason, the workflow version and model alias. A completeness check
 runs nightly and lists no gaps. When the export path fails, readiness says so.
 
@@ -58,13 +58,13 @@ runs nightly and lists no gaps. When the export path fails, readiness says so.
   and denial capture (batten CONTRACT-036, Proposed); browser OTLP relay.
 - **Tether mechanism**: correlation ids and attempt records.
 - **Quoin policy and content**: which events are audited and with which attributes
-  (matter, workflow version, persona kind); the completeness check; the gateway
+  (engagement, workflow version, persona kind); the completeness check; the gateway
   inference-table read (ADR-010).
 
 ## Requirements
 
 #### Record
-- **AUD-01**: Each session's record must hold principal, persona kind, session, matter
+- **AUD-01**: Each session's record must hold principal, persona kind, session, engagement
   when present, workflow and version, model alias, every tool call, every retrieval
   and every authorization decision. (FR-21)
 - **AUD-02**: Denials must be recorded with their typed reason. (FR-21)
@@ -72,7 +72,7 @@ runs nightly and lists no gaps. When the export path fails, readiness says so.
   (FR-22)
 
 #### Query
-- **AUD-04**: The record must be queryable by session, person, matter, workflow and
+- **AUD-04**: The record must be queryable by session, person, engagement, workflow and
   refusal reason. (FR-23)
 
 #### Join
@@ -93,7 +93,7 @@ None yet.
 
 ## Acceptance Criteria
 
-- A turn that reads a document yields records with tool, matter, decision and model
+- A turn that reads a document yields records with tool, engagement, decision and model
   alias, and a search for a sentinel string from the document finds nothing.
 - A denial frame carries code and app attributes and no document text.
 - The completeness check flags a session with a deliberately dropped tool record.

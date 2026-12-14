@@ -27,7 +27,7 @@ ddx:
 ## Overview
 
 Each tool the model can call is a declared batten operation: validated, authorized,
-matter-checked and audited on the same path as any other call. Tools that need a
+engagement-checked and audited on the same path as any other call. Tools that need a
 person's approval pause the turn until the person approves, narrows or rejects.
 
 ## Ideal Future State

@@ -27,16 +27,16 @@ ddx:
 ## Overview
 
 A session is one conversation between one person and the workflows Quoin runs for
-them, on at most one matter. This feature makes sessions durable, private to their
+them, on at most one engagement. This feature makes sessions durable, private to their
 owner and serial, and makes each turn stream and stay followable. It realizes PRD
 FR-1–8 on Tether's engine and journal, bound by batten.
 
 ## Ideal Future State
 
-A fee-earner types a request and sees the answer grow, with each tool call shown as it
+An analyst types a request and sees the answer grow, with each tool call shown as it
 runs. They reload the page mid-turn and the turn completes without repeated text. A
 second tab follows the same turn. After a redeploy the session is still in the list,
-grouped by matter. A colleague who guesses the session id sees "not found".
+grouped by engagement. A colleague who guesses the session id sees "not found".
 
 ## Problem Statement
 
@@ -49,7 +49,7 @@ grouped by matter. A colleague who guesses the session id sees "not found".
 ## Traceability
 
 - praxis FEAT-001 Governed sessions (Start, Lifecycle, Organize, Ownership,
-  Concurrency, Windows areas); praxis ADR-020 (conversation needs no matter), ADR-049
+  Concurrency, Windows areas); praxis ADR-020 (conversation needs no engagement), ADR-049
   (turn events followed by any window).
 - praxis modules: `praxis/harness.py`, `turn_loop.py`, `step_budget.py`,
   `postgres_sessions.py`, `stream_routes.py`, `watch_routes.py` (praxis-harness
@@ -70,7 +70,7 @@ grouped by matter. A colleague who guesses the session id sees "not found".
 
 | Area | User question | Responsibility |
 |------|---------------|----------------|
-| Start | Can I just ask? | Accept a request with no workflow or matter chosen. |
+| Start | Can I just ask? | Accept a request with no workflow or engagement chosen. |
 | Lifecycle | Is my session still there? | Durable session, history, close. |
 | Ownership | Is it mine alone? | Owner-only reads and turns. |
 | Concurrency | What if I send twice? | One turn per session across instances. |
@@ -82,7 +82,7 @@ grouped by matter. A colleague who guesses the session id sees "not found".
 ### Functional Requirements by Area
 
 #### Start
-- **SES-01**: The system must accept a request with no workflow and no matter set and
+- **SES-01**: The system must accept a request with no workflow and no engagement set and
   must never disable input while no turn runs. (FR-1)
 
 #### Lifecycle
@@ -108,7 +108,7 @@ grouped by matter. A colleague who guesses the session id sees "not found".
 
 #### Organize
 - **SES-10**: A person must be able to name and tag sessions and list them by recency,
-  matter, tag and workflow; naming and tags change no permissions. (FR-8)
+  engagement, tag and workflow; naming and tags change no permissions. (FR-8)
 
 ### Non-Functional Requirements
 
@@ -148,7 +148,7 @@ None yet. The acceptance criteria below stand in until stories exist.
 
 ## Out of Scope
 
-- Session sharing between people. Matter rules (FEAT-002). Voice dictation (parity
+- Session sharing between people. Engagement rules (FEAT-002). Voice dictation (parity
   disposition in SD-001).
 
 ## Open Questions

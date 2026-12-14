@@ -30,15 +30,15 @@ Depends on: batten ADR-024 (group admission, Proposed); batten roster roles and 
 ## Problem
 
 praxis separates the persona from the Databricks login (praxis ADR-029): a persona id, a kind
-(attorney, paralegal and other firm kinds), a picker, a mapping from groups to kinds, a
-runtime-editable identity map with an admin UI, and a timekeeper link (praxis-harness origin/main
+(organization-defined kinds such as analyst, lead and reviewer), a picker, a mapping from groups to kinds, a
+runtime-editable identity map with an admin UI, and a staff-directory identifier (praxis-harness origin/main
 9ac842eb, `praxis/persona.py`, `praxis/persona_groups.py`). batten has roster roles and
-`groupRoles`, but no persona, no switching and no runtime-editable map. Persona kinds are firm
-content and fail ADR-003's non-legal test.
+`groupRoles`, but no persona, no switching and no runtime-editable map. Persona kinds are organization
+content and fail ADR-003's neutral-app test.
 
 ## Decision
 
-1. Persona is a Quoin UMF record (`Person`: persona id, login, kind, timekeeper), with the
+1. Persona is a Quoin UMF record (`Person`: persona id, login, kind, staff-directory identifier), with the
    identity map and admin operations in Quoin.
 2. batten supplies the verified login, admission by group, and roles. Quoin maps a login to a
    persona and a persona kind to the batten roles it may use.
@@ -50,7 +50,7 @@ content and fail ADR-003's non-legal test.
 ## Why We Chose This
 
 ### Over persona as a batten identity concept
-Kinds, the timekeeper link and the firm's group mapping are legal content; a support desk would
+Kinds, the staff-directory identifier and the organization's group mapping are domain content; a support desk would
 not use them. batten already has the generic parts (roles, groups).
 
 ### Over roles only, no persona
@@ -59,7 +59,7 @@ editable map without a redeploy.
 
 ## Consequences
 
-**Good**: batten stays free of firm kinds; the admin can edit the map at runtime.
+**Good**: batten stays free of organization kinds; the admin can edit the map at runtime.
 
 **Trade-offs**: two layers to keep consistent (login roles and persona kind); a narrowing request
 must exist in batten before switching ships.

@@ -45,7 +45,7 @@ public host API (batten CONTRACT-001) and the capability contracts the architect
 1. Quoin builds no host, identity parser, PDP mechanism, ledger, secret store, job queue,
    scheduler, packaging tool, worker sandbox or frame transport of its own.
 2. Where batten lacks a mechanism Quoin needs, the gap is closed by a batten record that passes
-   the non-legal test (ADR-003), not by Quoin code. Interim Quoin code is allowed only where
+   the neutral-app test (ADR-003), not by Quoin code. Interim Quoin code is allowed only where
    ADR-007 names an interim rule.
 3. Quoin runs on two batten host profiles: the local host for development and the prototype,
    and the `embedded` profile on Databricks for production (ADR-005).
@@ -66,15 +66,15 @@ capabilities (ADR-005).
 ## Consequences
 
 **Good**: identity, ledger, secrets, operations, stores and jobs are qualified once in batten.
-Quoin's code shrinks to legal policy and content.
+Quoin's code shrinks to domain policy and content.
 
 **Trade-offs**: Quoin's schedule depends on batten records that are Proposed (ADR-022..030,
-CONTRACT-031..045). Batten's acceptance criteria and non-legal test gate features Quoin wants.
+CONTRACT-031..045). Batten's acceptance criteria and neutral-app test gate features Quoin wants.
 
 **Drift signals to watch**:
 - a Quoin module that parses proxy headers, signs tokens or keeps its own queue;
 - a Quoin operation reachable without passing the batten gate;
-- a batten change request that names a matter, wall or persona kind.
+- a batten change request that names an engagement, exclusion or persona kind.
 
 ## Assumptions
 

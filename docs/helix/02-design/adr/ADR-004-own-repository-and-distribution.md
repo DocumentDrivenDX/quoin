@@ -23,7 +23,7 @@ Proposed for the distribution name.
 
 ## Problem
 
-The plan's prototype needs a home for the legal app (matter-query) that runs on batten wheels.
+The plan's prototype needs a home for the domain app (engagement-qa) that runs on batten wheels.
 Options were a new repository, a package inside praxis-harness, or batten `examples/`
 (plan C.2). The repository will be public (OR-5).
 
@@ -39,11 +39,11 @@ Options were a new repository, a package inside praxis-harness, or batten `examp
 ## Why We Chose This
 
 ### Over batten `examples/`
-It puts legal vocabulary in batten's tree and CI, against ADR-003 refinement 4. batten proves
+It puts domain vocabulary in batten's tree and CI, against ADR-003 refinement 4. batten proves
 mechanism with `examples/doc-desk` instead.
 
 ### Over a package inside praxis-harness
-praxis-harness carries firm-specific material and history that cannot be published. A clean
+praxis-harness carries organization-specific material and history that cannot be published. A clean
 repository meets OR-5 from the first commit and makes the retirement of praxis code explicit
 rather than incremental edits in place.
 
@@ -56,7 +56,7 @@ Tether wheels, which tests the public surface.
 between. Praxis history and its eval provenance stay in praxis-harness; copies record the source
 commit (plan B.4, risk 4).
 
-**Drift signals to watch**: a path dependency on a sibling checkout; a firm name, matter name or
+**Drift signals to watch**: a path dependency on a sibling checkout; an organization name, engagement name or
 non-fabricated record in a commit.
 
 ## Open questions

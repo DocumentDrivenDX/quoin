@@ -32,7 +32,7 @@ praxis owns its clock (praxis ADR-087): a `databricks` driver for job-compute wo
 driver, an in-app tick over the Lakebase queue. Person-acting schedules must use the in-app
 driver, because Databricks cannot re-check the subject before a run; the run uses `SET ROLE` to
 the person's role (praxis ADR-083 key point 15; praxis-harness origin/main 9ac842eb,
-`praxis/plugin_job_identity.py`). Court-opinion monitoring (FEAT-014) and person-acting jobs
+`praxis/plugin_job_identity.py`). Topic watch (FEAT-014) and person-acting jobs
 (FEAT-015) depend on this.
 
 batten ADR-018 decision 2 says batten runs no clock on Databricks Apps. batten ADR-027 proposes

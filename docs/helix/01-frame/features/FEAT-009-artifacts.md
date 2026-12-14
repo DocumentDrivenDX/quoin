@@ -28,12 +28,12 @@ ddx:
 
 An artifact is a document the model writes for the person to read, keep and revise,
 shown in a pane beside the transcript. Quoin holds its text and versions, scopes it
-to the session and matter, and renders it so nothing the model wrote can make the
+to the session and engagement, and renders it so nothing the model wrote can make the
 browser reach an address the model chose.
 
 ## Ideal Future State
 
-A fee-earner asks for a first-draft memo on a fabricated matter. A pane opens with
+An analyst asks for a first-draft memo on a fabricated engagement. A pane opens with
 version 1. They ask for a shorter second section and see version 2, with version 1
 one click away. A link in the memo shows its address and asks before opening.
 
@@ -65,7 +65,7 @@ one click away. A link in the memo shows its address and asks before opening.
 - **ART-01**: The model must be able to create an artifact and revise it into a new
   version through gated tools. (FR-51)
 - **ART-02**: Artifacts must be readable only within their session by its owner and
-  under its matter. (FR-52)
+  under its engagement. (FR-52)
 - **ART-03**: Artifact text must not appear in the audit record. (FR-52)
 - **ART-04**: Rendering must make no request to an address from model output; links
   must show their address and confirm. (FR-53)

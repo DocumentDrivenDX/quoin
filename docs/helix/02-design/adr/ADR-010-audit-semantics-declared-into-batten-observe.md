@@ -38,9 +38,9 @@ trace propagation, no domain attributes, and denials without their code.
 
 1. **The record** is the OTel trace, exported over OTLP by batten (CONTRACT-036) and joined by
    W3C `traceparent` with the model gateway's trace. Model calls run as the person in production
-   (batten ADR-023, CONTRACT-037), so the gateway attributes spend and content to the attorney.
+   (batten ADR-023, CONTRACT-037), so the gateway attributes spend and content to the professional.
 2. **Quoin declares** its attributes into CONTRACT-036 slots (emitted as `app.<id>`): at least
-   `matter`, `workflow`, `workflow_version` and `persona_kind`, and its event kinds. batten chooses
+   `engagement`, `workflow`, `workflow_version` and `persona_kind`, and its event kinds. batten chooses
    what is required; Quoin chooses which domain facts are recorded.
 3. **Every denial** is captured with its code (host or Quoin reason, ADR-006).
 4. **No content in audit**: no document text, prompt text or model output in frames or
@@ -59,7 +59,7 @@ time-tracker's App disk is not durable either).
 
 ## Consequences
 
-**Good**: one record that spans Quoin, batten and the gateway; batten never names a matter.
+**Good**: one record that spans Quoin, batten and the gateway; batten never names an engagement.
 
 **Trade-offs**: the record lives in the operator's collector; retention and query are outside
 Quoin and batten. Attribute values are capped (default 64 characters, ceiling 256).

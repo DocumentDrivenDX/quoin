@@ -32,8 +32,8 @@ job acting for a person re-checks that person's authority when it fires.
 
 ## Ideal Future State
 
-A fee-earner schedules a weekly matter summary and confirms it. Each week it runs as
-them; if they have left the matter team, the run is refused and recorded. An operator
+An analyst schedules a weekly engagement summary and confirms it. Each week it runs as
+them; if they have left the engagement team, the run is refused and recorded. An operator
 sees every job's history and the limits that applied.
 
 ## Problem Statement
@@ -87,7 +87,7 @@ None yet.
 ## Acceptance Criteria
 
 - Killing a worker mid-run leads to a retried run on another instance.
-- A person removed from a matter team causes their scheduled run to be refused.
+- A person removed from an engagement team causes their scheduled run to be refused.
 
 ## Edge Cases and Error Handling
 

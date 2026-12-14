@@ -45,7 +45,7 @@ result names the workflow version and commit.
 ## Traceability
 
 - praxis FEAT-002 (Authoring and evals); `plugins/*/evals.jsonl` format (`input`,
-  `checks`, `matter`, `needs_model`, `attachments`).
+  `checks`, `engagement`, `needs_model`, `attachments`).
 - praxis modules: `graders.py`, `workflow_evals.py`, `demo_model.py` (praxis-harness
   origin/main 9ac842eb).
 - Owner requirements: OR-1, OR-4.
@@ -54,7 +54,7 @@ result names the workflow version and commit.
 
 - **batten mechanism**: none (testing helpers are a batten roadmap item).
 - **Tether mechanism**: eval runner and graders over praxis's JSONL format (plan K12).
-- **Quoin policy and content**: suites, fabricated matters, cassettes, demo-model
+- **Quoin policy and content**: suites, fabricated engagements, cassettes, demo-model
   rules.
 
 ## Requirements
@@ -77,7 +77,7 @@ None yet.
 
 ## Acceptance Criteria
 
-- matter-query suite: four cases pass on the replay double; one is skipped as
+- engagement-qa suite: four cases pass on the replay double; one is skipped as
   `needs_model`.
 - A deliberately broken prompt makes a case fail with a named check.
 

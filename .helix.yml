@@ -3,6 +3,6 @@ flows:
     root: docs/helix/
 handling:
   never_publish:
-    - credentials, tokens, client or firm names, or operational data
+    - credentials, tokens, client or organization names, or operational data
   patterns:
     - '(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----'

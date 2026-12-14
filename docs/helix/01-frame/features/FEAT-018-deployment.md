@@ -34,7 +34,7 @@ supplies embedded capabilities, readiness registry, migrations and drain.
 ## Ideal Future State
 
 A developer clones the repository, runs one command and has Quoin on a local
-PostgreSQL host with fabricated people and matters. A release deploys to Databricks
+PostgreSQL host with fabricated people and engagements. A release deploys to Databricks
 from CI after migrations run under a provisioning identity; readiness reports the
 model, tool-server and database probes.
 

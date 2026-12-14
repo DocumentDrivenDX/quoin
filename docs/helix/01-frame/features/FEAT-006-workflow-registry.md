@@ -43,7 +43,7 @@ declaration is refused with a reason and the previous version stays on the menu.
   `evals.jsonl`), routes by model, resolves workflow states and loads skills in its
   own harness.
 - **Pain points**: The declaration format and its hooks are generic agent mechanism
-  owned by one legal app.
+  owned by one domain app.
 - **Desired outcome**: batten's agent profile declaration, consumed by Tether, filled
   with Quoin's values.
 
@@ -58,7 +58,7 @@ declaration is refused with a reason and the previous version stays on the menu.
 
 ## Ownership
 
-- **batten mechanism**: agent profile declaration (batten CONTRACT-039, Proposed);
+- **batten mechanism**: agent profile declaration (batten CONTRACT-033, Proposed);
   composition and packaging of the unit (batten CONTRACT-003; ADR-007).
 - **Tether mechanism**: `prompt_section` and `hidden_tools` hooks, skills provider,
   `ResultGuard` for the scan, auxiliary profiles for routing and naming.
@@ -81,8 +81,8 @@ declaration is refused with a reason and the previous version stays on the menu.
 - **WFL-02**: Declarations must carry no credential; a key or value shaped like one
   must be refused naming the key path, never the value. (FR-32)
 - **WFL-03**: A session must keep the workflow version it started with. (FR-33)
-- **WFL-04**: A workflow must declare its scope context (`matter`, fixed or growing);
-  a workflow pinning a matter tool without it must be treated as fixed `matter`.
+- **WFL-04**: A workflow must declare its scope context (`engagement`, fixed or growing);
+  a workflow pinning an engagement tool without it must be treated as fixed `engagement`.
   (FR-39)
 
 #### Routing
@@ -124,12 +124,12 @@ None yet.
 
 ## Constraints and Assumptions
 
-- The prototype uses one agent profile (matter-query) (plan B.1).
+- The prototype uses one agent profile (engagement-qa) (plan B.1).
 
 ## Dependencies
 
 - **Other features**: FEAT-005, FEAT-007, FEAT-016.
-- **External**: batten CONTRACT-039 (Proposed); Tether hooks.
+- **External**: batten CONTRACT-033 (Proposed); Tether hooks.
 
 ## Out of Scope
 

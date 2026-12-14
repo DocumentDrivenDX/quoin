@@ -32,7 +32,7 @@ deterministic doubles. Quoin owns no gateway wire code.
 
 ## Ideal Future State
 
-A fee-earner picks "deep" for a hard question; the call runs as them through the AI
+An analyst picks "deep" for a hard question; the call runs as them through the AI
 Gateway and the gateway's record names them. A plug-in's summarisation call runs as
 the app and is charged to the person's budget. CI runs every turn on a scripted or
 replayed model.

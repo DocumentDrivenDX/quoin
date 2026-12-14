@@ -37,7 +37,7 @@ ddx:
 - It is not a technical design. Exact surfaces belong to batten and Tether contracts. Per-feature
   behaviour belongs to the FEAT specifications.
 - Governing artifacts:
-  - [[quoin.prd]] (OR-1 to OR-6);
+  - [[quoin.prd]] (OR-1 to OR-7);
   - [[ADR-003]] (ownership boundary);
   - [[ADR-007]] (retire the praxis plug-in platform into batten);
   - the plan, batten `docs/helix/plan-praxis-on-batten.md` (draft): sections A.1 to A.6 and B.
@@ -57,17 +57,18 @@ ddx:
 | OR-2 Deploys as a batten app | Hosting CAPs are carried by FEAT-018: local PostgreSQL host for the prototype, `embedded` profile at Stage 3. | Matrix, hosting area | P0 |
 | OR-3 batten stack, not ad hoc | Each duplicated praxis mechanism has the direction →B or B←: identity, ledger, jobs, model, audit export, packaging, workers. | Matrix, direction column | P0 |
 | OR-4 Tether is the loop | Loop, turn lock, events, approvals, graders and the gateway wire have the direction →T. | Matrix, direction column | P0 |
-| OR-5 Open-source-ready | Firm-specific content is dropped (theme tokens). Seed rows stay fabricated. | Drop list | P0 |
-| OR-6 Governance | Authorization, matter entitlement, matter lock and audit CAPs are due at prototype M3 or M8. | Matrix, stage column | P0 |
+| OR-5 Open-source-ready | Organization-specific content is dropped (theme tokens). Seed rows stay fabricated. | Drop list | P0 |
+| OR-6 Governance | Authorization, engagement entitlement, engagement lock and audit CAPs are due at prototype M3 or M8. | Matrix, stage column | P0 |
+| OR-7 General business workflows | praxis's industry-specific workflow CAPs are dropped; the confirm-then-research and monitoring CAPs carry into `company-research` and `topic-watch`, declared as batten CONTRACT-033 agent workflows. | Matrix, workflow areas; drop list | P0 |
 
 ### NFR Impact on Architecture
 
 | NFR | Requirement | Architectural Impact | Design Decision |
 |-----|------------|---------------------|-----------------|
-| Security | Deny by default, typed denials, walls fail closed (OR-6) | Entitlement and decision-point CAPs depend on batten CONTRACT-035 and ADR-024. Quoin supplies the provider and the reason values. | BR-3 |
+| Security | Deny by default, typed denials, exclusions fail closed (OR-6) | Entitlement and decision-point CAPs depend on Quoin's provider behind the batten CONTRACT-033 `authorize` hook (batten did not adopt CONTRACT-035) and on deny by default. Quoin supplies the provider and the reason values. | BR-3 |
 | Auditability | A complete record of every model and tool call (OR-6) | Audit CAPs depend on batten CONTRACT-036 slots. Quoin declares the events and attributes (Quoin ADR-010). | Quoin keeps audit semantics |
 | Maintainability | No second copy of a platform (OR-3) | A capability that batten or Tether will own has no Quoin implementation beyond an interim. | BR-2 |
-| Portability | Public repository (OR-5) | No CAP keeps firm-specific content. | BR-4 |
+| Portability | Public repository (OR-5) | No CAP keeps organization-specific content. | BR-4 |
 
 ## Solution Approaches
 
@@ -77,7 +78,7 @@ ddx:
 **Pros**: Every capability is present on day one, and it is the shortest path to parity on paper.
 **Cons**: The plug-in platform that duplicates batten comes along with it (ADR-089/090,
 CONTRACT-033/034, the SDK), and so does a second agent loop. That breaks OR-3 and OR-4 from the
-start. It also carries the raw-SQL core state, the firm-specific theme and firm text, which
+start. It also carries the raw-SQL core state, the organization-specific theme and organization text, which
 breaks OR-5.
 **Evaluation**: Rejected.
 
@@ -95,7 +96,7 @@ is a library inside it.
 **Description**: Apply plan A.1 and Quoin ADR-003 to each CAP:
 - mechanism goes to batten;
 - agent mechanism goes to Tether;
-- legal policy and content stay in Quoin;
+- domain policy and content stay in Quoin;
 - operator scripts go to tooling.
 
 Each CAP gets a direction from plan A.4 and a stage from plan B and the staged path.
@@ -142,9 +143,9 @@ erDiagram
   appears in the drop list with a reason, and it stays proposed until the owner confirms it.
 - **BR-2** — A CAP owned by batten or Tether has no permanent Quoin implementation. If praxis code
   must run first, it is an interim with an exit stage, as in plan A.4's "interim rule".
-- **BR-3** — A CAP that enforces OR-6 (authorization, entitlement, matter lock, audit) cannot be
+- **BR-3** — A CAP that enforces OR-6 (authorization, entitlement, engagement lock, audit) cannot be
   staged later than the stage where the first workflow that relies on it ships.
-- **BR-4** — No CAP is carried with firm-specific names, text or data. Such content is replaced
+- **BR-4** — No CAP is carried with organization-specific names, text or data. Such content is replaced
   with neutral or fabricated content, or the CAP is dropped.
 - **BR-5** — Direction codes follow plan A.4:
   - **→B**: the praxis piece retires into batten's.
@@ -179,7 +180,7 @@ erDiagram
 ```mermaid
 graph TD
     INV[quoin.inventory.praxis CAP rows] --> M[Parity matrix]
-    PRD[quoin.prd OR-1..OR-6] --> M
+    PRD[quoin.prd OR-1..OR-7] --> M
     ADR3[ADR-003 boundary] --> M
     ADR7[ADR-007 platform retirement] --> M
     M --> S[Per-FEAT summary]
@@ -199,8 +200,8 @@ means after Stage 4, or when the workflow is scheduled.
 
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
-| CAP-001 | Start a session from a request with no matter; conversation needs no matter, matter work does | FEAT-001 | Quoin | batten CONTRACT-033 (Proposed) | keep | prototype M5 | The matter-optional rule is Quoin policy; the session itself is a Tether session. |
-| CAP-002 | Turn loop: model steps, tool calls, stop reasons | FEAT-001 | Tether | Tether CONTRACT-002; batten CONTRACT-033 (Proposed); batten ADR-022 (Proposed) | →T | prototype M5 | Quoin builds no loop (OR-4). praxis keeps its loop only inside embedded mode until matter-query runs on Tether. |
+| CAP-001 | Start a session from a request with no engagement; conversation needs no engagement, engagement work does | FEAT-001 | Quoin | batten CONTRACT-033 (Proposed) | keep | prototype M5 | The engagement-optional rule is Quoin policy; the session itself is a Tether session. |
+| CAP-002 | Turn loop: model steps, tool calls, stop reasons | FEAT-001 | Tether | Tether CONTRACT-002; batten CONTRACT-033 (Proposed); batten ADR-022 (Proposed) | →T | prototype M5 | Quoin builds no loop (OR-4). praxis keeps its loop only inside embedded mode until engagement-qa runs on Tether. |
 | CAP-003 | Per-workflow step budget | FEAT-001 | Tether | Tether CONTRACT-002 (`max_steps`) | →T | prototype M5 | The ceiling per workflow is a Quoin value in the agent profile. |
 | CAP-004 | At most one turn per session across app instances (turn lock) | FEAT-001 | Tether | Tether CONTRACT-003 (fenced per-session lease) | →T | prototype M5 |  |
 | CAP-005 | Streamed turn over server-sent events | FEAT-001 | batten | batten CONTRACT-033 (Proposed) turn route | →T | prototype M6 | Cross-process streaming of provisional text is a Stage 3 gap (sticky routing or a relay). |
@@ -208,7 +209,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-007 | Session state derived by the harness and reported to the UI | FEAT-001 | Quoin | Tether CONTRACT-003 (turn status) | keep | Stage 3 | State names and the derivation are Quoin's; turn status comes from Tether's journal. |
 | CAP-008 | A session is invisible to other principals | FEAT-001 | Quoin | batten ADR-028 (Proposed) UMF row rules | keep | prototype M8 | M8 acceptance: a person cannot read another person's session. |
 | CAP-009 | Close a session, keep its record, resume after a redeploy | FEAT-001 | Quoin | batten ADR-028 (Proposed); Tether CONTRACT-003 | keep | Stage 3 | Session record is a UMF record (Quoin ADR-008); recovery of an interrupted turn is Tether's. |
-| CAP-010 | Session list: find by matter or tag, labels, hide | FEAT-001 | Quoin | batten ADR-028 (Proposed) | keep | Stage 3 |  |
+| CAP-010 | Session list: find by engagement or tag, labels, hide | FEAT-001 | Quoin | batten ADR-028 (Proposed) | keep | Stage 3 |  |
 | CAP-011 | Session facts and composer choices kept beyond a turn and correctable by the person | FEAT-001 | Quoin | batten ADR-028 (Proposed) | keep | Stage 3 |  |
 | CAP-012 | Suggested next message from one gated quick-tier call | FEAT-001 | Tether | Tether auxiliary profiles (designed, no record cited in the plan) | →T | later | Mechanism Tether; prompt text Quoin (plan A.2 table 1). |
 | CAP-013 | Session naming from the first request | FEAT-001 | Tether | Tether auxiliary profiles (designed, no record cited in the plan) | →T | later | Mechanism Tether; prompt text Quoin. |
@@ -226,7 +227,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-020 | Reasoning effort chosen per session | FEAT-005 | batten | batten CONTRACT-031 (Proposed) | →B | prototype M4 |  |
 | CAP-021 | Gateway client: wire format, streaming, transport, error mapping | FEAT-005 | Tether | Tether CONTRACT-001, Tether ADR-013 (Databricks AI Gateway profile); batten CONTRACT-031 (Proposed) | →T | Stage 3 | No third copy. Check request tags and policy-block mapping against Tether ADR-013. |
 | CAP-022 | Model calls run on behalf of the person, with `traceparent` and request tags | FEAT-005 | batten | batten ADR-023 (Proposed); batten CONTRACT-037 (Proposed) | →B | Stage 3 | Out of prototype scope (no OBO locally). |
-| CAP-023 | Model gate: authorize a tier call, record it, lock the matter once sent to a model | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed); Tether scope package (unbuilt) | keep | prototype M5 | The lock rule is Quoin's matter policy; the gate runs inside Tether's policy sequence. |
+| CAP-023 | Model gate: authorize a tier call, record it, lock the engagement once sent to a model | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed); Tether scope package (unbuilt) | keep | prototype M5 | The lock rule is Quoin's engagement policy; the gate runs inside Tether's policy sequence. |
 | CAP-024 | Plugin model port: calls as the app with a per-person budget | FEAT-005 | batten | batten CONTRACT-031 (Proposed); batten ADR-023 (Proposed) | →B | Stage 4 |  |
 | CAP-025 | Deterministic demo model for offline runs | FEAT-016 | Tether | Tether `ScriptedModel`, `ReplayModel` | →T | prototype M7 | Port the demo model's rules into scripted doubles and cassettes (plan B.4 risk 3). |
 | CAP-026 | Gateway inference-table reads joined to the session record | FEAT-004 | Quoin | batten CONTRACT-017 (exists, v2 amendment Proposed); Tether correlation ids | keep | Stage 3 | The UC read is Quoin's over batten governed data. |
@@ -236,7 +237,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
 | CAP-027 | Tool execution with typed results through the harness gate pipeline | FEAT-007 | batten | batten CONTRACT-032 (Proposed); Tether CONTRACT-002 gate sequence | →B | prototype M4 | Tools are batten operations; validation, permission and audit come from `Host.invoke`. |
-| CAP-028 | Typed denials returned to the model, with a denial threshold | FEAT-007 | batten | batten CONTRACT-035 (Proposed); batten CONTRACT-032 (Proposed) | →B | prototype M4 | Reason vocabulary is a batten slot; `ethical_wall` and `outside_session_matter` are Quoin values. Keep praxis's `denied:` prefix for graders (plan B.4 risk 4). |
+| CAP-028 | Typed denials returned to the model, with a denial threshold | FEAT-007 | batten | batten CONTRACT-035 (Proposed); batten CONTRACT-032 (Proposed) | →B | prototype M4 | Reason vocabulary is a batten slot; `exclusion` and `outside_session_engagement` are Quoin values. Keep praxis's `denied:` prefix for graders (plan B.4 risk 4). |
 | CAP-029 | A person approves a tool call before it runs, seeing what will be held; narrowed arguments | FEAT-007 | Tether | Tether CONTRACT-002 §9 (`ArgumentTransform`) | →T | Stage 4 | Confirmation wording is Quoin's. Plan gap Q8: per-call approval versus operator ledger. |
 | CAP-030 | Administrator tool policy for everyone | FEAT-007 | batten | batten CONTRACT-027 (exists, ledger) | →B | Stage 3 |  |
 | CAP-031 | Tool results scanned for prompt injection before the model sees them | FEAT-006 | Tether | Tether `ResultGuard` port (exists) | →T | Stage 3 | Rule list is Quoin content. |
@@ -255,19 +256,19 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-039 | A plugin brings its own tool server, run only when approved | FEAT-008 | batten | batten CONTRACT-045 (Proposed); batten CONTRACT-027 (exists, ledger) | B← | Stage 4 |  |
 | CAP-040 | Namespace sandbox for tool servers inside a Databricks Apps container | FEAT-008 | batten | batten CONTRACT-045 (Proposed); batten ADR-030 (Proposed) | B← | Stage 4 |  |
 | CAP-041 | Stdio MCP servers exist only in the local dev host; deployed praxis stays a client | FEAT-008 | batten | batten CONTRACT-045 (Proposed) | →B | Stage 4 | The dev-only rule becomes a batten workers rule; no Quoin code. |
-| CAP-042 | An operator lists a plugin tool as firm-wide so it runs without a matter | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed) (`resource_required` exemption) | keep | later |  |
+| CAP-042 | An operator lists a plugin tool as organization-wide so it runs without an engagement | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed) (`resource_required` exemption) | keep | later |  |
 
 ### Workflows and registry
 
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
-| CAP-043 | Workflow declared as a manifest in a registry source, with a schema version | FEAT-006 | batten | batten CONTRACT-039 (Proposed) agent profile | →B | prototype M5 | Profile shape is batten's; every value (prompt, tools, tier, states) is Quoin content. |
-| CAP-044 | An open session keeps its pinned workflow version | FEAT-006 | Quoin | batten CONTRACT-039 (Proposed) | keep | Stage 3 |  |
-| CAP-045 | Default workflow as the front door; a person can request a workflow that does not exist | FEAT-006 | Quoin | batten CONTRACT-039 (Proposed) | keep | later |  |
+| CAP-043 | Workflow declared as a manifest in a registry source, with a schema version | FEAT-006 | batten | batten CONTRACT-033 (Proposed) agent profile | →B | prototype M5 | Profile shape is batten's; every value (prompt, tools, tier, states) is Quoin content. |
+| CAP-044 | An open session keeps its pinned workflow version | FEAT-006 | Quoin | batten CONTRACT-033 (Proposed) | keep | Stage 3 |  |
+| CAP-045 | Default workflow as the front door; a person can request a workflow that does not exist | FEAT-006 | Quoin | batten CONTRACT-033 (Proposed) | keep | later |  |
 | CAP-046 | Routing picks the workflow from the request and offers a switch | FEAT-006 | Quoin | batten CONTRACT-031 (Proposed) | keep | later |  |
 | CAP-047 | Workflow menu and catalog | FEAT-006 | Quoin | none | keep | later |  |
-| CAP-048 | Workflow states over what the session holds, resolved each model step | FEAT-006 | Tether | Tether `prompt_section`, `hidden_tools` hooks; batten CONTRACT-039 (Proposed) | →T | later | Mechanism Tether; facts and states Quoin. Plan C8 asks whether states stay in the profile. |
-| CAP-049 | Workflow inputs and getting-started opens | FEAT-006 | Quoin | batten CONTRACT-039 (Proposed) | keep | later |  |
+| CAP-048 | Workflow states over what the session holds, resolved each model step | FEAT-006 | Tether | Tether `prompt_section`, `hidden_tools` hooks; batten CONTRACT-033 (Proposed) | →T | later | Mechanism Tether; facts and states Quoin. Plan C8 asks whether states stay in the profile. |
+| CAP-049 | Workflow inputs and getting-started opens | FEAT-006 | Quoin | batten CONTRACT-033 (Proposed) | keep | later |  |
 | CAP-050 | Skills: digest-pinned text a workflow binds and the model loads through a gated tool | FEAT-006 | Tether | Tether skills provider (designed, no record cited in the plan) | →T | later | Skill text is Quoin content. |
 | CAP-051 | Plugin author checks: validate, eval, scaffold, schema | FEAT-016 | tooling | batten `batten.packaging` (ROADMAP) | B← | Stage 4 |  |
 
@@ -280,20 +281,20 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-054 | Workspace directory lookup for details the proxy headers lack | FEAT-003 | batten | batten Databricks identity provider (exists, SCIM) | →B | Stage 3 |  |
 | CAP-055 | Persona separate from the login, with kinds and a picker | FEAT-003 | Quoin | batten roles and groups (exist) | keep | Stage 3 | Quoin ADR-009. Persona switching is out of prototype scope. |
 | CAP-056 | Groups mapped to persona kinds | FEAT-003 | Quoin | batten ADR-024 (Proposed) group admission | keep | Stage 3 |  |
-| CAP-057 | Administrator-editable identity map with timekeeper link | FEAT-003 | Quoin | batten ADR-028 (Proposed) | keep | Stage 3 |  |
+| CAP-057 | Administrator-editable identity map with staff-directory identifier | FEAT-003 | Quoin | batten ADR-028 (Proposed) | keep | Stage 3 |  |
 | CAP-058 | A person sees who praxis thinks they are | FEAT-003 | Quoin | batten `RequestGate` (exists) | keep | Stage 3 |  |
 | CAP-059 | One deny-by-default decision point with typed reasons | FEAT-003 | batten | batten ADR-024 (Proposed); batten CONTRACT-035 (Proposed) | →B | prototype M3 | batten host allows every operation when no grants are declared today; K5 test must fail if that returns. |
-| CAP-060 | Hohfeld per-module grant model in its own database, reached as the person | FEAT-010 | Quoin | batten CONTRACT-018 (exists, graph data); batten CONTRACT-035 (Proposed) | keep | later | Possibly a second CONTRACT-035 provider (plan A.2 table 2). |
+| CAP-060 | Per-module grant model in its own database, reached as the person | FEAT-010 | Quoin | batten CONTRACT-018 (exists, graph data); batten CONTRACT-035 (Proposed) | keep | later | Possibly a second CONTRACT-035 provider (plan A.2 table 2). |
 
-### Matters and entitlements
+### Engagements and entitlements
 
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
-| CAP-061 | Matter taken from the request when it names an entitled matter | FEAT-002 | Quoin | none | keep | prototype M8 |  |
-| CAP-062 | Matter entitlement: team minus ethical walls, fail closed | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed); batten ADR-028 (Proposed) `related` rule | keep | prototype M8 | Quoin provider on the batten port plus a materialized access table as backstop (Quoin ADR-006). |
-| CAP-063 | Matter lock: a session keeps its matter once a model has worked under it | FEAT-002 | Quoin | Tether scope package (unbuilt) or batten kind registry | keep | prototype M8 | Mechanism generic; kind `matter` and its rules Quoin (plan A.2 table 1). |
+| CAP-061 | Engagement taken from the request when it names an entitled engagement | FEAT-002 | Quoin | none | keep | prototype M8 |  |
+| CAP-062 | Engagement entitlement: team minus exclusions, fail closed | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed); batten ADR-028 (Proposed) `related` rule | keep | prototype M8 | Quoin provider on the batten port plus a materialized access table as backstop (Quoin ADR-006). |
+| CAP-063 | Engagement lock: a session keeps its engagement once a model has worked under it | FEAT-002 | Quoin | Tether scope package (unbuilt) or batten kind registry | keep | prototype M8 | Mechanism generic; kind `engagement` and its rules Quoin (plan A.2 table 1). |
 | CAP-064 | Dataset rows governed by Unity Catalog policies on governed tags through one identity table | FEAT-002 | Quoin | batten CONTRACT-017 (exists; grants and policy report Proposed) | keep | Stage 3 | Administration is Quoin plus infrastructure; batten adds only a report. |
-| CAP-065 | Matter close, retention and legal hold | FEAT-002 | Quoin | none | keep | later |  |
+| CAP-065 | Engagement close, retention and hold | FEAT-002 | Quoin | none | keep | later |  |
 
 ### Audit and tracing
 
@@ -302,7 +303,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-066 | Audit record: one entry per step and per gate decision, as OpenTelemetry spans | FEAT-004 | Quoin | batten CONTRACT-036 (Proposed) app attributes and denial capture | keep | prototype M3 | Which events and attributes are Quoin's (Quoin ADR-010); the slots are batten's. |
 | CAP-067 | Trace export joined with the model gateway collector by `traceparent` | FEAT-004 | batten | batten CONTRACT-036 (Proposed) OTLP and propagation | →B | Stage 3 |  |
 | CAP-068 | Browser spans reach the collector through the app | FEAT-004 | batten | batten CONTRACT-036 (Proposed) browser relay | →B | Stage 3 |  |
-| CAP-069 | Audit spans name the client through the matter | FEAT-004 | Quoin | batten CONTRACT-036 (Proposed) | keep | prototype M3 |  |
+| CAP-069 | Audit spans name the client through the engagement | FEAT-004 | Quoin | batten CONTRACT-036 (Proposed) | keep | prototype M3 |  |
 | CAP-070 | Session record the owner reads: model and tool calls with time, tokens, cost and the gateway row | FEAT-004 | Quoin | Tether CONTRACT-003 (journal); batten CONTRACT-036 (Proposed) | keep | Stage 3 |  |
 | CAP-071 | Plugin audit and telemetry registry | FEAT-004 | batten | batten CONTRACT-036 (Proposed) | →B | Stage 4 |  |
 | CAP-072 | Report of what Unity Catalog enforces on the attachment chunk table | FEAT-011 | Quoin | batten CONTRACT-017 grants and policy report (Proposed) | keep | later |  |
@@ -315,15 +316,15 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-074 | An artifact saved as a PDF | FEAT-009 | Quoin | batten CONTRACT-043 (Proposed) single-use downloads | keep | later |  |
 | CAP-075 | PDF viewer with stored highlights and annotations | FEAT-017 | Quoin | batten ADR-028 (Proposed) | keep | later |  |
 
-### Firm context on UMF
+### Organization context on UMF
 
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
-| CAP-076 | Firm context as UMF's legal pack, unchanged, in a fabricated data plugin providing `praxis.firm-context@1` | FEAT-010 | Quoin | batten ADR-028 (Proposed); UMF legal pack | keep | prototype M8 | Seed for M8 comes from these fabricated rows. |
-| CAP-077 | Dataset component: a plugin provides governed tables and matter-bound statements | FEAT-010 | batten | batten CONTRACT-017 v2 named statements (Proposed amendment) | →B | Stage 3 | Which parameter is required (`:matter`) is Quoin's. |
-| CAP-078 | Legal example tables generated and loaded by a workspace job | FEAT-010 | tooling | none | keep | later |  |
-| CAP-079 | Use-case inventory and catalog page read from Hohfeld | FEAT-010 | Quoin | batten CONTRACT-018 (exists, graph data) | keep | later |  |
-| CAP-080 | Hohfeld console for engineer and administrator personas | FEAT-010 | Quoin | batten CONTRACT-018 (exists) | keep | later |  |
+| CAP-076 | Organization context as UMF's domain pack, unchanged, in a fabricated data plugin providing praxis's organization-context contract | FEAT-010 | Quoin | batten ADR-028 (Proposed); UMF domain pack | keep | prototype M8 | Seed for M8 comes from these fabricated rows. |
+| CAP-077 | Dataset component: a plugin provides governed tables and engagement-bound statements | FEAT-010 | batten | batten CONTRACT-017 v2 named statements (Proposed amendment) | →B | Stage 3 | Which parameter is required (`:engagement`) is Quoin's. |
+| CAP-078 | Example tables generated and loaded by a workspace job | FEAT-010 | tooling | none | keep | later |  |
+| CAP-079 | Use-case inventory and catalog page read from the grant model | FEAT-010 | Quoin | batten CONTRACT-018 (exists, graph data) | keep | later |  |
+| CAP-080 | Grant console for engineer and administrator personas | FEAT-010 | Quoin | batten CONTRACT-018 (exists) | keep | later |  |
 | CAP-081 | Ontology port an app's code reads and writes through | FEAT-010 | batten | batten CONTRACT-019 (exists, ontology) | →B | Stage 4 |  |
 
 ### Corpus, attachments and retrieval
@@ -336,39 +337,39 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-085 | Attachment processing as background jobs, with a wait for readiness | FEAT-011 | batten | batten ADR-026 (Proposed) | →B | Stage 4 |  |
 | CAP-086 | Chunk stores: pgvector, Delta plus Vector Search, hybrid keyword search | FEAT-011 | batten | batten CONTRACT-042 (Proposed); batten CONTRACT-026 (exists) | →B | Stage 4 |  |
 | CAP-087 | Corpus spec: a recipe-versioned pipeline that reads, embeds and enriches documents | FEAT-011 | Quoin | none (no second user, plan A.2 table 4) | keep | later |  |
-| CAP-088 | Firm corpus readable only by the matter team, enforced by the platform | FEAT-011 | Quoin | batten CONTRACT-017 (exists); batten CONTRACT-042 (Proposed) | keep | later |  |
+| CAP-088 | Organization corpus readable only by the engagement team, enforced by the platform | FEAT-011 | Quoin | batten CONTRACT-017 (exists); batten CONTRACT-042 (Proposed) | keep | later |  |
 | CAP-089 | Document pipeline plugin: administrator sources, download queue, originals volume, retries | FEAT-011 | Quoin | batten ADR-026 (Proposed); batten CONTRACT-006 (exists) | keep | later |  |
-| CAP-090 | Matter documents listed and read for a session | FEAT-011 | Quoin | batten CONTRACT-032 (Proposed); batten ADR-028 (Proposed) | keep | prototype M8 | The two matter-query tools. |
+| CAP-090 | Engagement documents listed and read for a session | FEAT-011 | Quoin | batten CONTRACT-032 (Proposed); batten ADR-028 (Proposed) | keep | prototype M8 | The two engagement-qa tools. |
 | CAP-091 | Plugin search port over vectors | FEAT-011 | batten | batten CONTRACT-042 (Proposed) | →B | Stage 4 |  |
 
-### Legal workflow plug-ins
+### Workflow plug-ins
 
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
-| CAP-092 | `assistant`: default workflow that answers, looks up public information and finds or requests a workflow | FEAT-012 | Quoin | batten CONTRACT-039 (Proposed) | keep | later |  |
-| CAP-093 | `matter-query`: answer a question from one matter's documents | FEAT-012 | Quoin | batten CONTRACT-033, CONTRACT-035, CONTRACT-039 (Proposed) | keep | prototype M8 | The prototype workflow. Acceptance: 4 of 5 evals on the double; case 4 is `needs_model`. |
-| CAP-094 | `precedent-search`: find prior work product like a described clause | FEAT-012 | Quoin | batten CONTRACT-042 (Proposed) | keep | later |  |
-| CAP-095 | `nda-review-playbook`: compare an NDA with a playbook, with a clause-risk skill | FEAT-012 | Quoin | batten CONTRACT-039 (Proposed); Tether skills provider | keep | later |  |
-| CAP-096 | `prebill-review`: work a pre-bill time-entry review queue | FEAT-012 | Quoin | batten CONTRACT-034 (Proposed) | keep | later | Owner decision: in scope for parity or dropped (open question). |
-| CAP-097 | `public-research`: look up public information and read pages | FEAT-012 | Quoin | batten CONTRACT-029 (exists, egress) | keep | later |  |
-| CAP-098 | `legal-firm-billing`: time booked on one matter | FEAT-012 | Quoin | batten CONTRACT-017 v2 (Proposed amendment) | keep | later |  |
+| CAP-092 | `assistant`: default workflow that answers, looks up public information and finds or requests a workflow | FEAT-001 | Quoin | batten CONTRACT-033 (Proposed) | keep | later | Conversation without a workflow is session behaviour. |
+| CAP-093 | Document-query workflow: answer a question from one engagement's documents | FEAT-012 | Quoin | batten CONTRACT-032, CONTRACT-033 (Proposed); Quoin `authorize` hook | keep | prototype M8 | Carried as `engagement-qa` with state-gated document tools. Acceptance: the ported cases pass on the double; the `needs_model` case is run by hand. |
+| CAP-094 | Prior-work search workflow: find earlier documents like a described passage | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). Corpus search (FEAT-011) keeps the mechanism. |
+| CAP-095 | Document-review workflow: compare a document with a checklist of approved positions, with a risk-rating skill | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). |
+| CAP-096 | Time-entry review workflow: work a review queue of time entries before invoicing | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). |
+| CAP-097 | `public-research`: look up public information and read pages | FEAT-013 | Quoin | batten CONTRACT-029 (exists, egress) | keep | later | Becomes the `company-research` web tools. |
+| CAP-098 | Time-entry query workflow: time recorded on one engagement | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). |
 | CAP-099 | `example`: SDK showcase task board | FEAT-006 | dropped | none | drop | dropped | Proposed drop: an SDK showcase. batten's neutral examples (doc-desk) prove the mechanism. |
 | CAP-100 | `genie-ask`: ask a business question of a workspace Genie space through MCP | FEAT-012 | Quoin | batten CONTRACT-034 (Proposed); batten CONTRACT-037 (Proposed) | keep | later | Owner decision: in scope for parity or dropped (open question). |
 | CAP-101 | `trace-search`: read-only SQL over gateway traces and inference tables | FEAT-004 | Quoin | batten CONTRACT-034 (Proposed); batten CONTRACT-036 (Proposed) | keep | later | An operator workflow over the audit record. |
-| CAP-102 | `opposing-party-bio`: confirm opposing counsel found in documents, research each on the public web into a sourced profile | FEAT-013 | Quoin | Tether CONTRACT-002 approvals; batten CONTRACT-032 (Proposed) | keep | later |  |
-| CAP-103 | Party document written by the harness and saved as a PDF by printing the pane | FEAT-013 | Quoin | none | keep | later |  |
+| CAP-102 | Party-research workflow: confirm the parties found in documents, then research each on the public web into a sourced profile | FEAT-013 | Quoin | batten CONTRACT-033 (Proposed) states; Tether CONTRACT-002 approvals | keep | later | Generalized as `company-research`: confirm the subject, then state-gated web research. |
+| CAP-103 | Research document written by the harness and saved as a PDF by printing the pane | FEAT-013 | Quoin | none | keep | later | The internal and shareable brief. |
 
-### Court opinion monitoring
+### Public-source monitoring
 
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
-| CAP-104 | `court-findings`: chat workflow over the monitor's findings | FEAT-014 | Quoin | batten CONTRACT-039 (Proposed) | keep | later |  |
-| CAP-105 | Collection of newly posted decisions, tiered by what each court permits | FEAT-014 | Quoin | batten ADR-026, ADR-027 (Proposed) | keep | later |  |
+| CAP-104 | Findings chat workflow over the monitor's findings | FEAT-014 | Quoin | batten CONTRACT-033 (Proposed) | keep | later | Carried as the `topic-watch` agent. |
+| CAP-105 | Collection of newly posted public documents, tiered by what each source permits | FEAT-014 | Quoin | batten ADR-026, ADR-027 (Proposed) | keep | later |  |
 | CAP-106 | A finding is screened by a model and verified by code; evidence is verbatim with its location | FEAT-014 | Quoin | batten CONTRACT-031 (Proposed) | keep | later |  |
-| CAP-107 | Counsel from the opinion, optionally from the federal court records service | FEAT-014 | Quoin | batten CONTRACT-029 (exists, egress) | keep | later |  |
+| CAP-107 | Parties named in a collected document, optionally from a public records service | FEAT-014 | dropped | none | drop | dropped | Specific to one document type (OR-7). |
 | CAP-108 | Findings browse routes and screens over a pinned snapshot on an app-owned volume | FEAT-014 | Quoin | batten CONTRACT-006 (exists) | keep | later |  |
-| CAP-109 | Subscriptions as structured filters, with email alerts that send each decision once | FEAT-014 | Quoin | batten CONTRACT-022 (exists, notifications); batten ADR-027 (Proposed) | keep | later |  |
-| CAP-110 | Coverage: which courts and windows were and were not collected | FEAT-014 | Quoin | none | keep | later |  |
+| CAP-109 | Subscriptions as structured filters, with email alerts that send each item once | FEAT-014 | Quoin | batten CONTRACT-022 (exists, notifications); batten ADR-027 (Proposed) | keep | later |  |
+| CAP-110 | Coverage: which sources and windows were and were not collected | FEAT-014 | Quoin | none | keep | later |  |
 | CAP-111 | Review records, assignments, inter-reviewer agreement and a labeled set | FEAT-014 | Quoin | batten ADR-028 (Proposed) | keep | later |  |
 | CAP-112 | Monitor shell app and its control screens | FEAT-014 | Quoin | batten ADR-029 (Proposed) frames | keep | later |  |
 
@@ -389,7 +390,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
 | CAP-120 | Graders: tool called, tool denied, cites a document | FEAT-016 | Tether | Tether testing (eval runner, plan task K12; no record) | →T | prototype M7 | Keep the `denied:` prefix and `doc-*` citation semantics; record the praxis commit copied. |
-| CAP-121 | Workflow eval runner over each manifest's `evals.jsonl` suite | FEAT-016 | Tether | Tether testing (plan task K12; no record) | →T | prototype M7 | Suites with fabricated matters stay Quoin content. |
+| CAP-121 | Workflow eval runner over each manifest's `evals.jsonl` suite | FEAT-016 | Tether | Tether testing (plan task K12; no record) | →T | prototype M7 | Suites with fabricated engagements stay Quoin content. |
 | CAP-122 | Monitor evaluation bench over a labeled set | FEAT-016 | Quoin | none | keep | later |  |
 
 ### Web application and HTTP API
@@ -398,7 +399,7 @@ means after Stage 4, or when the workflow is scheduled.
 |---|---|---|---|---|---|---|---|
 | CAP-123 | HTTP API of FastAPI handlers with a generated schema behind the actor | FEAT-017 | Quoin | batten CONTRACT-001 (exists) operations; batten CONTRACT-043 (Proposed) | keep | Stage 3 | Handlers move to batten operations one at a time. |
 | CAP-124 | React single-page app with deep links, its own CSP and legacy redirects | FEAT-017 | Quoin | batten ADR-029 (Proposed) `spa_route` | keep | Stage 3 | Prototype uses an authored TS page instead (plan B.1). |
-| CAP-125 | Component library and theme tokens from a firm design system | FEAT-017 | dropped | batten ADR-015 (UI delivery) | drop | dropped | Proposed drop: firm-specific tokens conflict with OR-5. A neutral theme replaces them. |
+| CAP-125 | Component library and theme tokens from an organization design system | FEAT-017 | dropped | batten ADR-015 (UI delivery) | drop | dropped | Proposed drop: organization-specific tokens conflict with OR-5. A neutral theme replaces them. |
 | CAP-126 | In-shell app frames: call/result protocol, host-drawn confirms, downloads | FEAT-017 | batten | batten ADR-029 (Proposed) browser client frame transport | B← | Stage 4 | praxis keeps its code until batten's passes praxis's frame tests. Plan C11 frame envelope open. |
 | CAP-127 | A frontend-only app is a declared script bundle rendered full page in the sandbox | FEAT-017 | batten | batten ADR-029 (Proposed) | B← | Stage 4 |  |
 | CAP-128 | Administration screens: plugin wheels, schedules, identities, dashboards | FEAT-017 | Quoin | batten CONTRACT-027 (exists, ledger) | keep | Stage 4 |  |
@@ -435,7 +436,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-149 | Plugin wheels load from a Unity Catalog volume, approved by digest, imported only in a sandboxed worker | FEAT-006 | batten | batten ADR-025, CONTRACT-038 (Proposed) | B← | Stage 4 | Plan C9: whether runtime admission survives. Owner decision. |
 | CAP-150 | Sandboxed per-owner workers, a JSON-RPC broker and warm pools | FEAT-008 | batten | batten CONTRACT-045, ADR-030 (Proposed) | B← | Stage 4 |  |
 | CAP-151 | Plugin direct SQL only by declared permission | FEAT-006 | batten | batten CONTRACT-027 (exists, ledger) | →B | Stage 4 |  |
-| CAP-152 | Plugin ontology types and the Unity Catalog grants a plugin needs, with a privilege report | FEAT-018 | batten | batten CONTRACT-019 (exists); batten CONTRACT-017 grants report (Proposed) | →B | Stage 4 |  |
+| CAP-152 | Plugin ontology types and the Unity Catalog grants a plugin needs, with a grants report | FEAT-018 | batten | batten CONTRACT-019 (exists); batten CONTRACT-017 grants report (Proposed) | →B | Stage 4 |  |
 | CAP-153 | Plugin removal | FEAT-018 | batten | batten ADR-025 (Proposed) | →B | Stage 4 |  |
 | CAP-154 | First-party plugin ships as a wheel the deploy builds and pins | FEAT-018 | tooling | batten `batten.packaging` (ROADMAP) | →B | Stage 4 |  |
 | CAP-155 | Local dev host that runs one plugin on the real host with embedded PostgreSQL | FEAT-018 | batten | batten local PostgreSQL host (exists) | →B | Stage 4 | Retires into the batten local host. |
@@ -445,20 +446,20 @@ means after Stage 4, or when the workflow is scheduled.
 
 | Owner | CAPs |
 |---|---|
-| Quoin | 70 |
+| Quoin | 65 |
 | batten | 60 |
 | Tether | 16 |
 | tooling | 7 |
-| dropped | 3 |
+| dropped | 8 |
 
 | Direction | CAPs |
 |---|---|
-| keep | 75 |
+| keep | 70 |
 | →B | 45 |
 | B← | 15 |
 | →T | 17 |
 | ↑U | 1 |
-| drop | 3 |
+| drop | 8 |
 
 | Parity stage | CAPs |
 |---|---|
@@ -470,8 +471,8 @@ means after Stage 4, or when the workflow is scheduled.
 | prototype M8 | 7 |
 | Stage 3 | 39 |
 | Stage 4 | 42 |
-| later | 46 |
-| dropped | 3 |
+| later | 41 |
+| dropped | 8 |
 
 ## Per-FEAT Summary
 
@@ -481,49 +482,58 @@ and batten owns them (Quoin ADR-007).
 
 | FEAT | Name | CAP ids | Count | Owners of those CAPs | Owner requirements |
 |---|---|---|---|---|---|
-| FEAT-001 | Governed sessions and streamed turns | CAP-001..013 | 13 | Quoin 6, Tether 6, batten 1 | OR-1, OR-4 |
-| FEAT-002 | Matters and matter entitlements | CAP-023, CAP-042, CAP-061..065 | 7 | Quoin 7 | OR-1, OR-6 |
+| FEAT-001 | Governed sessions and streamed turns | CAP-001..013, CAP-092 | 14 | Quoin 7, Tether 6, batten 1 | OR-1, OR-4 |
+| FEAT-002 | Engagements and resource entitlements | CAP-023, CAP-042, CAP-061..065 | 7 | Quoin 7 | OR-1, OR-6 |
 | FEAT-003 | Identity, personas and authorization | CAP-052..059 | 8 | Quoin 4, batten 4 | OR-1, OR-3, OR-6 |
 | FEAT-004 | Audit and observability | CAP-026, CAP-066..071, CAP-101 | 8 | Quoin 5, batten 3 | OR-1, OR-3, OR-6 |
 | FEAT-005 | Model access through batten | CAP-017, CAP-019..022, CAP-024 | 6 | Tether 1, batten 5 | OR-1, OR-3 |
 | FEAT-006 | Workflow plug-ins and registry | CAP-031, CAP-043..050, CAP-099, CAP-142..144, CAP-149, CAP-151 | 15 | Quoin 5, Tether 3, batten 6, dropped 1 | OR-1, OR-4 |
-| FEAT-007 | Tools as operations and confirmations | CAP-016, CAP-027..030, CAP-033..034, CAP-146 | 8 | Quoin 2, Tether 2, batten 4 | OR-1, OR-3 |
+| FEAT-007 | Tools as operations and confirmations | CAP-016, CAP-027..030, CAP-033, CAP-034, CAP-146 | 8 | Quoin 2, Tether 2, batten 4 | OR-1, OR-3 |
 | FEAT-008 | MCP tool sources and sandboxed workers | CAP-032, CAP-036..041, CAP-150 | 8 | Tether 1, batten 7 | OR-1, OR-3 |
-| FEAT-009 | Artifacts | CAP-073..074 | 2 | Quoin 2 | OR-1 |
-| FEAT-010 | Firm context on UMF | CAP-060, CAP-076..081 | 7 | Quoin 4, batten 2, tooling 1 | OR-1, OR-3 |
+| FEAT-009 | Artifacts | CAP-073, CAP-074 | 2 | Quoin 2 | OR-1 |
+| FEAT-010 | Organization context on UMF | CAP-060, CAP-076..081 | 7 | Quoin 4, batten 2, tooling 1 | OR-1, OR-3 |
 | FEAT-011 | Document corpus and retrieval | CAP-072, CAP-082..091 | 11 | Quoin 5, batten 6 | OR-1, OR-3 |
-| FEAT-012 | Legal workflow catalog | CAP-092..098, CAP-100 | 8 | Quoin 8 | OR-1 |
-| FEAT-013 | Party research | CAP-102..103 | 2 | Quoin 2 | OR-1 |
-| FEAT-014 | Court opinion monitoring | CAP-104..112 | 9 | Quoin 9 | OR-1 |
+| FEAT-012 | Workflow catalog | CAP-093..096, CAP-098, CAP-100 | 6 | Quoin 2, dropped 4 | OR-1, OR-7 |
+| FEAT-013 | Company research workflow | CAP-097, CAP-102, CAP-103 | 3 | Quoin 3 | OR-1, OR-7 |
+| FEAT-014 | Topic watch workflow | CAP-104..112 | 9 | Quoin 8, dropped 1 | OR-1, OR-7 |
 | FEAT-015 | Background jobs and schedules | CAP-113..119 | 7 | batten 7 | OR-1, OR-3 |
 | FEAT-016 | Evaluation and grading | CAP-025, CAP-051, CAP-120..122 | 5 | Quoin 1, Tether 3, tooling 1 | OR-1, OR-4 |
-| FEAT-017 | Web application and frames | CAP-014..015, CAP-018, CAP-035, CAP-075, CAP-123..130 | 13 | Quoin 6, batten 5, dropped 2 | OR-1, OR-3 |
-| FEAT-018 | Deployment on batten hosts | CAP-131..141, CAP-145, CAP-147..148, CAP-152..156 | 19 | Quoin 4, batten 10, tooling 5 | OR-2, OR-3 |
+| FEAT-017 | Web application and frames | CAP-014, CAP-015, CAP-018, CAP-035, CAP-075, CAP-123..130 | 13 | Quoin 6, batten 5, dropped 2 | OR-1, OR-3 |
+| FEAT-018 | Deployment on batten hosts | CAP-131..141, CAP-145, CAP-147, CAP-148, CAP-152..156 | 19 | Quoin 4, batten 10, tooling 5 | OR-2, OR-3 |
 
-## Proposed Drops (owner decision)
+## Drops
 
-These CAPs are proposed for dropping. None is dropped until the owner confirms.
+**Decided by the owner (OR-7, 2026-12-14).** praxis's industry-specific workflows are not carried.
+The governance mechanisms they exercised (entitlements, confirmations, state-gated tools,
+schedules, alerts) are carried through the general workflows in FEAT-012 to FEAT-014.
+
+| CAP | Capability | Reason |
+|---|---|---|
+| CAP-094 | Prior-work search workflow | Industry-specific; corpus search (FEAT-011) keeps the mechanism. |
+| CAP-095 | Document-review workflow against a position checklist | Industry-specific. |
+| CAP-096 | Time-entry review workflow | Industry-specific. |
+| CAP-098 | Time-entry query workflow | Industry-specific. |
+| CAP-107 | Parties named in a collected document | Specific to one document type. |
+
+**Proposed, awaiting the owner.**
 
 | CAP | Capability | Reason |
 |---|---|---|
 | CAP-015 | Dictate a message instead of typing | Proposed drop: never built. |
 | CAP-099 | `example`: SDK showcase task board | Proposed drop: an SDK showcase. batten's neutral examples (doc-desk) prove the mechanism. |
-| CAP-125 | Component library and theme tokens from a firm design system | Proposed drop: firm-specific tokens conflict with OR-5. A neutral theme replaces them. |
+| CAP-125 | Component library and theme tokens from an organization design system | Proposed drop: organization-specific tokens conflict with OR-5. A neutral theme replaces them. |
 
 ### Scope decisions still open
 
-The following CAPs are carried in the matrix at the stage shown there. The owner must decide
-whether they stay in scope for parity:
-
 | CAP | Capability | Why it needs the owner |
 |---|---|---|
-| CAP-096 | `prebill-review`: work a pre-bill time-entry review queue | Owner decision: in scope for parity or dropped (open question). |
-| CAP-100 | `genie-ask`: ask a business question of a workspace Genie space through MCP | Owner decision: in scope for parity or dropped (open question). |
+| CAP-100 | `genie-ask`: ask a business question of a workspace Genie space through MCP | Owner decision: in scope for parity or dropped. |
+| CAP-101 | `trace-search`: read-only SQL over gateway traces and inference tables | Owner decision: carried as an operator workflow or dropped. |
 | CAP-149 | Plugin wheels load from a Unity Catalog volume, approved by digest, imported only in a sandboxed worker | Plan C9: whether runtime admission survives. Owner decision. |
 
-The court monitor (CAP-104..112) is carried at "later". It was built offline
-on fabricated data, and its live paths were deferred in praxis. Whether it is in scope for
-parity is part of the same owner question.
+The monitoring pipeline (CAP-104..112, except CAP-107) is carried at "later" as the
+`topic-watch` workflow. In praxis it was built offline on fabricated data, and its live paths
+were deferred.
 
 ## Traceability
 
@@ -533,8 +543,8 @@ parity is part of the same owner question.
 | OR-2 | Hosting rows | FEAT-018 CAPs staged at Stage 3 | Stage 3 acceptance in quoin.test-plan |
 | OR-3 | Direction column | →B, B← and ↑U rows | Each such row closes when the batten record is accepted and the praxis mechanism is removed |
 | OR-4 | Direction column | →T rows | Prototype M5 and M7 acceptance (plan B.2) |
-| OR-5 | Drop list | Firm-specific CAPs dropped | Repository hygiene check: no firm names, fabricated fixtures only |
-| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `ethical_wall` from the port with an empty direct read, session isolation |
+| OR-5 | Drop list | Organization-specific CAPs dropped | Repository hygiene check: no organization names, fabricated fixtures only |
+| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `exclusion` from the port with an empty direct read, session isolation |
 
 ### Gaps
 
@@ -546,10 +556,10 @@ parity is part of the same owner question.
   the scope package are designed or unbuilt, with no record id. Mitigation: ask Tether for record
   ids before Stage 4.
 - [ ] **Open owner decisions** that change rows in this matrix:
-  - plan C3: entitlement port altitude (matter rows);
+  - plan C3: entitlement port altitude (engagement rows);
   - plan C4: clock ownership (schedule rows);
   - plan C5: admission and defaults;
-  - plan C6: walls in storage;
+  - plan C6: exclusions in storage;
   - plan C7: migrations;
   - plan C8: agent profile contract (workflow rows);
   - plan C9: runtime admission (wheel rows);
@@ -566,8 +576,8 @@ parity is part of the same owner question.
 
 - **Concerns used**: [[quoin.concerns]], in particular the public-repository hygiene and
   security concerns.
-- **Constraints honored**: Quoin builds no loop (OR-4). batten's CI carries no legal nouns (plan
-  A.1 refinement 4). No firm content (OR-5).
+- **Constraints honored**: Quoin builds no loop (OR-4). batten's CI carries no domain nouns (plan
+  A.1 refinement 4). No organization content (OR-5).
 - **ADRs referenced**: [[ADR-003]], [[ADR-007]]. Rows also cite Quoin ADR-006, ADR-008, ADR-009
   and ADR-010 by id.
 - **Departures**: none.

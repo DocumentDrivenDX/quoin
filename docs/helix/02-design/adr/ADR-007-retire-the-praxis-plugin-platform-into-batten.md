@@ -59,7 +59,7 @@ Tether.
 
 | Praxis piece | batten or Tether equivalent | Direction | Interim rule | Order |
 |---|---|---|---|---|
-| Turn loop, confirmation, turn lock, `turn_events`, session watch, stream routes | Tether via `batten.tether` | →T | praxis's loop stays inside embedded mode until matter-query runs on Tether | prototype, then Stage 4 |
+| Turn loop, confirmation, turn lock, `turn_events`, session watch, stream routes | Tether via `batten.tether` | →T | praxis's loop stays inside embedded mode until engagement-qa runs on Tether | prototype, then Stage 4 |
 | `gateway*.py` wire and stream code | Tether's Databricks adapter behind `batten.model/2` | →T (no third copy) | check request tags and policy-block mapping against Tether ADR-013 | Stage 3 |
 | SDK UMF DDL emitter and migration planner | `umf_postgres` plus Weft | ↑U, gated on an open UMF issue | disjoint schemas: no table migrated by both | Stage 4, external |
 | SDK packaging | `batten.packaging` | B← | keep `praxis-plugin build`; batten's checker accepts praxis wheels unchanged | Stage 4 |
@@ -81,7 +81,7 @@ Quoin keeps the declarations these pieces carry: workflow profiles (FEAT-006), d
 
 ### Over batten adopting the praxis SDK wholesale
 The SDK names praxis concepts and ships its own emitter; adopting it would put a second UMF path
-and legal-shaped packaging into batten.
+and praxis-shaped packaging into batten.
 
 ### Over keeping the praxis SDK inside Quoin
 It is the duplicate ADR-001 removes, and it keeps two jobs queues, two frame protocols and two
@@ -102,7 +102,8 @@ the emitter and `umf_postgres`; an operation with two handlers.
 ## Open questions
 
 Owner decisions, plan C:
-- C.8: is the agent profile a batten contract (CONTRACT-039), and do workflow states stay in it?
+- C.8: answered by batten PR 78: the agent declaration and its workflow states are batten
+  CONTRACT-033 (Proposed), separate from UMF record workflows.
 - C.9: does runtime code admission (batten ADR-025) survive; is the ledger its approval record?
 - C.10: does the UMF emitter move upstream, and who owns the lift?
 - C.11: frame envelope: rename and keep praxis's version 1, or start a new version?

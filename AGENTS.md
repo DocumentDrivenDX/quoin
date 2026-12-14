@@ -7,15 +7,18 @@ no code yet.
 - Design records follow HELIX under `docs/helix/` (marker `.helix.yml`). Keep `ddx` frontmatter
   (`id`, `type`, `activity`, `authoring`, `links`) intact; put status in the body
   (`**Status**: ...`). Link only to ids that exist in this repository; cite Batten and Tether
-  records as plain text ("batten CONTRACT-035"), never as `ddx.links`.
-- Ownership boundary (ADR-003): mechanism a non-legal app would reuse belongs in Batten (host) or
+  records as plain text ("batten CONTRACT-033"), never as `ddx.links`.
+- Ownership boundary (ADR-003): mechanism another application would reuse belongs in Batten (host) or
   Tether (agent); Quoin owns domain policy and content. Do not build a second agent loop, host,
   queue, packaging path or identity layer here.
+- Workflows are general business workflows declared as batten CONTRACT-033 agent workflows
+  (states with `when` facts, a tool subset and a prompt section each). Keep industry-specific
+  workflows, vocabulary and examples out of this repository (OR-7).
 - Every feature spec traces to a praxis capability (`CAP-*` in the praxis inventory) or an owner
   requirement (`OR-*` in the PRD). Keep the parity matrix (SD-001) in step.
 - Check: `python3 scripts/check_docs.py` (links, ids, frontmatter, traceability). CI runs it.
-- Fabricated data only. No client, firm or personal names, credentials or operational data:
+- Fabricated data only. No client, organization or personal names, credentials or operational data:
   the repository will be published. MIT OR Apache-2.0, Copyright Synaptiq.
-- praxis-harness is reference material only; do not copy its handling banners or firm-specific
-  text.
+- praxis-harness is reference material only; do not copy its handling banners, organization-specific text or
+  industry vocabulary.
 - Do not commit evidence, receipts or verification JSON.

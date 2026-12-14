@@ -42,10 +42,10 @@ tests only `owner`, `any` and `deny`.
 
 ## Decision
 
-1. **Domain state is UMF records in Quoin's application schema**: `Person`, `Matter`,
-   `MatterGrant`, `EthicalWall`, `MatterAccess`, `Document`, `Session` (owner, workflow, matter
+1. **Domain state is UMF records in Quoin's application schema**: `Person`, `Engagement`,
+   `EngagementGrant`, `Exclusion`, `EngagementAccess`, `Document`, `Session` (owner, workflow, engagement
    set once), artifacts, annotations, per-person rate windows. Open shapes use `jsonb`. Row rules:
-   `owner`, `via` for child records, `related` for matter-scoped records (ADR-006). Writes are
+   `owner`, `via` for child records, `related` for engagement-scoped records (ADR-006). Writes are
    declared operations with idempotent keys.
 2. **Turn coordination is Tether's store**: turn lease, turn journal with follow and replay,
    pending approvals, in the schema batten binds for it (`batten_agent`, CONTRACT-033), owned

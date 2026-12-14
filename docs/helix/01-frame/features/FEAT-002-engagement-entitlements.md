@@ -1,0 +1,142 @@
+---
+ddx:
+  id: FEAT-002
+  type: feature-specification
+  activity: frame
+  authoring:
+    home: repo
+  links:
+    - id: quoin.prd
+      kind: informed_by
+    - id: quoin.inventory.praxis
+      kind: informed_by
+    - id: quoin.product-vision
+      kind: informed_by
+---
+
+# FEAT-002: Engagements and resource entitlements
+
+**Status**: Draft
+**Feature ID**: FEAT-002
+**Priority**: P0
+**Owner**: Erik LaBianca
+**Covered PRD Subsystem(s)**: Engagements and resource entitlements
+**Covered PRD Requirements**: FR-9–14
+**Cross-Subsystem Rationale**: None — single subsystem.
+
+## Overview
+
+Engagement work runs only on an engagement the person is entitled to: on its team and not
+behind an exclusion. This feature resolves the engagement, decides entitlement on every
+engagement-scoped call, refuses with typed reasons, locks a session to its engagement and
+backs the decision with row-level enforcement in storage.
+
+## Ideal Future State
+
+An analyst names an engagement in a request and Quoin takes it. A team member excluded
+from an engagement gets an `exclusion` refusal when a tool reaches for it, and a direct
+read of that engagement's documents returns nothing. When the entitlement source is down,
+every engagement call is refused as unavailable rather than allowed.
+
+## Problem Statement
+
+- **Current situation**: praxis computes team members minus exclusions in its own code and checks
+  it before tool calls; batten has no person × resource-instance authorization and its
+  host allows operations with no declared grants.
+- **Pain points**: Exclusions are enforced in one layer only; the mechanism is not shared.
+- **Desired outcome**: Quoin supplies the engagement policy through a batten entitlement
+  port, with a storage backstop.
+
+## Traceability
+
+- praxis FEAT-001 (Engagement, Lock, Authorization areas); praxis FEAT-012 (entitlements
+  from organization context); praxis ADR-008 (engagement lock), ADR-013 (central authorize),
+  ADR-020 (engagement work needs an engagement).
+- praxis modules: praxis's engagement-resolution module, `entitlements.py`, praxis's engagement gate module, `context_gate.py`
+  (praxis-harness origin/main 9ac842eb).
+- Owner requirements: OR-1, OR-6.
+
+## Ownership
+
+- **batten mechanism**: resource-entitlement port, fail-closed behavior and typed
+  reason slots (batten CONTRACT-035, Proposed); materialized access table writes and
+  the UMF `related` row rule.
+- **Tether mechanism**: pinning a scope value after first use (`tether.scope`,
+  unbuilt) or a batten kind registry; owner decision.
+- **Quoin policy and content**: the engagement provider, the teams-minus-exclusions fill rule,
+  reason values (`exclusion`, `outside_session_engagement`), the `engagement` scope kind
+  (ADR-006).
+
+## Requirements
+
+#### Resolution
+- **MAT-01**: The system must take the engagement from a request that names one the person
+  is entitled to, and ask only when engagement work needs an engagement and none is set. (FR-9)
+- **MAT-02**: Conversation without engagement work must run with no engagement. (FR-10)
+
+#### Decision
+- **MAT-03**: Every engagement-scoped tool, retrieval and context read must be checked
+  against the person's entitlement before invoke. (FR-10, FR-11)
+- **MAT-04**: Entitlement must equal team grants minus exclusions, re-evaluated per call so
+  a new exclusion applies at the next call. (FR-11)
+- **MAT-05**: A provider failure must refuse with `entitlement_unavailable` and must
+  not query engagement data. (FR-11)
+- **MAT-06**: Refusals must carry one typed reason: `not_entitled`, `exclusion`,
+  `entitlement_unavailable`, `resource_required` or `outside_session_engagement`. (FR-12)
+
+#### Lock
+- **MAT-07**: After a model has seen the transcript under an engagement, a call on another
+  engagement must be refused as `outside_session_engagement`. (FR-13)
+
+#### Backstop
+- **MAT-08**: Direct reads of engagement-scoped records must return only rows in the
+  person's materialized access set, exclusions applied. (FR-14)
+
+### Non-Functional Requirements
+
+- **Security**: Fail closed on every error path; no reason leaks the existence of a
+  excluded engagement's content.
+- **Reliability**: Access-table refresh after a team or exclusion change completes before
+  the change is reported applied (exact bound in design).
+
+## User Stories
+
+None yet.
+
+## Acceptance Criteria
+
+- Allowed read on an entitled engagement succeeds.
+- A person excluded from an engagement: typed `exclusion` from the port; a direct
+  read returns no rows.
+- Missing engagement input on an engagement tool: `resource_required`.
+- Provider raises: `entitlement_unavailable`, and no engagement table query runs.
+- A session locked to one engagement refuses a tool call on another.
+
+## Edge Cases and Error Handling
+
+- **Exclusion added mid-session**: the next call is refused; prior answers stay in the
+  owner's transcript.
+- **Request names two engagements**: Quoin asks which one; it never picks.
+
+## Constraints and Assumptions
+
+- UMF row rules cannot negate; exclusions rely on the materialized access table (plan,
+  "What changed" 2).
+- The `related` rule is untested in batten (prototype M1); fallback `via`, then an
+  app-side guard.
+
+## Dependencies
+
+- **Other features**: FEAT-003, FEAT-004, FEAT-010.
+- **External**: batten CONTRACT-035 (Proposed); UMF 0.10.18 row rules.
+
+## Out of Scope
+
+- A per-module grant model as a second provider (FEAT-010, later). Deciding who should be
+  excluded from an engagement (organization systems own it).
+
+## Open Questions
+
+- Is a generic resource-entitlement port the right altitude (plan C3)? Owner.
+- Is the batch-written access table acceptable for exclusions, or should UMF gain a
+  negating rule (plan C6)? Owner.

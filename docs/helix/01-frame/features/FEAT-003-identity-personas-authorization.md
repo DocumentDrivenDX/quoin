@@ -27,12 +27,12 @@ ddx:
 ## Overview
 
 Quoin takes the principal from the batten host's verified identity, maps it to a
-firm persona and authorizes every workflow run, tool call, retrieval and model call
+organization persona and authorizes every workflow run, tool call, retrieval and model call
 through one deny-by-default decision point.
 
 ## Ideal Future State
 
-A fee-earner signs in through the firm's workspace and Quoin shows who it takes them
+An analyst signs in through the organization's workspace and Quoin shows who it takes them
 to be: login, persona kind, groups. An operator changes a person's persona kind in
 the admin screen and the next call uses it; the change is in the audit record. An
 operation nobody granted is refused with a typed reason.
@@ -61,7 +61,7 @@ operation nobody granted is refused with a typed reason.
   and default role, deny by default (batten ADR-024, Proposed), delegated person
   credentials (batten CONTRACT-037, Proposed), ledger and secrets (exist).
 - **Tether mechanism**: none.
-- **Quoin policy and content**: persona tables, kinds, picker, identity map, timekeeper
+- **Quoin policy and content**: persona tables, kinds, picker, identity map, staff-directory
   link, admin UI (ADR-009).
 
 ## Requirements
@@ -73,7 +73,7 @@ operation nobody granted is refused with a typed reason.
   (FR-16)
 
 #### Personas
-- **IDN-03**: Persona kinds must be firm data, not code. (FR-16)
+- **IDN-03**: Persona kinds must be organization data, not code. (FR-16)
 - **IDN-04**: An operator must be able to edit the identity map at run time; each
   change must be audited and apply at the next call. (FR-17)
 - **IDN-05**: A person may narrow to a declared subset of their roles; narrowing can
@@ -104,7 +104,7 @@ None yet.
 
 ## Edge Cases and Error Handling
 
-- **Persona missing for an admitted login**: default role applies; matter work is
+- **Persona missing for an admitted login**: default role applies; engagement work is
   refused until mapped.
 - **Token scope changed on the platform**: a diagnostic names the missing scope.
 
@@ -119,7 +119,7 @@ None yet.
 
 ## Out of Scope
 
-- An identity provider of Quoin's own. Firm HR or timekeeping systems.
+- An identity provider of Quoin's own. Organization HR or staff-directory systems.
 
 ## Open Questions
 

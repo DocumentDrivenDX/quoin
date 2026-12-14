@@ -35,7 +35,7 @@ CONTRACT-037, ADR-024 (Databricks half), ADR-029 (all Proposed).
 
 ## Problem
 
-OR-2 requires Quoin to deploy as a batten app. The firm's data, models and governance are on
+OR-2 requires Quoin to deploy as a batten app. The organization's data, models and governance are on
 Databricks: the Apps OBO token, AI Gateway tiers and inference tables, UC governance, volumes,
 Vector Search. batten's strongest qualified tier is local PostgreSQL; its Databricks host serves
 one UMF release on fixed routes and cannot host an app with its own SPA and streaming routes
@@ -59,7 +59,7 @@ one UMF release on fixed routes and cannot host an app with its own SPA and stre
 ### Over rebuilding on Cloudflare Workers (gap analysis option B)
 Almost nothing exists: no Workers host, identity, jobs, realtime or vector provider, and no
 qualified run. Workers rules out processes and long SSE turns, and loses the Apps OBO token and
-UC row enforcement, so every matter decision becomes app-only policy.
+UC row enforcement, so every engagement decision becomes app-only policy.
 
 ### Over self-hosted PostgreSQL as production (option C)
 The local factory refuses non-loopback origins and is not a production host. It is where the

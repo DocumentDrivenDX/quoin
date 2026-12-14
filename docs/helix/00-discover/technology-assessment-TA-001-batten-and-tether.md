@@ -12,7 +12,7 @@ ddx:
 **Status**: Draft
 
 Genesis research note for Quoin. It records what batten and Tether provide on their
-pinned baselines, how three hosting options for a governed legal-workflow application
+pinned baselines, how three hosting options for a governed workflow application
 compare on them, and the recommendation the source analysis makes. Quoin's decisions
 on these findings are ADR-001, ADR-002 and ADR-005.
 
@@ -40,10 +40,10 @@ PostgreSQL; agent frameworks other than Tether; cost.
 | Qualified today | The capability has code and a test that runs it in batten CI | verification |
 | Agent loop | Tool-calling, streaming turns with step budgets, approvals, a turn lock and replayable events | model-gateway |
 | Identity and OBO | Verified person identity and calls made as that person to models, tools and data | authorization-model |
-| Resource authorization | Person × resource-instance (matter) decisions, deny by default, typed reasons | authorization-model |
+| Resource authorization | Person × resource-instance (engagement) decisions, deny by default, typed reasons | authorization-model |
 | Audit record | Durable, queryable record joined across app, gateway and tools | o11y-otel |
 | Data fit | Relational state with JSON values, row policy, locks, vector search | relational-data-modeling |
-| Firm data locality | The firm's data, models and governance stay where they are governed | security-owasp |
+| Organization data locality | The organization's data, models and governance stay where they are governed | security-owasp |
 
 ## Technologies
 
@@ -85,7 +85,7 @@ and forbids a second agent loop in batten.
 
 UMF 0.10.18 tables carry a `jsonb` type and row rules `memberOf`, `memberOfRole`, `via`
 and `related`. batten exercises only `owner`, `any` and `deny`, so the others are
-untested in batten. Row rules cannot negate; ethical walls need a materialized access
+untested in batten. Row rules cannot negate; exclusions need a materialized access
 table.
 
 ## Comparison
@@ -95,10 +95,10 @@ table.
 | Qualified today | Partial: identity, governed data, jobs, secrets by hand; `embedded` profile designed only | Missing: no Workers host, no qualified run; D1 tested against sqlite3 only | Strongest tier: CI and native PostgreSQL |
 | Agent loop | Tether bound by `batten.tether` (designed only) | Long SSE turns and processes ruled out by Workers | Tether bound by `batten.tether` (designed only) |
 | Identity and OBO | Apps OBO token exists; held 30 s, reaches governed data only | Apps OBO token lost; needs new federation | Fabricated identity only; development host |
-| Resource authorization | Missing in batten (no person × instance model); host allows when no grants declared | Same, and every matter decision becomes app policy | Same as A |
+| Resource authorization | Missing in batten (no person × instance model); host allows when no grants declared | Same, and every engagement decision becomes app policy | Same as A |
 | Audit record | JSONL on App disk; no OTLP export or propagation | Unknown | Local observations only |
 | Data fit | Lakebase; UMF tables cannot install on Lakebase until an upstream UMF fix | SQLite: no pgvector, advisory locks, `SKIP LOCKED` or roles | PostgreSQL 18 with pgvector and row policy |
-| Firm data locality | Data, models and Unity Catalog governance stay on Databricks | Data leaves the governed platform or is reached across it | Fabricated data only |
+| Organization data locality | Data, models and Unity Catalog governance stay on Databricks | Data leaves the governed platform or is reached across it | Fabricated data only |
 
 ## Findings
 

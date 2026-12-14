@@ -30,8 +30,8 @@ ddx:
 
 **Status**: Accepted. Owner-directed 2026-12-14 (plan question C.1). Design only; nothing is built.
 
-Depends on: batten ADR-022, CONTRACT-031, CONTRACT-032, CONTRACT-033, CONTRACT-039 (all
-Proposed); Tether CONTRACT-001, CONTRACT-002, CONTRACT-003 (built, 0.3.2).
+Depends on: batten ADR-022, CONTRACT-032, CONTRACT-033 (Proposed, merged in batten PR 78) and
+the CONTRACT-024 amendment for streamed tool calls (the plan's CONTRACT-031 was not adopted); Tether CONTRACT-001, CONTRACT-002, CONTRACT-003 (built, 0.3.2).
 
 ## Problem
 
@@ -59,11 +59,13 @@ We will run every Quoin agent turn on Tether, through `batten.tether` (batten AD
 1. Quoin builds no loop, turn lock, journal or approval state.
 2. Quoin reaches Tether only through batten: model calls through `batten.model/2`
    (CONTRACT-031), tools as batten operations (CONTRACT-032), sessions through CONTRACT-033,
-   workflow declarations as CONTRACT-039 profiles. Quoin imports Tether directly only for a
+   workflow declarations as CONTRACT-033 agent workflow declarations. Quoin imports Tether directly only for a
    policy value hook the binding does not expose (for example a `ResultGuard` rule list), and a
    record names each such import.
-3. Quoin supplies values: prompts, tool lists, step ceilings, workflow states and their facts,
-   skills text, the injection-scan rule list, eval suites with fabricated matters.
+3. Quoin supplies values: prompts, tool lists, step ceilings, workflow states (each with `when`
+   facts, a tool subset and a prompt section, enforced by batten's state provider and its
+   `state_tool_not_offered` dispatch check) and the facts' implementations,
+   skills text, the injection-scan rule list, eval suites with fabricated engagements.
 4. Eval running uses Tether's testing graders; suites stay Quoin's (FEAT-016).
 
 ## Why We Chose This
@@ -95,8 +97,8 @@ bypasses `batten.model/2`; a tool that is not an operation or MCP tool.
 
 ## Assumptions
 
-- Matter scope can be pinned per session without `tether.scope`: the prototype sets the matter
-  once on Quoin's `Session` record (plan B.1). Invalidated if multi-matter sessions (`grows`
+- Engagement scope can be pinned per session without `tether.scope`: the prototype sets the engagement
+  once on Quoin's `Session` record (plan B.1). Invalidated if multi-engagement sessions (`grows`
   mode, praxis ADR-020) are in parity scope before a scope package exists.
 
 ## Sources

@@ -32,7 +32,7 @@ hosted in frames whose calls take the gated path.
 
 ## Ideal Future State
 
-A fee-earner deep-links to a session, watches a turn stream, approves a tool call,
+An analyst deep-links to a session, watches a turn stream, approves a tool call,
 and opens a cited PDF at its page. An operator edits identities and tool policy in
 admin screens. A plug-in's screen runs in a frame; its confirmation dialogs are drawn
 by the host.
@@ -88,7 +88,7 @@ None yet.
 ## Acceptance Criteria
 
 - Playwright: answer grows in at least 3 steps; tool row before text; a denied
-  cross-matter read ends `denied` with no sentinel text on the page; pre-stream 403;
+  cross-engagement read ends `denied` with no sentinel text on the page; pre-stream 403;
   reload mid-turn completes from follow without duplicates; a second tab follows;
   actor change gives 409; axe passes (plan M6, M8).
 

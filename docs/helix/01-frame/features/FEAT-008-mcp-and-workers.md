@@ -32,7 +32,7 @@ runs only in sandboxed workers without host credentials.
 
 ## Ideal Future State
 
-An operator adds a workspace-hosted search server to reviewed settings. A fee-earner's
+An operator adds a workspace-hosted search server to reviewed settings. An analyst's
 call to it runs as them. A plug-in's own tool server runs in a worker that has no host
 credentials and reaches only the hosts it declared.
 
@@ -64,7 +64,7 @@ credentials and reaches only the hosts it declared.
 
 ## Requirements
 
-- **MCP-01**: Server tools must take the same validation, authorization, matter and
+- **MCP-01**: Server tools must take the same validation, authorization, engagement and
   audit gates as built-in tools. (FR-46)
 - **MCP-02**: Only servers in reviewed settings may connect. (FR-46)
 - **MCP-03**: Workspace-hosted servers must be called with the person's credential.

@@ -43,25 +43,25 @@ ddx:
 ## Problem
 
 ADR-001 and ADR-002 put Quoin on batten and Tether. Every praxis concern still needs one owner,
-or the same mechanism gets built twice, or legal vocabulary leaks into a general SDK.
+or the same mechanism gets built twice, or domain vocabulary leaks into a general SDK.
 
 ## Decision
 
 We will assign each concern by this rule (plan A.1):
 
-> Mechanism in batten, agent mechanism in Tether, legal policy and content in Quoin. A concern
-> goes to batten or Tether only if a named non-legal application would use the same mechanism
-> with its own declarations. It goes to Quoin if it names a legal concept (matter, ethical wall,
-> persona kinds, firm corpus, playbook, Hohfeld content) or supplies a policy value.
+> Mechanism in batten, agent mechanism in Tether, domain policy and content in Quoin. A concern
+> goes to batten or Tether only if a named application outside Quoin's domain would use the same mechanism
+> with its own declarations. It goes to Quoin if it names a domain concept (engagement, exclusion,
+> persona kinds, organization corpus, review checklists, grant-model content) or supplies a policy value.
 
 With five refinements:
 1. **Three owners.** Loop, journal, approvals, guards and tool gates are Tether's; test: a
-   non-legal agent harness would use it unchanged. batten binds it to host capabilities.
+   agent harness for another domain would use it unchanged. batten binds it to host capabilities.
 2. **batten owns vocabulary slots; Quoin registers values** (resource kind, denial reason, audit
    attribute, context-scope kind, event type).
 3. **The materialized access table is mechanism; the rule that fills it is policy.**
-4. **batten's examples and tests are non-legal.** batten proves mechanism with
-   `examples/doc-desk`; matter-query is Quoin.
+4. **batten's examples and tests are domain-neutral.** batten proves mechanism with
+   `examples/doc-desk`; engagement-qa is Quoin.
 5. **Operator and CI tooling is a fourth bucket** (preview branches, environment layers, bundle
    targets): scripts, not runtime.
 
@@ -84,8 +84,8 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Workflow states (praxis ADR-063) | mechanism Tether (`prompt_section`, `hidden_tools`); states and facts Quoin |
 | Skills | mechanism Tether provider; text Quoin |
 | Injection scan | Tether `ResultGuard` (exists); rule list Quoin |
-| Scope-context lock | mechanism Tether (`tether.scope`, unbuilt) or a batten kind registry; kind `matter` and its rules Quoin |
-| Graders and eval runner | Tether testing; suites and fabricated matters Quoin |
+| Scope-context lock | mechanism Tether (`tether.scope`, unbuilt) or a batten kind registry; kind `engagement` and its rules Quoin |
+| Graders and eval runner | Tether testing; suites and fabricated engagements Quoin |
 | Suggestions, session naming | Tether auxiliary profiles; prompts Quoin |
 | Gateway inference-table join | Tether correlation ids; the UC read Quoin over governed data |
 
@@ -96,10 +96,10 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Proxy-header principal, token verification | batten (exists) |
 | Group admission, default role, deny by default | batten (ADR-024) |
 | OBO held for the stream; OBO for model, MCP, egress; per-person Postgres authority | batten (CONTRACT-037, ADR-023) |
-| Persona: id, legal kinds, picker, identity map, timekeeper | Quoin (ADR-009) |
-| Resource entitlement port: fail closed, typed reasons | batten (CONTRACT-035) |
-| Matter and wall semantics, combinability, reason values | Quoin (ADR-006) |
-| Hohfeld per-module grants | Quoin; possibly a second CONTRACT-035 provider later |
+| Persona: id, organization kinds, picker, identity map, staff-directory identifier | Quoin (ADR-009) |
+| Resource entitlement port: fail closed, typed reasons | Quoin, behind the batten CONTRACT-033 `authorize` hook (batten PR 78 did not adopt CONTRACT-035) |
+| Engagement and exclusion semantics, combinability, reason values | Quoin (ADR-006) |
+| per-module grant model | Quoin; possibly a second CONTRACT-035 provider later |
 | Audit sink: OTLP, `traceparent`, app attributes, denial capture | batten (CONTRACT-036) |
 | Audit semantics: which events, which attributes | Quoin (ADR-010) |
 | Ledger, secrets | batten (exists) |
@@ -108,7 +108,7 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 
 | Concern | Owner |
 |---|---|
-| Agent workflow declaration | batten (CONTRACT-039 profile), consumed by Tether; values Quoin |
+| Agent workflow declaration | batten (CONTRACT-033 agent workflow declaration), consumed by Tether; values Quoin |
 | Plug-in as an installable unit | batten composition (CONTRACT-003), staged (ADR-007) |
 | Runtime digest admission | batten (ADR-025, CONTRACT-038), shared tier only |
 | Job semantics: lease, retry, progress | batten (ADR-026) |
@@ -124,11 +124,11 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Access table plus `related` rule | batten mechanism; fill rule Quoin |
 | UC Volumes files | batten (CONTRACT-006 adapter) |
 | Chunks, keyword and semantic search, extractor port | batten (CONTRACT-042) |
-| Firm corpus pipeline, Delta plus Vector Search | Quoin (praxis ADR-064) |
-| Dataset reads with required `:matter` | batten CONTRACT-017 v2 named statements; which parameter is required, Quoin |
+| Organization corpus pipeline, Delta plus Vector Search | Quoin (praxis ADR-064) |
+| Dataset reads with required `:engagement` | batten CONTRACT-017 v2 named statements; which parameter is required, Quoin |
 | Governed tags and row-filter policies | platform infrastructure plus Quoin; batten adds a grants report |
 | Migrations | batten provisioning identity for batten and UMF schemas; Quoin's own interim schema until it is UMF |
-| Matter close, retention, legal hold | Quoin |
+| Engagement close, retention, hold | Quoin |
 
 **Frontend and HTTP API**
 
@@ -160,16 +160,17 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 
 ### What Quoin keeps (plan A.6)
 
-- Matter resolution and inference (praxis `praxis/matters.py`).
-- The matter entitlement provider: teams minus walls from the UMF legal pack, the access-table
-  fill rule, matter reason values (`ethical_wall`, `outside_session_matter`), the matter lock as a
+- Engagement resolution and inference (praxis's engagement-resolution module).
+- The engagement entitlement provider: team members minus exclusions from the UMF domain pack, the access-table
+  fill rule, engagement reason values (`exclusion`, `outside_session_engagement`), the engagement lock as a
   scope kind.
-- Persona: tables, kinds, picker, identity map, timekeeper link, admin UI.
-- Workflow content: agent profiles (prompts, tools, tiers, states and facts, skills), eval suites
-  with fabricated matters, the injection-scan rule list.
-- The firm corpus pipeline, matter close and retention, the inference-table read.
+- Persona: tables, kinds, picker, identity map, staff-directory identifier, admin UI.
+- Workflow content: the three general agent workflows (OR-7) as batten CONTRACT-033
+  declarations (instructions, tools, tiers, state tables and the facts behind them, skills), eval
+  suites with fabricated engagements, the injection-scan rule list.
+- The organization corpus pipeline, engagement close and retention, the inference-table read.
 - Governed-tag administration, together with platform infrastructure.
-- Domain operations and UI: matter-query, NDA playbook, prebill, court monitor, Hohfeld console;
+- Domain operations and UI: engagement-qa, company research, topic watch, grant console;
   the SPA and its CSP; the PDF viewer.
 - Audit semantics, declared into CONTRACT-036 slots.
 - Deployment: bundle targets, preview branches, settings layers, readiness probes.
@@ -180,20 +181,20 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 Tether already implements the loop. Folding it into batten would duplicate it; folding it into
 Quoin would keep praxis's copy.
 
-### Over moving legal concepts into batten
-batten is a general SDK. A matter-aware batten fails the non-legal test and couples batten's
-release to firm policy. Slots plus registered values carry typed denials and audit attributes
-without naming a matter.
+### Over moving domain concept into batten
+batten is a general SDK. An engagement-aware batten fails the neutral-app test and couples batten's
+release to organization policy. Slots plus registered values carry typed denials and audit attributes
+without naming an engagement.
 
 ## Consequences
 
-**Good**: one owner per row; legal vocabulary stays in Quoin; batten's CI proves mechanism with a
+**Good**: one owner per row; domain vocabulary stays in Quoin; batten's CI proves mechanism with a
 neutral app.
 
 **Trade-offs**: every batten row is a cross-repository dependency on a Proposed record. Quoin
 keeps some interim code (ADR-007) until those records are built.
 
-**Drift signals to watch**: a batten or Tether change that names a matter, wall or persona kind;
+**Drift signals to watch**: a batten or Tether change that names an engagement, exclusion or persona kind;
 a Quoin module implementing a row above marked batten or Tether.
 
 ## Open questions
@@ -204,5 +205,5 @@ a Quoin module implementing a row above marked batten or Tether.
 ## Sources
 
 - batten docs/helix/plan-praxis-on-batten.md (draft): A.1, A.2, A.6.
-- praxis-harness origin/main 9ac842eb, `praxis/matters.py`, `praxis/entitlements.py`,
+- praxis-harness origin/main 9ac842eb, praxis's engagement-resolution module, `praxis/entitlements.py`,
   `praxis/scan.py`, `praxis/states.py`.
