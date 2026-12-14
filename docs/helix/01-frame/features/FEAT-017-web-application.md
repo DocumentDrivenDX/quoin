@@ -56,8 +56,8 @@ by the host.
 ## Ownership
 
 - **batten mechanism**: turn SSE route (batten CONTRACT-033, Proposed), browser client
-  and frame transport ported from praxis, `spa_route` helper (batten ADR-029,
-  Proposed), file bodies (batten CONTRACT-043, Proposed), browser OTLP relay.
+  and frame transport ported from praxis, `spa_route` helper (batten feature request BFR-10,
+  Proposed), file bodies (batten feature request BFR-08), browser OTLP relay.
 - **Tether mechanism**: follow and replay behind the turn route.
 - **Quoin policy and content**: the SPA, its CSP, the PDF viewer, admin screens,
   domain screens.
@@ -104,7 +104,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-001, FEAT-003, FEAT-007, FEAT-009.
-- **External**: batten CONTRACT-033, ADR-029, CONTRACT-043 (Proposed).
+- **External**: batten CONTRACT-033, BFR-10, BFR-08.
 
 ## Out of Scope
 
@@ -114,5 +114,5 @@ None yet.
 
 - Frame envelope: rename to batten and keep praxis's version 1, or start a new version
   (plan C11)? Owner.
-- Is batten CONTRACT-044 a realtime sibling or a log mode of messaging channels
+- Is no batten record (not requested; Tether follow covers turns) a realtime sibling or a log mode of messaging channels
   (plan C12)? Owner.

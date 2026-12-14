@@ -54,7 +54,7 @@ one click away. A link in the memo shows its address and asks before opening.
 
 ## Ownership
 
-- **batten mechanism**: single-use downloads (batten CONTRACT-043, Proposed); UMF
+- **batten mechanism**: single-use downloads (batten feature request BFR-08); UMF
   record storage.
 - **Tether mechanism**: none beyond tool calls.
 - **Quoin policy and content**: artifact records (ADR-008), artifact tools, renderer
@@ -98,7 +98,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-001, FEAT-002, FEAT-017.
-- **External**: batten CONTRACT-043 (Proposed).
+- **External**: batten feature request BFR-08.
 
 ## Out of Scope
 

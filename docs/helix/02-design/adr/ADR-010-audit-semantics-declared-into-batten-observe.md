@@ -20,11 +20,11 @@ ddx:
       kind: informed_by
 ---
 
-# ADR-010: Audit semantics are Quoin's, declared into batten observe slots; the joined OTel trace is the record
+# ADR-010: Audit semantics are Quoin's, declared into batten audit slots; the joined OTel trace is the record
 
 **Status**: Proposed. Design only; nothing is built.
 
-Depends on: batten CONTRACT-036 (`batten.observe/1`), ADR-023, CONTRACT-037 (Proposed).
+Depends on: batten feature request BFR-04 (audit export and attribute slots) on top of CONTRACT-033 audit frames, the CONTRACT-024 amendment, BFR-05.
 
 ## Problem
 
@@ -36,10 +36,10 @@ trace propagation, no domain attributes, and denials without their code.
 
 ## Decision
 
-1. **The record** is the OTel trace, exported over OTLP by batten (CONTRACT-036) and joined by
+1. **The record** is the OTel trace, exported over OTLP by batten (BFR-04) and joined by
    W3C `traceparent` with the model gateway's trace. Model calls run as the person in production
-   (batten ADR-023, CONTRACT-037), so the gateway attributes spend and content to the professional.
-2. **Quoin declares** its attributes into CONTRACT-036 slots (emitted as `app.<id>`): at least
+   (the batten CONTRACT-024 amendment, BFR-05), so the gateway attributes spend and content to the professional.
+2. **Quoin declares** its attributes into BFR-04 slots (emitted as `app.<id>`): at least
    `engagement`, `workflow`, `workflow_version` and `persona_kind`, and its event kinds. batten chooses
    what is required; Quoin chooses which domain facts are recorded.
 3. **Every denial** is captured with its code (host or Quoin reason, ADR-006).
@@ -76,7 +76,7 @@ Quoin-side OTLP exporter.
 ## Sources
 
 - batten docs/helix/plan-praxis-on-batten.md (draft): A.2 table 2, A.6, B.2 M3.
-- batten CONTRACT-036 (Proposed).
+- batten feature request BFR-04.
 - praxis-harness origin/main 9ac842eb,
   `docs/helix/02-design/adr/ADR-002-audit-record-as-gateway-joined-trace.md`,
   `docs/helix/02-design/adr/ADR-012-user-scoped-calls-run-on-behalf-of-the-user.md`.

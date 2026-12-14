@@ -59,8 +59,8 @@ model under another.
 ## Ownership
 
 - **batten mechanism**: extract, chunk, embed, keyword and semantic search with an
-  `organisation` flag (batten CONTRACT-042, Proposed); Volumes adapter (batten
-  CONTRACT-006); upload tokens (batten CONTRACT-043, Proposed).
+  `organisation` flag (batten feature request BFR-07); Volumes adapter (batten
+  CONTRACT-006); upload tokens (batten feature request BFR-08).
 - **Tether mechanism**: none.
 - **Quoin policy and content**: organization corpus pipeline (Delta plus Vector Search),
   engagement binding of attachments, retention and hold.
@@ -102,7 +102,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-002, FEAT-007, FEAT-010, FEAT-015 (ingestion jobs).
-- **External**: batten CONTRACT-042, CONTRACT-043 (Proposed); CONTRACT-006.
+- **External**: batten feature request BFR-07, BFR-08; CONTRACT-006.
 
 ## Out of Scope
 

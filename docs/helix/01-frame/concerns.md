@@ -32,7 +32,7 @@ fillers below record their source here.
 | verification | shipped-default | all | Buildable product with runtime boundaries (host, model, database, browser). | Evidence at the justified layer; changed runtime boundaries need real-path proof on the local host; live-model checks are manual and recorded. |
 | modularity-and-encapsulation | shipped-default (baseline) | all | Handwritten source; the ADR-003 ownership boundary must be enforceable. | Depend on batten and Tether public surfaces only; import allowlists; no private batten or Tether imports; boundary map in the architecture. |
 | code-shape-ceilings | shipped-default | all | Greenfield source. | Strict default ceilings; ceilings only go down; no source exceptions without the exception contract. |
-| o11y-otel | shipped-default; operator-override (OR-6) | all | Running service with agent runs and GenAI operations; the joined trace is the audit record (ADR-010). | Service signals, agent run diagnostics and GenAI operation spans; `traceparent` to gateway and tool servers; audit attributes declared into batten observe slots; no content in spans. |
+| o11y-otel | shipped-default; operator-override (OR-6) | all | Running service with agent runs and GenAI operations; the joined trace is the audit record (ADR-010). | Service signals, agent run diagnostics and GenAI operation spans; `traceparent` to gateway and tool servers; audit attributes declared into batten audit slots (BFR-04); no content in spans. |
 | a11y-wcag-aa | shipped-default | ui | Interactive web UI for analysts and operators. | WCAG 2.1 AA on core flows; axe in Playwright runs; keyboard paths for approvals and the session list. |
 | e2e-playwright | shipped-default (slots.yml); slot `e2e-framework` | ui | UI web app; prototype M6 and M8 acceptance are Playwright flows. | At least one core flow (streamed turn) runs green against the running app on the local host. |
 | relational-data-modeling | shipped-default | data | PostgreSQL 18 locally, Lakebase in production; UMF records. | Keys and relationships declared in UMF; materialized access table for exclusions; migrations reviewed; no raw-SQL state outside the declared interim. |
@@ -72,6 +72,6 @@ servers and exposes none.
 
 | Conflict | Resolution |
 |----------|------------|
-| react-vite vs prototype authored pages | Prototype pages follow batten's authored TypeScript pattern; the production SPA uses React and Vite. Revisit when batten's browser client lands (ADR-029). |
+| react-vite vs prototype authored pages | Prototype pages follow batten's authored TypeScript pattern; the production SPA uses React and Vite. Revisit when batten's browser client lands (BFR-10). |
 | databricks-apps vs local host | Local PostgreSQL host is development only; production obligations apply to the `embedded` profile. |
 | python-uv + databricks-apps | No exported requirements file in the app directory; the bundle installs from `uv.lock` (HELIX composed-concern friction). |

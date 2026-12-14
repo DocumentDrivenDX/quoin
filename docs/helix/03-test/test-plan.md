@@ -106,11 +106,11 @@ not once per feature.
 
 | Rule | Test | Source |
 |---|---|---|
-| Deny by default | An operation with no declared grant, under `grants: required`, is denied. A test fails if the host's open behaviour returns. | batten ADR-024 (Proposed); plan B.4 item 6 |
-| `not_entitled` | A person outside the engagement team reading an engagement document gets `not_entitled`. | Quoin provider behind the batten CONTRACT-033 `authorize` hook (CONTRACT-035 not adopted) |
-| `entitlement_unavailable` | A provider that raises or times out gives `entitlement_unavailable`, and no table is queried. | Quoin provider, fail closed |
-| `resource_required` | An operation that declares a `engagement` input and is invoked without one gives `resource_required`. | Quoin provider |
-| `outside_scope` | A session pinned to one engagement that reads another engagement gets `outside_scope`. | Quoin provider; praxis engagement lock |
+| Deny by default | An operation with no declared grant, under `grants: required`, is denied. A test fails if the host's open behaviour returns. | batten ROADMAP (deny by default, group admission); plan B.4 item 6 |
+| `not_entitled` | A person outside the engagement team reading an engagement document gets `not_entitled`. | batten resource authorization port (feature request BFR-01) with Quoin policy data |
+| `entitlement_unavailable` | A port whose policy source raises or times out gives `entitlement_unavailable`, and no table is queried. | BFR-01, fail closed |
+| `resource_required` | An operation that declares a `engagement` input and is invoked without one gives `resource_required`. | BFR-01 |
+| `outside_scope` | A session pinned to one engagement that reads another engagement gets `outside_scope`. | BFR-01; praxis engagement lock |
 | `exclusion` | An excluded person (fabricated person excluded from that engagement) reading an excluded engagement gets the Quoin-registered reason `exclusion`. | plan B.1; ADR-006 |
 | Exclusion backstop | With the entitlement check bypassed, a direct UMF read as the excluded person returns no rows. The `related` row rule over `EngagementAccess` enforces this. | plan B.1 two-layer enforcement; ADR-006 |
 | Typed tool denial | A denied tool call reaches the model as a typed denied tool result (`denied:` prefix kept), and the turn continues. | batten CONTRACT-032 (Proposed); praxis graders |
@@ -118,7 +118,7 @@ not once per feature.
 | Session isolation | A person cannot read or follow another person's session. | plan M8 |
 | Workflow state gate | For each catalog workflow, a scripted call to a tool the current state does not offer is refused `state_tool_not_offered`, nothing is invoked, and the refusal is audited; after the fact turns true the next step offers the tool and the prompt section changes; when the fact turns false the session returns to the earlier state. | batten CONTRACT-033 conformance 5 (Proposed); FR-68, FR-72, FR-79 |
 | Fact fails closed | A fact that raises or times out ends the step with `state_unavailable` and offers no tool. | batten CONTRACT-033 conformance 6 |
-| Audit completeness | Every model call and tool call in a turn emits one audit record with engagement, workflow version and persona kind attributes. | OR-6; batten CONTRACT-036 (Proposed); ADR-010 |
+| Audit completeness | Every model call and tool call in a turn emits one audit record with engagement, workflow version and persona kind attributes. | OR-6; batten feature request BFR-04; ADR-010 |
 
 ## Critical Paths (P0)
 
@@ -149,14 +149,14 @@ none exist yet. This table allocates each feature's criterion classes to one pri
 | FEAT-005 Model access through batten | Calls go through a batten alias; caller-mode alias with no credential refused before the backend; tier mapping | Unit (contract); Native |
 | FEAT-006 Workflow plug-ins and registry | Profiles validate; routing; workflow states hide tools; skills load; injection-scan rules flag fixtures | Unit |
 | FEAT-007 Tools as operations and confirmations | Tool spec equals operation schema; invalid arguments do not invoke; confirmation pends and resumes; narrowed arguments applied; idempotent replay | Native |
-| FEAT-008 MCP tool sources and sandboxed workers | MCP tools pass the same gate and audit as operations; workers hold no credentials | Native (Stage 4; batten CONTRACT-034, CONTRACT-045 unwritten) |
+| FEAT-008 MCP tool sources and sandboxed workers | MCP tools pass the same gate and audit as operations; workers hold no credentials | Native (Stage 4; batten feature request BFR-06, ROADMAP (worker transport) unwritten) |
 | FEAT-009 Artifacts | Create, list, read scoped to session owner and engagement | Native |
 | FEAT-010 Organization context on UMF | Domain pack records load; grant-model pack queries return seeded facts | Native |
 | FEAT-011 Document corpus and retrieval | Chunks carry engagement; search returns only entitled chunks | Native (local); Stage 3 manual on Databricks |
 | FEAT-012 Workflow catalog | Each workflow's suite passes on doubles, including a state-gated refusal case | Parity acceptance |
 | FEAT-013 Company research workflow | Web tools refused before `subject_confirmed`; withheld-term refusal; drafting state offers no web tools; `verify_citations` fails a quotation not in its source; reopening the subject returns to `scope` | Unit (scripted model, recorded pages); Parity acceptance |
 | FEAT-014 Topic watch workflow | Finding tools refused before `watch_confirmed`; one alert per recipient per item version; failing source shown in coverage; scheduled run re-checks the owner at firing | Parity acceptance; Native (schedule) |
-| FEAT-015 Background jobs and schedules | Lease, retry, progress; person-acting job runs as that person; firing re-check | Native (Stage 4; batten ADR-026, ADR-027 Proposed) |
+| FEAT-015 Background jobs and schedules | Lease, retry, progress; person-acting job runs as that person; firing re-check | Native (Stage 4; batten feature request BFR-03) |
 | FEAT-016 Evaluation and grading | Grader semantics match praxis; `needs_model` skips recorded; cassette replay deterministic | Unit (graders); Native (runner) |
 | FEAT-017 Web application and frames | Streamed answer, tool row before text, denial display with no sentinel, pre-stream 403, axe | E2E |
 | FEAT-018 Deployment on batten hosts | Local host starts and `/ready` reports probes; embedded host on Databricks (Stage 3) | Native (local); Stage 3 deploy check |
@@ -209,7 +209,7 @@ a release gate, not a merge gate.
 
 ## Diagnostic Test Strategy
 
-Audit is OTel (ADR-010; batten CONTRACT-036, Proposed). Locally, tests read spans from an
+Audit is OTel (ADR-010; batten feature request BFR-04). Locally, tests read spans from an
 in-memory exporter. Each test asserts attributes, one record per call, a carried
 `traceparent`, and no document text before the sink. Real OTLP receiver proof, and the join
 with AI Gateway inference tables, are Stage 3 tests on Databricks.

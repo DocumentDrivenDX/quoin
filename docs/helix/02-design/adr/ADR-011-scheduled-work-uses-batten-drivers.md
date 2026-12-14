@@ -23,8 +23,7 @@ ddx:
 **Status**: Proposed. Design only; nothing is built. Depends on an owner decision (see Open
 questions).
 
-Depends on: batten ADR-026, ADR-027 (Proposed; ADR-027 supersedes batten ADR-018 decision 2 if
-accepted), CONTRACT-037 (Proposed).
+Depends on: batten feature request BFR-03, BFR-03, BFR-05.
 
 ## Problem
 
@@ -35,14 +34,14 @@ the person's role (praxis ADR-083 key point 15; praxis-harness origin/main 9ac84
 `praxis/plugin_job_identity.py`). Topic watch (FEAT-014) and person-acting jobs
 (FEAT-015) depend on this.
 
-batten ADR-018 decision 2 says batten runs no clock on Databricks Apps. batten ADR-027 proposes
+batten ADR-018 decision 2 says batten runs no clock on Databricks Apps. batten feature request BFR-03 proposes
 one schedule record with `driver: platform | host`, where `acting_for(person)` and firing
 re-checks require `host`.
 
 ## Decision
 
-1. Quoin declares schedules and jobs through batten (`batten.jobs`, ADR-026 run semantics,
-   ADR-027 drivers). Quoin keeps no scheduler or queue after Stage 4 (ADR-007).
+1. Quoin declares schedules and jobs through batten (`batten.jobs`, BFR-03 run semantics,
+   BFR-03 drivers). Quoin keeps no scheduler or queue after Stage 4 (ADR-007).
 2. Quoin supplies policy: who may be acted for, the firing re-check rule, the confirmation
    wording.
 3. Interim: the prototype needs no clock; Stage 3 keeps praxis's scheduler unchanged.
@@ -77,6 +76,6 @@ identity with an app-side check, and FEAT-014 and FEAT-015 must say so.
 ## Sources
 
 - batten docs/helix/plan-praxis-on-batten.md (draft): A.5, C.4.
-- batten ADR-018, ADR-026, ADR-027.
+- batten ADR-018, BFR-03, BFR-03.
 - praxis-harness origin/main 9ac842eb,
   `docs/helix/02-design/adr/ADR-087-scheduled-work-runs-from-one-scheduler-under-a-declared-principal-and-per-app-limits.md`.

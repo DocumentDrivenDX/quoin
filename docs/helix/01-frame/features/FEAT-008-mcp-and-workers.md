@@ -55,9 +55,9 @@ credentials and reaches only the hosts it declared.
 
 ## Ownership
 
-- **batten mechanism**: MCP client (batten CONTRACT-034 "MCP tool sources", Proposed;
-  not praxis CONTRACT-034), worker transport and warm pools (batten CONTRACT-045,
-  ADR-030; Proposed), egress and credentials.
+- **batten mechanism**: MCP client (batten feature request BFR-06 "MCP tool sources", Proposed;
+  not praxis CONTRACT-034), worker transport and warm pools (batten ROADMAP (worker transport),
+  ROADMAP (worker transport)), egress and credentials.
 - **Tether mechanism**: tool provider interface (Tether has no MCP client).
 - **Quoin policy and content**: the server list, which tools are enabled, per-server
   identity mode.
@@ -100,7 +100,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-007, FEAT-015 (warm pools share job limits).
-- **External**: batten CONTRACT-034, CONTRACT-045, ADR-030 (Proposed).
+- **External**: batten feature request BFR-06, ROADMAP (worker transport), ROADMAP (worker transport).
 
 ## Out of Scope
 

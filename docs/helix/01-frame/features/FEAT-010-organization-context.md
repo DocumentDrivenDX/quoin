@@ -56,7 +56,7 @@ records without Quoin's reads changing.
 ## Ownership
 
 - **batten mechanism**: UMF record install and access on PostgreSQL and Lakebase,
-  row rules, governed reads with named statements (batten CONTRACT-017 v2, Proposed).
+  row rules, governed reads with named statements (batten feature request BFR-11).
 - **Tether mechanism**: none.
 - **Quoin policy and content**: the organization pack, fabricated
   seed, which parameter (`engagement`) is required on each statement (ADR-008).
@@ -101,7 +101,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-002, FEAT-003.
-- **External**: UMF 0.10.18; batten UMF binding; batten CONTRACT-017 v2 (Proposed).
+- **External**: UMF 0.10.18; batten UMF binding; batten feature request BFR-11.
 
 ## Out of Scope
 

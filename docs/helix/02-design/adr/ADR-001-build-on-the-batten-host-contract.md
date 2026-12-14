@@ -68,8 +68,9 @@ capabilities (ADR-005).
 **Good**: identity, ledger, secrets, operations, stores and jobs are qualified once in batten.
 Quoin's code shrinks to domain policy and content.
 
-**Trade-offs**: Quoin's schedule depends on batten records that are Proposed (ADR-022..030,
-CONTRACT-031..045). Batten's acceptance criteria and neutral-app test gate features Quoin wants.
+**Trade-offs**: Quoin's schedule depends on batten records that are Proposed (ADR-022,
+CONTRACT-032, CONTRACT-033, the CONTRACT-024 amendment), on batten ROADMAP items and on the
+batten feature requests BFR-01 to BFR-11 (architecture, Batten dependency register). Batten's acceptance criteria and neutral-app test gate features Quoin wants.
 
 **Drift signals to watch**:
 - a Quoin module that parses proxy headers, signs tokens or keeps its own queue;

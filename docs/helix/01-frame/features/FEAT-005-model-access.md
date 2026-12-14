@@ -42,7 +42,7 @@ replayed model.
 - **Current situation**: praxis has its own gateway client, wire and stream code, and
   a plugin model port; batten's model capability has no tools, no streaming and no OBO.
 - **Pain points**: A third copy of gateway code would follow if Quoin kept praxis's.
-- **Desired outcome**: batten `model/2` behind Tether's model port; Quoin supplies
+- **Desired outcome**: batten model aliases (CONTRACT-024 amendment) behind Tether's model port; Quoin supplies
   tier values only.
 
 ## Traceability
@@ -55,8 +55,8 @@ replayed model.
 
 ## Ownership
 
-- **batten mechanism**: `batten.model/2` with streaming, tools, effort, timeout,
-  identity mode and `traceparent` (batten CONTRACT-031, ADR-023; Proposed); alias
+- **batten mechanism**: model aliases under the CONTRACT-024 amendment: streaming and tool calls through `batten.tether`, effort, timeout,
+  identity mode and `traceparent` (the batten CONTRACT-024 amendment, the CONTRACT-024 amendment; Proposed); alias
   budgets and per-person charging.
 - **Tether mechanism**: `ModelPort`, Databricks AI Gateway profile, `ScriptedModel`
   and `ReplayModel` (Tether CONTRACT-001, ADR-011, ADR-013).
@@ -101,7 +101,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-004, FEAT-018.
-- **External**: batten CONTRACT-031, ADR-023 (Proposed); Tether CONTRACT-001.
+- **External**: the batten CONTRACT-024 amendment, the CONTRACT-024 amendment; Tether CONTRACT-001.
 
 ## Out of Scope
 

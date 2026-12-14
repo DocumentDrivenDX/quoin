@@ -57,7 +57,7 @@ model, tool-server and database probes.
 
 - **batten mechanism**: local host; `embedded` host profile with gate, ledger,
   governed data, stores, jobs, own pool, schema coexistence and `drain()` (batten
-  CONTRACT-040, Proposed); readiness registry (batten CONTRACT-041, Proposed);
+  ROADMAP (generic host profiles, `embedded`)); readiness registry (batten ROADMAP (readiness, CONTRACT-001));
   `stores-migrate`; Lakebase credentials.
 - **Tether mechanism**: none.
 - **Quoin policy and content**: bundle targets, settings layers, model and tool-server
@@ -104,7 +104,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: all.
-- **External**: batten CONTRACT-040, CONTRACT-041 (Proposed); Databricks Apps,
+- **External**: batten ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001); Databricks Apps,
   Lakebase.
 
 ## Out of Scope
