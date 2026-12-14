@@ -1,0 +1,21 @@
+.DS_Store
+.env
+.env.*
+node_modules/
+.venv/
+__pycache__/
+dist/
+coverage/
+.pytest_cache/
+.ruff_cache/
+build/
+*.egg-info/
+
+.cache/
+.local/
+
+# generated test output and evidence: never committed
+test-results/
+playwright-report/
+**/evidence/
+*verification.json

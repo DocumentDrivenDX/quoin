@@ -1,0 +1,152 @@
+---
+ddx:
+  id: FEAT-013
+  type: feature-specification
+  activity: frame
+  authoring:
+    home: repo
+  links:
+    - id: quoin.prd
+      kind: informed_by
+    - id: quoin.inventory.praxis
+      kind: informed_by
+    - id: quoin.product-vision
+      kind: informed_by
+---
+
+# FEAT-013: Company research workflow
+
+**Status**: Draft
+**Feature ID**: FEAT-013
+**Priority**: P1
+**Owner**: Erik LaBianca
+**Covered PRD Subsystem(s)**: Company research
+**Covered PRD Requirements**: FR-72–76
+**Cross-Subsystem Rationale**: None — single subsystem.
+
+## Overview
+
+`company-research` turns "research this company" into a sourced brief. The person names a
+company; the workflow proposes who it means and the person confirms the subject and any terms
+to keep out of searches. Only then are web tools offered. Research covers fixed tracks, every
+page used is archived as a source, the draft quotes archived sources only, and a deterministic
+check verifies every quotation before the brief is rendered. It is the reference workflow for
+state-gated tools.
+
+It follows the shape of an existing outside-in company research pipeline: parallel research
+tracks, local archiving of cited pages, synthesis that quotes only archived text, deterministic
+citation checks, and two renderings of the result (internal and shareable).
+
+## Ideal Future State
+
+An analyst types "research Example Industries before Thursday's meeting". The workflow proposes
+Example Industries Inc. with its website and type (public, private or nonprofit); the analyst
+confirms it and withholds the name of the analyst's own client. Research runs over five tracks,
+archives 30 pages and public filings, and drafts a brief in which every statement cites an
+archived source. Two quotations fail the check and are rewritten. The analyst downloads the
+internal brief and a shareable version without internal notes.
+
+## Problem Statement
+
+- **Current situation**: praxis has a stateful public-web research workflow with a harness-held
+  research record, person-approved calls and a PDF document.
+- **Pain points**: The record, approvals and states are praxis harness code, and the workflow is
+  tied to one industry's use.
+- **Desired outcome**: A general company-research workflow declared as a batten agent workflow
+  (CONTRACT-033) with Quoin facts, prompts and tools.
+
+## State table
+
+Agent tools (CONTRACT-032 operation tools): `propose_subject`, `read_attachment`, `web_search`,
+`fetch_page`, `site_map`, `public_filings`, `read_source`, `save_brief_draft`,
+`verify_citations`, `render_brief`.
+
+| State | `when` | Tools | Prompt section |
+|---|---|---|---|
+| `scope` | — | `propose_subject`, `read_attachment` | Work out which company is meant (name, website, type, identifiers); record a proposed subject and ask the person to confirm it and to list withheld terms. No external lookups. |
+| `collect` | `subject_confirmed` | `web_search`, `fetch_page`, `site_map`, `public_filings`, `read_source` | Research the tracks: business model; financials; leadership and recent events; competitors and suppliers; technology footprint and hiring. Archive every page you rely on with `fetch_page`. |
+| `synthesize` | `subject_confirmed`, `sources_archived` | `read_source`, `save_brief_draft` | Draft the brief from archived sources only. Every statement cites a source id and a verbatim excerpt from that source. Mark inferences as hypotheses. |
+| `review` | `subject_confirmed`, `sources_archived`, `draft_saved` | `read_source`, `save_brief_draft`, `verify_citations`, `render_brief` | Run the citation check, fix or drop failing statements, then render the internal and shareable versions. |
+
+Facts (registered by Quoin, computed from application records; the model cannot set them):
+- `subject_confirmed`: the session's research subject record is confirmed by the person through
+  a UI operation that is not a model tool.
+- `sources_archived`: the subject has at least the configured minimum of archived sources.
+- `draft_saved`: a brief draft artifact (FEAT-009) exists for the subject.
+
+If the person reopens the subject, `subject_confirmed` turns false and the session returns to
+`scope`; web tools disappear and a call to one is refused `state_tool_not_offered`.
+
+## Traceability
+
+- praxis-harness origin/main 9ac842eb: the party-research workflow, which confirms subjects found
+  in documents and only then researches each on the public web into a sourced profile (CAP-102),
+  and its PDF document (CAP-103); praxis FEAT-008, ADR-059 to ADR-063.
+- Owner requirements: OR-1 (parity of the confirm-then-research pattern), OR-7 (general business
+  workflows on batten CONTRACT-033 states).
+
+## Ownership
+
+- **batten mechanism**: state enforcement (CONTRACT-033); operations as tools (CONTRACT-032);
+  egress for web and filings lookups; object storage for archived sources.
+- **Tether mechanism**: engine, approvals, provider hooks.
+- **Quoin policy and content**: the research subject and source records, the facts, the
+  tracks and prompts, the withheld-term rule (in the application's `authorize` hook), the
+  citation check and the brief layout.
+
+## Requirements
+
+- **RES-01**: Web tools (`web_search`, `fetch_page`, `site_map`, `public_filings`) must be
+  offered only after the person confirms the subject; a call before that is refused
+  `state_tool_not_offered`. (FR-72)
+- **RES-02**: No outgoing query or fetched URL may contain a withheld term; the check runs in
+  the application's `authorize` hook and refuses with a typed reason. (FR-73)
+- **RES-03**: Every statement in the brief must cite an archived source and a verbatim excerpt
+  that `verify_citations` finds in that source. (FR-74)
+- **RES-04**: Drafting must happen in a state that offers no web tools, so the draft can quote
+  only archived sources. (FR-75)
+- **RES-05**: The workflow must render one brief in two versions, internal and shareable
+  (internal notes removed), and show for each research track whether evidence was found.
+  (FR-76)
+
+### Non-Functional Requirements
+
+- **Security**: The withheld-term check and the state check run at dispatch, not only in the
+  prompt.
+- **Audit**: Each state change and refusal is audited without query or page text (FEAT-004).
+
+## User Stories
+
+None yet.
+
+## Acceptance Criteria
+
+- In `scope`, a scripted `web_search` call is refused `state_tool_not_offered` and no egress
+  happens.
+- After confirmation, the next step offers the web tools and the prompt section changes.
+- A query containing a withheld term is refused with a typed reason.
+- A draft statement whose excerpt is not in its source fails `verify_citations`.
+- Reopening the subject returns the session to `scope`.
+
+## Edge Cases and Error Handling
+
+- **Ambiguous company name**: `scope` proposes candidates; nothing proceeds until one is confirmed.
+- **Source blocked or paywalled**: recorded as not archived; the track shows the gap.
+
+## Constraints and Assumptions
+
+- Fixtures use fabricated companies and recorded pages only; CI makes no live web calls.
+
+## Dependencies
+
+- **Other features**: FEAT-007, FEAT-009, FEAT-011, FEAT-012, FEAT-016.
+- **batten**: CONTRACT-032, CONTRACT-033 (Proposed); egress.
+
+## Out of Scope
+
+- Paid people-search or credit-data providers; scoring frameworks specific to one consultancy.
+
+## Open Questions
+
+- Which search providers does the first release support, and are they operations or MCP tool
+  sources (FEAT-008)?

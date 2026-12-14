@@ -1,0 +1,277 @@
+---
+ddx:
+  id: quoin.implementation-plan
+  type: implementation-plan
+  activity: build
+  authoring:
+    home: repo
+  links:
+    - id: quoin.prd
+      kind: informed_by
+    - id: quoin.architecture
+      kind: informed_by
+    - id: quoin.test-plan
+      kind: informed_by
+    - id: ADR-001
+      kind: informed_by
+    - id: ADR-002
+      kind: informed_by
+    - id: ADR-003
+      kind: informed_by
+    - id: ADR-005
+      kind: informed_by
+---
+
+# Implementation Plan
+
+**Status**: Draft. Nothing is built. This plan sequences the prototype (engagement-qa on the
+local PostgreSQL host) and then the stages toward full praxis parity. Readiness of this plan
+does not authorize implementation.
+
+Source: batten docs/helix/plan-praxis-on-batten.md (draft), section B ("the plan"), re-homed to
+this repository. The plan's working package `praxis2` is `novirhyza-quoin` here (working name,
+ADR-004). Praxis sources are praxis-harness origin/main 9ac842eb. Batten baseline `973de25`;
+Tether `novirhiza-tether` 0.3.2; UMF 0.10.18.
+
+**Owner answers already given (2026-12-14).**
+- Plan C Q1: Quoin adopts Tether as its agent loop, bound by `batten.tether` (ADR-002).
+- Plan C Q2: Quoin lives in a new repository, DocumentDrivenDX/quoin (ADR-004).
+
+## Scope
+
+**Governing artifacts.**
+- [PRD](../01-frame/prd.md) (OR-1 to OR-7) and the feature specs FEAT-001 to FEAT-018.
+- [Architecture](../02-design/architecture.md); ADR-001 (batten app), ADR-002 (Tether),
+  ADR-003 (ownership boundary), ADR-005 (local prototype, embedded production), ADR-006
+  (engagement entitlements), ADR-010 (audit).
+- [Praxis parity matrix](../02-design/solution-designs/SD-001-praxis-feature-parity.md).
+- [Test plan](../03-test/test-plan.md).
+- Batten and Tether records named below are cited as plain text. Most are **Proposed and
+  unwritten** (plan A.3). This plan depends on them being written in batten first.
+
+## Shared Constraints
+
+- Mechanism goes to batten, agent mechanism to Tether, and domain policy and content to Quoin
+  (ADR-003). Quoin builds no loop, identity parser, queue or audit sink (OR-3, OR-4).
+- Batten's tree and CI carry no domain nouns. Batten proves each mechanism on the neutral
+  `examples/doc-desk`; engagement-qa lives only in this repository (plan A.1 refinement 4).
+- Fabricated data only; no client or organization names anywhere (OR-5).
+- Deny by default and typed denials on every governed operation (OR-6).
+- Every slice ends with a check CI can run (unit, native or Playwright; see
+  [test plan](../03-test/test-plan.md#build-commands)).
+
+## Prototype shape (plan B.1)
+
+Two apps run on the same mechanism.
+
+- **batten `examples/doc-desk`.** A domain-neutral document desk: collections, collection membership,
+  a materialized access list with exclusions, documents, and one agent profile with two read
+  tools, `list_documents` and `read_document`. It is the acceptance app for every batten
+  mechanism the prototype adds.
+- **Quoin `engagement-qa`** (this repository, package `novirhyza-quoin`). The same structure with
+  engagements, engagement teams, exclusions and personas. It carries praxis's `prompt.md` and
+  praxis's document-query evaluation file (5 cases). It runs on released batten wheels on the
+  local host.
+
+**In scope.**
+- UMF records using `related`, `via` and `jsonb`, with fabricated seed data.
+- The entitlement port as the first check, with the row-rule backstop behind it.
+- Deny-by-default grants and typed denials.
+- `batten.model/2` with a scripted double.
+- Operations as tools, and Tether through `batten.tether`.
+- The turn SSE route and follow.
+- Audit attributes and denial capture.
+- The eval runner in CI.
+- An authored TypeScript page with a streamed answer (the approval-desk pattern, no React).
+
+**Out of scope.** Databricks, Lakebase (blocked on an upstream UMF issue), OBO, AI Gateway, MCP, workers, uploads,
+vector search, persona switching, plug-in admission, schedules, Cloudflare, and live-model
+runs in CI.
+
+**Data model.**
+- doc-desk (batten): `Collection`, `CollectionGrant`, `Exclusion`, `CollectionAccess`
+  (materialized), `Document`. Session, turn and message state lives in Tether's journal. App
+  records hold only what the UI lists.
+- engagement-qa (Quoin):
+  - `Person`: persona id, login, kind, staff-directory identifier.
+  - `Engagement`, `EngagementGrant` and `Exclusion`.
+  - `EngagementAccess(login, engagement_id)`: written by the batch role. A Quoin hook computes its rows
+    as grants minus exclusions.
+  - `Document`, with person select `related(EngagementAccess on engagement_id, owner(login))`.
+  - `Session`: owner, workflow, and an engagement set once.
+- Seeds come from praxis's fabricated organization rows (praxis's fabricated organization-data plug-in), plus one excluded
+  engagement and a fabricated person excluded from that engagement.
+
+**Two-layer enforcement.**
+1. Batten CONTRACT-035 (Proposed) checks the operation's declared resource (the `engagement` input)
+   before invoke. It returns typed reasons: `not_entitled`, `entitlement_unavailable`,
+   `resource_required`, `outside_scope`, and the Quoin-registered `exclusion`.
+2. The UMF `related` rule over `EngagementAccess` is the backstop. A direct read returns only
+   permitted rows, with exclusions applied.
+
+## Implementation Slices
+
+### Milestones M0-M8 (plan B.2)
+
+Checks: **unit** is the `check` job. **Native** is `pytest -m integration` on pgserver, and its
+directory must be listed in the native CI job. **Playwright** is `bun run test:native`. M0 to M7
+land in batten (and Tether). M8 lands here.
+
+| # | Milestone | Acceptance | Batten gap forced |
+|---|---|---|---|
+| M0 | Decisions and records | Owner answers C Q1-Q3 (Q1, Q2 answered). Batten ADR-022, CONTRACT-032, CONTRACT-033 (agent sessions and agent workflows, with workflow states), SD-010 and the CONTRACT-024 amendment are merged as Proposed (batten PR 78). The plan's other batten ids were not adopted; Quoin carries those needs as application code (entitlements behind the CONTRACT-033 `authorize` hook). | — |
+| M1 | UMF rule matrix | native: a neutral fixture in batten `tests/umf_postgres` proves `related`, `via` and `jsonb` on local `umf_postgres` (a person sees only related rows; a `jsonb` round trip). On failure, file upstream and use an app-side guard as the interim. | ADR-028 test matrix |
+| M2 | doc-desk records and seed | native: init on pgserver; row counts; `list_documents` as a member works and as a non-member returns nothing | example wiring (`scripts/boundary_model.py`, `pyproject.toml` pythonpath, native CI list, `package.json` typecheck) |
+| M3 | Entitlements, deny by default, typed denials, audit | native: allowed read; `not_entitled`; app reason `exclusion`; provider failure gives `entitlement_unavailable` with no table query; missing input gives `resource_required`; an ungranted operation under `grants: required` is denied; denial frames carry the code and app attributes and no document text | Quoin provider behind the CONTRACT-033 `authorize` hook (CONTRACT-035 not adopted); deny by default (local); audit attributes and denial frames |
+| M4 | Model v2 and tools | unit: the stream yields deltas then one completion; tool calls round-trip; a caller-mode alias with no credential is refused before the backend; audit has no text; v1 unchanged; tool spec matches the operation schema; invalid arguments mean no invoke; a denied invoke gives a typed denied tool result; idempotent replay | CONTRACT-031, CONTRACT-032 |
+| M5 | Tether turn in doc-desk | native: a scripted turn lists, reads, answers (`final`); a tool the current state does not offer is refused `state_tool_not_offered` with no invoke, and the next step offers it once the fact holds; the step limit stops a looping double; a policy denial is recorded and shown to the model; a concurrent turn is refused; a killed turn is recovered as `interrupted`; follow replays a finished turn | ADR-022, CONTRACT-033 (binding, store under ADR-021, workflow states: CONTRACT-033 conformance 5) |
+| M6 | Turn transport and UI | Playwright: the answer grows in at least 3 steps; the tool row appears before the text; a cross-collection read ends `denied` with no sentinel text on the page; pre-stream 403; reload mid-turn completes from follow without duplicate text; a second tab follows; actor change gives 409; axe passes | CONTRACT-033 HTTP |
+| M7 | Eval runner | native: doc-desk JSONL cases pass on a `ReplayModel` cassette; `needs_model` cases are skipped and recorded | Tether testing graders |
+| M8 | Quoin engagement-qa | in this repository's CI on batten wheels: the ported evaluation cases pass on the double (the `needs_model` case is manual); in state `choose` a scripted `read_document` is refused `state_tool_not_offered` and nothing is invoked, and after `engagement_held` the same call succeeds; `exclusion` is typed from the port while the direct read returns nothing (backstop); a person cannot read another person's session; Playwright mirrors M6 | none new; proves the boundary |
+
+**Dependencies.** M1, M4 and the M3 port start at once. M2 needs M1. M3 needs M2. M5 needs M3
+and M4. M6 and M7 need M5. M8 needs M6 and M7.
+
+```mermaid
+flowchart LR
+  M0 --> M1 --> M2 --> M3 --> M5
+  M4 --> M5
+  M5 --> M6 --> M8
+  M5 --> M7 --> M8
+```
+
+### Tasks K1-K13 (plan B.3)
+
+Repos: **B** = DocumentDrivenDX/batten, **T** = Tether, **Q** = DocumentDrivenDX/quoin. Branches
+follow the `easel/<name>` convention. Each task is a reviewable change with its milestone's
+check as the validation gate.
+
+| Task | Repo, branch | Depends on | Output | Estimate |
+|---|---|---|---|---|
+| K1 Draft the prototype design records | B `easel/praxis-records` | owner answers | M0 | 4d |
+| K2 UMF rule matrix (`related`, `via`, `jsonb`) | B `easel/umf-rule-matrix` | — | M1 | 4d |
+| K3 doc-desk scaffold, model, seed, CLI, prepare script, CI wiring | B `easel/doc-desk` | K2 (rules) | M2 | 4d |
+| K4 CONTRACT-035 port, providers, `Host.invoke` enforcement, typed reasons | B `easel/entitlements` | — (K3 for native tests) | M3 | 7d |
+| K5 ADR-024 local `grants: required` | B `easel/grants-required` | — | M3 | 2d |
+| K6 Audit attributes and denial capture | B `easel/audit-attributes` | K4 | M3 | 3d |
+| K7 `batten.model/2` and a scripted backend | B `easel/model-v2` | — | M4 | 5d |
+| K8 Operation-to-tool binding | B `easel/operation-tools` | K7 types | M4 | 4d |
+| K9 `packages/batten-tether`: model port, policy, audit sink, tool provider, PostgreSQL store binding; boundary model | B `easel/batten-tether` | K7, K8 | M5 | 10d |
+| K10 Tether changes K9 needs (extension points, pin) | T `easel/batten-binding` | K9 findings | M5 | 0-3d |
+| K11 Turn SSE route, follow route, shared frame writer; doc-desk UI and Playwright | B `easel/agent-turn-ui` | K9 | M6 | 7d |
+| K12 Eval runner over praxis's JSONL format (Tether testing) | T or B `easel/eval-runner` | K9 | M7 | 3d |
+| K13 Quoin engagement-qa: model, seed, access hook, provider, agent workflow with its state table and the `engagement_held` fact, prompts, evals, UI | Q `easel/engagement-qa` | K3-K12 released as wheels | M8 | 6d |
+
+**Day one.** K2, K4, K5 and K7 start. K1 drafts are ready for review on day one.
+
+**Before K13 in this repository.** K13 first adds the boundary check named in the
+[test plan](../03-test/test-plan.md#build-commands): the import rules, a forbidden-import
+negative control, and the CI-wiring check. No feature code lands before that check runs in CI.
+
+### Effort and calendar (plan B.5)
+
+| Area | Engineer-days |
+|---|---|
+| Records (K1) | 4 |
+| Data and entitlement (K2-K6) | 20 |
+| Model, tools, Tether binding (K7-K10) | 19-22 |
+| Transport, UI, evals (K11-K12) | 10 |
+| Quoin engagement-qa (K13) | 6 |
+| **Total** | **59-62**, plus 20 % contingency for Tether integration: about **70** |
+
+The critical path is K7, K8, K9, K11, then K13. With four engineers in parallel, M8 is about
+5 weeks out. With two engineers it is about 8 weeks.
+
+## Post-prototype stages
+
+Each stage ends with a check CI can run. A capability counts toward parity when its row in
+[SD-001](../02-design/solution-designs/SD-001-praxis-feature-parity.md) is carried with its
+ported eval suite passing, retired into batten or Tether, or dropped with a recorded reason
+(OR-1).
+
+| Stage | Content | FEATs advanced | Batten / Tether records needed (Proposed) | Size |
+|---|---|---|---|---|
+| Prototype (M0-M8) | engagement-qa on the local host | FEAT-001, FEAT-002, FEAT-003 (no persona switching), FEAT-004 (attributes, denials), FEAT-005 (double only), FEAT-007 (read tools), FEAT-012 (engagement-qa only), FEAT-016, FEAT-017 (authored page), FEAT-018 (local host) | batten ADR-022, CONTRACT-032, CONTRACT-033 and SD-010 (merged); the rest of the plan's ids are not batten records | ~70 engineer-days |
+| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission. OBO for the model, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (SPA, CSP, PDF viewer under `spa_route`) | CONTRACT-040, 041; ADR-024 Databricks half; CONTRACT-037 (hold, model OBO); CONTRACT-036 OTLP; ADR-029 items 1-3 | about 4-5 weeks hosting, plus 25-30 days identity and audit |
+| Stage 4: convergence | One concern at a time: jobs and schedules on batten (first); workflow profiles; plug-in registry retired into composition and packaging; MCP and workers; frames; the UMF emitter moved upstream; remaining workflows carried | FEAT-015 (jobs, schedules, person-acting runs), FEAT-006 (profiles, registry, states, skills), FEAT-008 (MCP, workers), FEAT-017 (frames), FEAT-010 (UMF packs), FEAT-009 (artifacts as UMF records), FEAT-012 to FEAT-014 (catalog, company research, topic watch), FEAT-001 (praxis loop fully retired) | ADR-025, 026, 027, 030; CONTRACT-034, 038, 042, 043, 045; `batten.packaging`; the upstream UMF Lakebase issue | several L items; the UMF emitter lift is external |
+| Stage 5: governance as batten concepts | Only if the owner chooses this over Quoin code: an entitlement provider backed by Truss, an OTLP audit sink with governance reporting (grants and policy report), and per-person Lakebase roles | FEAT-002 (grant-model provider), FEAT-004 (governance reporting), FEAT-003 (per-person Postgres authority), FEAT-010 (grant-model pack) | CONTRACT-035 second provider; CONTRACT-017 v2; CONTRACT-037 §3 | not sized |
+
+The prototype already moves several gap-analysis Stage 5 items forward: deny by default, the
+entitlement port and audit attributes. Stage 5 keeps only what still needs an owner choice.
+Stage 6 (portability to a Workers/Postgres host) is out of this plan.
+
+## Owner decisions gating each stage (plan C)
+
+| Gate | Decision | State |
+|---|---|---|
+| Prototype | Q1 Tether as agent loop | Answered: yes (ADR-002) |
+| Prototype | Q2 Where Quoin lives | Answered: new repository DocumentDrivenDX/quoin (ADR-004) |
+| Prototype | Q3 Is a generic resource-entitlement port (CONTRACT-035) the right altitude? | Open |
+| Prototype (not blocking) | Final package name (`novirhyza-quoin` is a working name) | Open |
+| Stage 3 | Q4 Clock ownership: may a batten host run a leased `host` schedule driver on Databricks (superseding batten ADR-018 decision 2)? | Open; Stage 3 keeps a Quoin-side scheduler until answered |
+| Stage 3 | Q5 Admission and defaults: admit any verified workspace person with a default role? `grants: required` as default now or on a new profile version? | Open |
+| Stage 3 | Q6 Exclusions in storage: batch-written access table, or a negating UMF row rule upstream? | Open |
+| Stage 3 | Q7 Migrations: Quoin migrates its own schema at startup while batten schemas use the provisioning identity? | Open |
+| Stage 4 | Q8 Agent profile as a batten contract (CONTRACT-033); ADR-063 states inside it? | Open |
+| Stage 4 | Q9 Runtime code admission (ADR-025); personal wheel tier; ledger as approval record? | Open |
+| Stage 4 | Q10 UMF emitter moves to UMF/Weft; who owns the lift? | Open |
+| Stage 4 | Q11 Frame envelope: rename and keep version 1, or a new version? | Open |
+| Stage 4 | Q12 CONTRACT-044: realtime sibling or a log mode of `batten.messaging.channels/1`? | Open |
+| Stage 4 | Q13 Document parsing, then Delta plus Vector Search: batten Databricks provider or Quoin corpus code? | Open |
+| Stage 4 | Which praxis workflows are in scope for parity and which are dropped | Open |
+| Stage 5 | Engagement authorization and audit as batten concepts, or Quoin code | Open |
+
+## Execution Contract
+
+- Authorization to implement is given separately by the owner, per stage. This plan does not
+  grant it.
+- Execute slices in dependency order through their milestone checks. Stop on an unanswered
+  gating decision, a batten or Tether record not yet accepted, or an authority conflict.
+- Estimates are engineer-days from the plan. There is no token estimate or spending ceiling
+  yet; set one when execution is authorized.
+
+## Continuation Evidence
+
+On interruption, record beside this plan: plan revision, completed K and M ids with their CI run
+evidence, remaining tasks, decisions taken, blockers, and the next action. On resume, reconcile
+that record with the diffs and test results before continuing.
+
+## Optional Tracking
+
+Use work items only when the owner asks for them. If used, one item per K task, with the
+milestone check as its acceptance.
+
+## Validation Plan
+
+- [ ] Each milestone's check passes in the owning repository's CI.
+- [ ] Batten records the slice depends on are accepted before Quoin code relies on them.
+- [ ] Ported eval suites record their praxis commit; `needs_model` skips are listed.
+- [ ] Behaviour changes update the FEAT specs, SD-001 and the test plan.
+- [ ] Code review is complete before each stage closes.
+
+## Risks and Rollbacks
+
+| Risk | Impact | Response | Rollback |
+|---|---|---|---|
+| Tether integration untested: pydantic-ai must stay inside the `batten-tether` wheel; the attempt recorder must thread through batten's budget and ledger wrapper; the `novirhiza` and `novirhyza` names differ (plan B.4.1) | H | K9 adds the boundary model first; K10 absorbs Tether changes | A batten-native session (turn lease and event store under ADR-021, plus CONTRACT-043, 044): about 15-20 more days; it contradicts batten's architecture and ADR-002 |
+| `related` row rule unproven in batten (B.4.2) | M | M1 runs first | Fall back to `via`, then an app-side guard; negation needs upstream UMF (Q6) |
+| Deterministic double passes by construction (B.4.3) | M | Port praxis `demo_model.py` rules; cassettes beside the eval file; `needs_model` cases run by hand | — |
+| Eval fidelity (B.4.4) | M | Keep the `denied:` prefix and `doc-*` citation pattern (praxis `praxis/graders.py`); record the source commit | Re-port from the recorded commit |
+| Turn timeout and cross-process streaming (B.4.5) | M (Stage 3) | The turn runs as a host task with its own deadline (CONTRACT-033) | Sticky routing or a relay on Databricks |
+| Allow-by-default host returns (B.4.6) | H | K5 adds a test that fails if open behaviour returns | Revert the offending change |
+| CI wiring: unlisted native directories or TS config silently do not run (B.4.7) | H | A CI step fails on any unlisted directory or config | — |
+| The upstream UMF Lakebase issue blocks the same model on Lakebase (B.4.8) | M (Stage 3) | Not on the prototype path; track upstream | Stay on the local host |
+| Batten records slip (most are Proposed and unwritten) | H | K1 first; M0 gates the rest | Hold the dependent slice |
+
+## Exit Criteria
+
+The prototype is complete when:
+- [ ] M8 passes in this repository's CI on released batten wheels: the ported engagement-qa
+      evals on the double, the state-gated refusal, typed `exclusion` with an empty direct read, session isolation, and the
+      Playwright scenarios with axe.
+- [ ] Every K task's milestone check passes in its repository.
+- [ ] The `needs_model` case has been run by hand once and its result recorded.
+- [ ] SD-001 rows touched by the prototype are updated, and the docs check passes.
+
+Full parity is complete when every SD-001 row is carried with its suite passing, retired, or
+dropped with a recorded reason, and FEAT-018's embedded deployment passes its Stage 3 check.
