@@ -7,7 +7,9 @@ no code yet.
 - Design records follow HELIX under `docs/helix/` (marker `.helix.yml`). Keep `ddx` frontmatter
   (`id`, `type`, `activity`, `authoring`, `links`) intact; put status in the body
   (`**Status**: ...`). Link only to ids that exist in this repository; cite Batten and Tether
-  records as plain text ("batten CONTRACT-033"), never as `ddx.links`.
+  records as plain text ("batten CONTRACT-033"), never as `ddx.links`. Cite only adopted batten
+  records, ROADMAP items or the batten feature requests in the architecture's dependency register
+  (BFR-nn); a Quoin need with none of these is either a new feature request or Quoin code.
 - Ownership boundary (ADR-003): mechanism another application would reuse belongs in Batten (host) or
   Tether (agent); Quoin owns domain policy and content. Do not build a second agent loop, host,
   queue, packaging path or identity layer here.

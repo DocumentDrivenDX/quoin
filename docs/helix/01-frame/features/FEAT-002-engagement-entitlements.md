@@ -58,12 +58,14 @@ every engagement call is refused as unavailable rather than allowed.
 
 ## Ownership
 
-- **batten mechanism**: resource-entitlement port, fail-closed behavior and typed
-  reason slots (batten CONTRACT-035, Proposed); materialized access table writes and
+- **batten mechanism**: the resource authorization port, fail-closed behavior and typed
+  reason slots (batten feature request BFR-01; owner direction: a batten concept, not Quoin
+  code); materialized access table writes and
   the UMF `related` row rule.
 - **Tether mechanism**: pinning a scope value after first use (`tether.scope`,
   unbuilt) or a batten kind registry; owner decision.
-- **Quoin policy and content**: the engagement provider, the teams-minus-exclusions fill rule,
+- **Quoin policy and content**: policy data the port reads (engagement teams, exclusions), the
+  teams-minus-exclusions fill rule,
   reason values (`exclusion`, `outside_session_engagement`), the `engagement` scope kind
   (ADR-006).
 
@@ -128,7 +130,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-003, FEAT-004, FEAT-010.
-- **External**: batten CONTRACT-035 (Proposed); UMF 0.10.18 row rules.
+- **External**: batten feature request BFR-01; UMF 0.10.18 row rules.
 
 ## Out of Scope
 
