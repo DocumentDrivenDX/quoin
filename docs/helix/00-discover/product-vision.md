@@ -16,82 +16,88 @@ ddx:
 
 ## Mission Statement
 
-Quoin runs governed AI workflows for law firms: each fee-earner works with AI on
-matters they are entitled to, and the firm keeps an authorization decision and an
+Quoin runs governed AI workflows for professional-services organizations: each analyst works with AI on
+engagements they are entitled to, and the organization keeps an authorization decision and an
 audit record for every model and tool call.
 
 ## Positioning
 
-For law firms whose general counsel will not clear AI over client material without
-ethical walls and a firm-owned audit record, Quoin is a governed workflow
-application built on the batten application SDK. Its workflows are matter-scoped,
-pluggable and audited. Firms today use vendor chat tools that keep their own records
-and enforce no walls, or a bespoke harness that also maintains its own platform.
+For professional-services organizations whose risk and security reviewers will not clear AI over client material without
+exclusions and an organization-owned audit record, Quoin is a governed workflow
+application built on the batten application SDK. Its workflows are engagement-scoped,
+pluggable and audited. Organizations today use vendor chat tools that keep their own records
+and enforce no exclusions, or a bespoke harness that also maintains its own platform.
 Unlike either, Quoin takes identity, data, jobs, audit export and the agent loop from
-shared, separately qualified platforms (batten and Tether) and keeps only legal policy
+shared, separately qualified platforms (batten and Tether) and keeps only domain policy
 and content.
 
 ## Vision
 
-A fee-earner's AI work happens inside a session tied to one matter at most. The firm
-can answer "who ran what, on which matter, with which model and tools, and what was
-refused" from a record it owns. A legal engineer adds a workflow as a declaration and
+An analyst's AI work happens inside a session tied to one engagement at most. The organization
+can answer "who ran what, on which engagement, with which model and tools, and what was
+refused" from a record it owns. A workflow author adds a workflow as a declaration and
 an evaluation suite, without changing the host. The platform underneath is shared
-with non-legal applications, so fixes to identity, storage, jobs and the agent loop
+with other applications, so fixes to identity, storage, jobs and the agent loop
 arrive without Quoin rebuilding them.
 
 **North Star**: Every model and tool call made through Quoin carries an authorization
-decision and a complete audit record, while legal engineers ship workflows without
+decision and a complete audit record, while workflow authors ship workflows without
 host changes.
 
 ### What Quoin is not
 
-Quoin is the legal policy and content layer. Agent loops, host mechanism, identity
+Quoin is the domain policy and content layer. Agent loops, host mechanism, identity
 providers and storage engines belong to Tether and batten. Quoin holds no client data
 in its repository; its fixtures are fabricated. The PRD lists the non-goals.
 
 ## User Experience
 
-An associate opens Quoin and types "summarise the open bills on matter m-sandbox"
-(fabricated). Quoin resolves the matter from the request and confirms the associate is on
-its team and not behind a wall. It routes the request to the matter-query workflow.
-The answer streams in: a row shows the `list_documents` tool running, then
-`read_document`, then text citing the document ids. The associate asks a follow-up in
+An analyst opens Quoin and types "summarise the open action items on engagement e-sandbox"
+(fabricated). Quoin resolves the engagement from the request and confirms the analyst is on
+its team and not excluded from it. The `engagement-qa` workflow moves from its `choose` state
+to `answer`, which is the first point at which its document tools are offered. The answer
+streams in: a row shows the `list_documents` tool running, then `read_document`, then text
+citing the document ids. The analyst asks a follow-up in
 a second browser tab; the tab follows the running turn instead of starting another.
-A request to read a document on a walled matter returns a typed refusal, and nothing
-from that matter reaches the page. Later, the risk reviewer looks the session up by
-matter and sees each tool call, each refusal, the workflow version and the model
+A request to read a document on an excluded engagement returns a typed refusal, and nothing
+from that engagement reaches the page. Later, the risk reviewer looks the session up by
+engagement and sees each tool call, each refusal, the workflow version and the model
 alias, and no document text.
+
+The same analyst then asks Quoin to research a company before a meeting. The
+`company-research` workflow proposes the company it thinks is meant; web search is offered
+only after the analyst confirms it. The brief that comes back cites an archived source for
+every statement, and a shareable version leaves out the internal notes.
 
 ## Target Market
 
 | Attribute | Description |
 |-----------|-------------|
-| Who | Law firms that run Databricks as their governed data platform and keep ethical walls across matter teams. |
-| Pain | AI use over matter material waits months in general-counsel and security review because current tools record no matter and enforce no wall. |
+| Who | Professional-services organizations that run Databricks as their governed data platform and keep exclusions across engagement teams. |
+| Pain | AI use over engagement material waits months in risk and security review because current tools record no engagement and enforce no exclusion. |
 | Current Solution | Vendor chat tools with their own records, or a bespoke harness that maintains its own plugin platform, jobs, identity and audit code. |
-| Why They Switch | A shared platform carries the host mechanism, so the firm's work concentrates on policy, workflows and evaluations it can show reviewers. |
+| Why They Switch | A shared platform carries the host mechanism, so the organization's work concentrates on policy, workflows and evaluations it can show reviewers. |
 
 ### Personas
 
 | Persona | Role | Wants from Quoin |
 |---------|------|------------------|
-| Fee-earner | Associate or attorney doing matter work | Ask in plain language; get cited answers on entitled matters; never see walled material. |
-| Matter lead | Supervising partner responsible for a matter team | Trust that only the team uses AI on the matter and that the work is reviewable. |
-| Workflow author | Legal engineer building workflows | Declare a workflow, run its evals locally and publish it without host changes. |
-| Platform operator | Firm administrator for the deployment | Admit people, map identities to personas, set tool policy, approve plug-ins, watch readiness. |
-| Risk reviewer | Risk, compliance or general-counsel reviewer | Query the audit record by session, person, matter and refusal. |
-| Intake analyst | Conflicts and new-business intake staff | Maintain matter teams and walls that Quoin enforces at the next call. |
+| Analyst | Consultant, analyst or other professional doing engagement work | Ask in plain language; get cited answers on entitled engagements; never see excluded material. |
+| Engagement lead | Manager responsible for an engagement team | Trust that only the team uses AI on the engagement and that the work is reviewable. |
+| Workflow author | Engineer or technical specialist building workflows | Declare a workflow, run its evals locally and publish it without host changes. |
+| Platform operator | Organization administrator for the deployment | Admit people, map identities to personas, set tool policy, approve plug-ins, watch readiness. |
+| Risk reviewer | Risk, compliance or information-security reviewer | Query the audit record by session, person, engagement and refusal. |
+| Access administrator | Staff who set up engagements, teams and exclusions | Maintain engagement teams and exclusions that Quoin enforces at the next call. |
 
 ## Key Value Propositions
 
 | Value Proposition | Customer Benefit |
 |-------------------|------------------|
-| Matter entitlement on every call, deny by default | General counsel can clear workflows against a demonstrable wall, not a promise. |
-| Audit record joined across app, gateway and tools | Reviewers answer usage questions from one firm-owned record. |
-| Workflows as declarations with eval suites | New workflows reach fee-earners without host releases and with evidence attached. |
-| Platform shared with non-legal apps | The firm stops paying to maintain identity, jobs, storage and agent-loop code alone. |
-| Open-source, fabricated fixtures | Firms and vendors can inspect and extend Quoin without touching client data. |
+| Engagement entitlement on every call, deny by default | Reviewers can clear workflows against a demonstrable exclusion, not a promise. |
+| Audit record joined across app, gateway and tools | Reviewers answer usage questions from one organization-owned record. |
+| Workflows as declarations with eval suites | New workflows reach analysts without host releases and with evidence attached. |
+| Platform shared with other apps | The organization stops paying to maintain identity, jobs, storage and agent-loop code alone. |
+| Open-source, fabricated fixtures | Organizations and vendors can inspect and extend Quoin without touching client data. |
 
 ## Success Definition
 
@@ -111,5 +117,5 @@ library that descends from praxis's loop design, already has a streaming tool-ca
 engine, approvals and a leased PostgreSQL journal. batten qualifies identity, stores,
 ledger and operations against PostgreSQL 18. Meanwhile praxis built a second
 application platform that overlaps batten item for item. Each month of divergence adds
-code to migrate later. Separating legal policy from mechanism now lets the next
+code to migrate later. Separating domain policy from mechanism now lets the next
 workflows land on the shared platform.
