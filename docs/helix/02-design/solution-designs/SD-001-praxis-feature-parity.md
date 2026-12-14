@@ -7,7 +7,7 @@ ddx:
     home: repo
   links:
     - id: quoin.prd
-      kind: derived_from
+      kind: informed_by
     - id: quoin.inventory.praxis
       kind: informed_by
     - id: ADR-003
@@ -564,8 +564,8 @@ parity is part of the same owner question.
 
 ## Concern Alignment
 
-- **Concerns used**: [[quoin.concerns]] was not yet written when this was drafted. Recheck once
-  it exists.
+- **Concerns used**: [[quoin.concerns]], in particular the public-repository hygiene and
+  security concerns.
 - **Constraints honored**: Quoin builds no loop (OR-4). batten's CI carries no legal nouns (plan
   A.1 refinement 4). No firm content (OR-5).
 - **ADRs referenced**: [[ADR-003]], [[ADR-007]]. Rows also cite Quoin ADR-006, ADR-008, ADR-009

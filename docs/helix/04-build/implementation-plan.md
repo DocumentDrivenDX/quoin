@@ -7,7 +7,7 @@ ddx:
     home: repo
   links:
     - id: quoin.prd
-      kind: derived_from
+      kind: informed_by
     - id: quoin.architecture
       kind: informed_by
     - id: quoin.test-plan

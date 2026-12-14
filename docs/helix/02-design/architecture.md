@@ -7,8 +7,8 @@ ddx:
     home: repo
   links:
     - id: quoin.prd
-      kind: derived_from
-    - id: quoin.research.foundations
+      kind: informed_by
+    - id: TA-001
       kind: informed_by
     - id: quoin.inventory.praxis
       kind: informed_by
@@ -109,7 +109,7 @@ graph TB
   q -->|OTLP spans and audit events| otel[OTel collector]
 ```
 
-## Level 2: Containers
+## Level 2: Container Diagram
 
 | Container | Technology | Responsibilities | Communication |
 |---|---|---|---|
@@ -190,7 +190,7 @@ graph TB
 
 ## Module boundaries
 
-**Source applicability**: source-free. No Quoin code exists; the first module plan lands with
+**Source Applicability**: source-free; no Quoin code exists yet; the first module plan lands with
 the implementation plan (prototype task K13). Boundary to enforce then: Quoin imports batten and
 Tether only through their public packages; Quoin never imports Tether directly where
 `batten.tether` serves the need (ADR-002); no legal noun enters batten or Tether.
@@ -237,7 +237,9 @@ Runtime views:
   an interim under CONTRACT-040's schema rules (ADR-008). Streaming across instances needs sticky
   routing or a relay (risk 5).
 
-## Data flow: one governed turn
+## Data Flow
+
+One governed turn, end to end.
 
 ```mermaid
 %% id: quoin-turn

@@ -7,7 +7,7 @@ ddx:
     home: repo
   links:
     - id: quoin.prd
-      kind: derived_from
+      kind: informed_by
     - id: FEAT-003
       kind: informed_by
     - id: FEAT-017

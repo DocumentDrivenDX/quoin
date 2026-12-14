@@ -15,7 +15,7 @@ ddx:
 **Status**: Draft
 
 Register of what praxis-harness does at one commit. Each capability has an id (`CAP-nnn`) and an
-evidence grade. Quoin's parity matrix, [[SD-001]], maps every CAP to a Quoin feature and an
+evidence grade. Quoin's parity matrix, [SD-001](../02-design/solution-designs/SD-001-praxis-feature-parity.md), maps every CAP to a Quoin feature and an
 owner. **This is a survey, not a target.** Owners, migration directions and drops are in SD-001
 and the ADRs, not here.
 

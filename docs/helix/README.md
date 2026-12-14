@@ -5,7 +5,7 @@ Design records for Quoin, governed AI workflows for professional-services work b
 this tree is built yet; every record describes intent. Read them in authority order.
 
 - **Discover:** [product vision](00-discover/product-vision.md) (mission, personas),
-  [foundations assessment](00-discover/technology-assessment-batten-and-tether.md) and the
+  [foundations assessment](00-discover/technology-assessment-TA-001-batten-and-tether.md) and the
   [praxis capability inventory](00-discover/current-state-inventory-praxis.md).
 - **Frame:** [PRD](01-frame/prd.md), [concerns](01-frame/concerns.md),
   [feature registry](01-frame/feature-registry.md) and [feature specs](01-frame/features/).

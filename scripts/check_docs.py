@@ -55,6 +55,9 @@ def frontmatter(text: str) -> dict[str, object] | None:
         if not stripped or stripped.startswith("#"):
             continue
         indent = len(line) - len(line.lstrip())
+        if indent == 0:
+            section = None
+            continue
         if indent == 2 and stripped.endswith(":"):
             section = stripped[:-1]
             continue
@@ -128,7 +131,7 @@ def main() -> int:
             target = link.get("id")
             if target not in records:
                 problems.append(f"{path.relative_to(ROOT)}: link to unknown id {target}")
-            if link.get("kind") not in {"derived_from", "informed_by", "depends_on", "supersedes"}:
+            if link.get("kind") not in {"informed_by", "informs", "addresses", "evaluates", "supported_by", "contradicts", "answers"}:
                 problems.append(f"{path.relative_to(ROOT)}: link {target} has kind {link.get('kind')}")
 
     def ids_in(ident: str, pattern: str) -> set[str]:
