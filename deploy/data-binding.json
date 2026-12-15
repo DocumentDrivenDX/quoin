@@ -1,0 +1,9 @@
+{
+  "provider": "batten.umf_postgres.hosted",
+  "settings": {
+    "connection": "lakebase",
+    "endpoint": "projects/quoin/branches/production/endpoints/primary",
+    "host": "fill-in.example",
+    "database": "databricks_postgres"
+  }
+}

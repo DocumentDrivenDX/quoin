@@ -1,0 +1,9 @@
+{
+  "identityBindings": [
+    {"principal": "user:robin@example.org", "subject": "1001@1234", "key": "robin"},
+    {"principal": "user:sam@example.org", "subject": "1002@1234", "key": "sam"}
+  ],
+  "roles": [
+    {"role": "member", "principals": ["user:robin@example.org", "user:sam@example.org"]}
+  ]
+}

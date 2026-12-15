@@ -52,27 +52,41 @@ workspace job or notebook there, not from a laptop.
 ```sh
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a batten checkout at the commit Quoin pins
+export REL=/absolute/path/quoin-release  # the documents of steps 2 and 3
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
 
+The files named `deploy/` are in this repository. Copy them and fill in the copies; never commit one
+that is filled in.
+
 ### 1. Create the workspace resources
 
-1. A Lakebase project with PostgreSQL 18, for Quoin alone. Batten's database roles have fixed names
-   and are shared by every database of a branch, so use one branch per batten application.
-2. A secret scope named `quoin` with two secrets. Each command below sends a fresh random value
-   straight to the workspace, so it is never shown or saved:
+1. Copy `deploy/databricks.yml` to the directory that holds `$SRC`. It describes a Lakebase project with
+   PostgreSQL 18, and the App with the user API scope `model-serving`, its database and its two
+   secrets. Choose the name with the variable `name`; the default is `quoin`.
+   Batten's database roles have fixed names and are shared by every database of a branch, so no other
+   batten application may use this project.
+2. The App needs the two secrets to exist first. Create the scope, then send each value straight to the
+   workspace, so that it is never shown or saved:
 
    ```sh
    new() { python3 -c "import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes($1)).rstrip(b'=').decode(),end='')"; }
+   databricks secrets create-scope quoin
    new 32 | databricks secrets put-secret quoin ledger-key
    new 64 | databricks secrets put-secret quoin host-material
    ```
 
    Do this once. A new `ledger-key` makes every recorded approval unreadable.
-3. The App, with user authorization turned on and the user API scope `model-serving`. Give it the
-   database and the two secrets as resources. Note its exact HTTPS address and its service
-   principal's application id. Adding the database as a resource gives that principal a database
-   role named by the same id, which is `<app role>` below.
+3. Create the rest:
+
+   ```sh
+   databricks bundle validate --var source="$SRC"
+   databricks bundle deploy --var source="$SRC"
+   ```
+
+   Note the App's exact HTTPS address and its service principal's application id. Adding the
+   database as a resource gives that principal a database role, which is `<app role>` below.
+   `databricks postgres list-roles projects/quoin/branches/production` shows its name.
 4. `CAN QUERY` on the chosen model endpoint for each test person, and for the App's service
    principal if the topic watch is included.
 
@@ -88,21 +102,34 @@ mkdir -p "$SRC/deployment" "$SRC/wheels"
    done
    ```
 
-3. List the wheels in `$SRC/requirements.txt` with the versions from Quoin's `uv.lock`.
-4. Build the release bundle and the table migration. **Waits** for Quoin's App packaging, which
-   waits for batten PR 127: the bundle must name Quoin's own operations, and no batten host reads
-   them yet.
+3. Build the page with `bun run build` and copy `web/dist` to `$SRC/page`. List the wheels in `$SRC/requirements.txt` with the versions from Quoin's `uv.lock`.
+4. Write the release documents. Name the other workflows here to add them:
+
+   ```sh
+   uv run python -m novirhyza_quoin.release "$REL" --workflows engagement-qa
+   cp "$REL/quoin.bab" "$SRC/"
+   ```
+
+   It writes `quoin.bab` (the model, each operation and who may call it), `capabilities.json`, and
+   `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
+   `--notify FILE`. **Waits** for batten PR 127: no batten host reads the operations yet.
+5. Build the table migration and its binding with UMF's compiler. **Waits**: the command is written down
+   when batten's install on Lakebase has run once.
 
 ### 3. Prepare and review the deployment documents **(waits)**
 
-Write `identities.json`: each test person as `user:<email>` with their workspace ids and roles, and
-one `service-principal:<application id>` if there are scheduled jobs. Then:
+1. Copy `deploy/identities.example.json` to `$REL/identities.json`: each test person as `user:<email>`
+   with their user and workspace ids, and the role `member`. With scheduled jobs, add one
+   `service-principal:<application id>` with the role `watch_runner`.
+2. Copy `deploy/data-binding.json` to `$REL` and fill in the endpoint, host and database that the
+   Lakebase project shows.
+3. Run the preparation:
 
-```sh
-python "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
-  identities.json postgres:<resource> --capabilities capabilities.json \
-  --data-binding data.json --embedded        # with jobs, also: --jobs jobs.json
-```
+   ```sh
+   python "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
+     "$REL/identities.json" postgres:quoin --capabilities "$REL/capabilities.json" \
+     --data-binding "$REL/data-binding.json" --embedded   # with jobs: --jobs "$REL/jobs.json"
+   ```
 
 It prints the environment SHA-256 and names every operation that nobody may call. Read the documents
 it wrote. Record the SHA-256; it goes into `app.yaml`, and the host refuses documents that differ.
@@ -146,7 +173,7 @@ name (batten PR 125). That list is fixed at install.
 
 ### 6. Deploy the App
 
-Fill in the [settings](#settings) in `$SRC/app.yaml`, then:
+Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
 
 ```sh
 databricks sync "$SRC" /Workspace/Users/<you>/quoin-app
@@ -225,7 +252,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 
 | Name | Value |
 |---|---|
-| `BATTEN_POSTGRES_RESOURCE` | The `postgres:` resource given in step 3 |
+| `BATTEN_POSTGRES_RESOURCE` | `postgres:quoin`, as given in step 3 |
 | `BATTEN_APP_ORIGIN` | The App's exact HTTPS address |
 | `BATTEN_ENVIRONMENT_SHA256` | The digest from step 3 |
 | `BATTEN_IDENTITY_VERIFICATION` | `token` |
