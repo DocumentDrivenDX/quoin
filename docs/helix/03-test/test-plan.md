@@ -164,7 +164,7 @@ none exist yet. This table allocates each feature's criterion classes to one pri
 | FEAT-015 Background jobs and schedules | A repeated run repeats no effect; a deactivated owner gives a recorded skip; no job runs as a person: egress, model and data calls carry the batch identity, and a caller-mode alias is refused in a job | Native (Stage 4; batten CONTRACT-020, CONTRACT-021) |
 | FEAT-016 Evaluation and grading | Grader semantics match praxis; `needs_model` skips recorded; cassette replay deterministic | Unit (graders); Native (runner) |
 | FEAT-017 Web application and frames | Streamed answer, tool row before text, denial display with no sentinel, pre-stream 403, axe | E2E |
-| FEAT-018 Deployment on batten hosts | Local host starts; embedded host on Databricks (Stage 3). `scripts/smoke_workspace.py` checks a deployed Quoin from outside: sign-in, readiness, refusals, one agent turn and session isolation. CI runs it against the local host (`tests/deploy`), with the readiness and token-scope answers fabricated | Native (local); the same script on the workspace, not run yet |
+| FEAT-018 Deployment on batten hosts | Local host starts; embedded host on Databricks (Stage 3). `scripts/smoke_workspace.py` checks a deployed Quoin from outside: sign-in, readiness, refusals, one agent turn and session isolation. CI runs it against the local host (`tests/deploy`), with the readiness and token-scope answers fabricated. `tests/unit/test_release.py` compares the deployment documents with the local application | Native (local); the same script on the workspace, not run yet |
 
 ## Secondary Paths (P1-P2)
 

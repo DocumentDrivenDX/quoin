@@ -93,7 +93,7 @@ Each of these works on the local host and assumes it.
 
 | What changes | Waits for | Needed by |
 |---|---|---|
-| App packaging: the entry point, `app.yaml`, bundle and deployment documents | batten 1 to 4 to finish; the documents can be written now | QA |
+| The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents around it are written (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
 | The page reads who is signed in. Today it offers a list of fabricated people | Nothing | QA |
 | Access records, the search index and the list of readers use the roster's people, not `seed.PEOPLE` | Nothing | QA |
 | The search index has a step that fills it. Today only the local install does | pgvector, above | QA: document search |

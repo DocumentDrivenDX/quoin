@@ -1,0 +1,43 @@
+# The workspace resources of one Quoin deployment: a Lakebase project and the App.
+# It creates no schema, no secret, no permission approval and no scheduled job; those are steps
+# of docs/helix/05-deploy/runbook.md. Run it from a copy beside the App's source directory.
+bundle:
+  name: quoin
+
+variables:
+  name:
+    description: The name of every resource, and of the secret scope made before it
+    default: quoin
+  source:
+    description: The App's source directory, with app.yaml, requirements.txt, wheels and deployment
+    default: ./quoin-app
+
+resources:
+  postgres_projects:
+    database:
+      project_id: ${var.name}
+      display_name: ${var.name}
+      pg_version: 18
+  apps:
+    quoin:
+      name: ${var.name}
+      description: Governed AI workflows, with fabricated data
+      source_code_path: ${var.source}
+      user_api_scopes: [model-serving]
+      # One instance, until two have been tried: only the one that runs a turn streams its text.
+      compute_min_instances: 1
+      compute_max_instances: 1
+      resources:
+        - name: postgres
+          postgres:
+            branch: projects/${resources.postgres_projects.database.project_id}/branches/production
+            database: projects/${resources.postgres_projects.database.project_id}/branches/production/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE
+        - name: ledger-key
+          secret: {scope: "${var.name}", key: ledger-key, permission: READ}
+        - name: host-material
+          secret: {scope: "${var.name}", key: host-material, permission: READ}
+
+targets:
+  dev:
+    default: true

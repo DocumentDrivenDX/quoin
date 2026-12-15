@@ -1,0 +1,197 @@
+"""What batten's Databricks preparation reads, written from the same declarations the local host uses.
+
+    python -m novirhyza_quoin.release OUT [--workflows engagement-qa ...] [--notify FILE]
+
+It writes `quoin.bab` (the model and who may call what), `capabilities.json` and, when a chosen
+workflow runs on a schedule, `jobs.json`. The packaging is the same for one workflow or all three.
+Nothing here is an operator's secret or a workspace's name.
+
+The bundle names Quoin's own operations in the form batten's SD-012 proposes (batten PR 127). No
+released batten reads that member yet.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import zipfile
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from batten.contracts import Operation
+
+from . import alerts, collect, operations, public_web, research, search, watch
+from .app import ID
+from .collect import CollectHooks
+from .model import PATH, RUNNERS
+from .research import WebHooks
+from .research_agent import AGENT as RESEARCH
+from .watch import WatchHooks
+from .watch_agent import AGENT as TOPIC_WATCH
+from .workflows import AGENT as ENGAGEMENT_QA
+from .workflows import MODEL_SETTINGS, SCREENING
+
+MEMBER = (
+    "member"  # the role of every person; the row rules decide which records they see
+)
+MODEL_FILE = "application.umf.json"
+STORES = ("audit", "permissions", "model")
+
+
+@dataclass(frozen=True)
+class Workflow:
+    """One workflow's share of the release. Settings two workflows share are written once."""
+
+    agent: Mapping[str, object]
+    operations: tuple[Operation, ...]
+    hooks: tuple[str, ...]
+    settings: Mapping[str, object]
+    stores: tuple[str, ...] = ()
+    scheduled: tuple[Operation, ...] = ()
+    jobs: Mapping[str, object] = field(default_factory=dict)
+
+
+WEB = {"connections": public_web.SETTINGS}
+WORKFLOWS = {
+    str(part.agent["id"]): part
+    for part in (
+        Workflow(
+            ENGAGEMENT_QA,
+            operations.OPERATIONS,
+            tuple(search.HOOKS),
+            {"vector_search": search.SETTINGS},
+            ("vector",),
+        ),
+        Workflow(RESEARCH, research.OPERATIONS, tuple(WebHooks().hooks()), WEB),
+        Workflow(
+            TOPIC_WATCH,
+            watch.OPERATIONS,
+            (*WatchHooks().hooks(), *CollectHooks().hooks()),
+            {**WEB, "channels": alerts.SETTINGS},
+            ("notify",),
+            collect.OPERATIONS,
+            {"jobs": collect.JOBS, "schedules": collect.SCHEDULES},
+        ),
+    )
+}
+
+
+def _declared(
+    found: Iterable[Operation], role: str, *, job: bool = False
+) -> list[dict[str, object]]:
+    return [
+        {
+            "id": operation.id,
+            "mutation": operation.mutation,
+            "roles": [role],
+            **(
+                {"attributes": dict(operation.attributes)}
+                if operation.attributes
+                else {}
+            ),
+            **({"job": True} if job else {}),
+        }
+        for operation in found
+    ]
+
+
+def manifest(parts: Iterable[Workflow], model: bytes) -> dict[str, object]:
+    """An operation that no chosen workflow has is not in the release, so nobody can call it."""
+    declared: list[dict[str, object]] = []
+    for part in parts:
+        declared += _declared(part.operations, MEMBER)
+        declared += _declared(part.scheduled, RUNNERS, job=True)
+    return {
+        "format": "batten.bundle/1",
+        "application": {
+            "id": json.loads(model)["id"],
+            "sha256": hashlib.sha256(model).hexdigest(),
+            "path": MODEL_FILE,
+        },
+        "operations": declared,
+    }
+
+
+def capabilities(
+    parts: Iterable[Workflow], notify: Mapping[str, object] | None
+) -> dict[str, object]:
+    """`notify` is the operator's mail channel. Only the topic watch sends mail, and needs it."""
+    parts = tuple(parts)
+    components = [*STORES, *(name for part in parts for name in part.stores)]
+    if ("notify" in components) != (notify is not None):
+        raise ValueError("a mail channel goes with topic-watch, and only with it")
+    settings = {name: value for part in parts for name, value in part.settings.items()}
+    return {
+        "hooks": [hook for part in parts for hook in part.hooks],
+        **settings,
+        "model": _model(scheduled=any(part.scheduled for part in parts)),
+        "agents": {"agents": [part.agent for part in parts]},
+        "stores": {
+            "schema": "batten_store",
+            "components": components,
+            "sharesApplicationData": True,
+            "agent": {"schema": "batten_agent"},
+            **({"notify": notify} if notify is not None else {}),
+        },
+    }
+
+
+def _model(*, scheduled: bool) -> dict[str, object]:
+    """Only a scheduled run screens, so the alias is left out of a release without one."""
+    aliases = MODEL_SETTINGS["aliases"]
+    assert isinstance(aliases, list)
+    return {"aliases": [a for a in aliases if scheduled or a["id"] != SCREENING]}
+
+
+def write(
+    folder: Path, chosen: Iterable[str], notify: Mapping[str, object] | None = None
+) -> list[str]:
+    """Write the documents into a new or empty folder, and say which."""
+    names = set(chosen)
+    if not names or not names <= set(WORKFLOWS):
+        raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
+    parts = [part for name, part in WORKFLOWS.items() if name in names]
+    documents: dict[str, object] = {"capabilities.json": capabilities(parts, notify)}
+    jobs = {name: value for part in parts for name, value in part.jobs.items()}
+    if jobs:
+        documents["jobs.json"] = {**jobs, "prefix": ID, "resource": f"jobs:{ID}"}
+    folder.mkdir(parents=True, exist_ok=True)
+    if any(folder.iterdir()):
+        raise ValueError("the folder is not empty")
+    model = PATH.read_bytes()
+    with zipfile.ZipFile(folder / "quoin.bab", "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name, content in (
+            ("manifest.json", _json(manifest(parts, model))),
+            (MODEL_FILE, model),
+        ):
+            # A fixed time, so the same release gives the same bytes and the same digest.
+            member = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            bundle.writestr(member, content, zipfile.ZIP_DEFLATED)
+    for name, document in documents.items():
+        (folder / name).write_bytes(_json(document))
+    return ["quoin.bab", *documents]
+
+
+def _json(document: object) -> bytes:
+    return (json.dumps(document, indent=2) + "\n").encode()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m novirhyza_quoin.release")
+    parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--workflows", nargs="+", choices=list(WORKFLOWS), default=["engagement-qa"]
+    )
+    parser.add_argument("--notify", type=Path, help="the mail channel, for topic-watch")
+    args = parser.parse_args()
+    notify = json.loads(args.notify.read_text()) if args.notify else None
+    try:
+        print("\n".join(write(args.folder, args.workflows, notify)))
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+
+
+if __name__ == "__main__":
+    main()
