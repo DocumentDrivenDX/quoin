@@ -306,7 +306,7 @@ sequenceDiagram
   alt resolved engagement differs from held
     E-->>T: Refusal x.batten.denied, audit outside_scope (nothing invoked)
   else held engagement, document refused
-    E-->>T: Refusal x.batten.denied, audit excluded or not_entitled (nothing invoked)
+    E-->>T: Refusal x.batten.denied, audit not_entitled: document hidden (nothing invoked)
   else entitled
     T->>H: invoke operation as tool (CONTRACT-032)
     H->>E: decide(person, read, document, id) (CONTRACT-035)

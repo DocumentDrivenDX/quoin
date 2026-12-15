@@ -427,7 +427,7 @@ contiguous per feature.
 |-------------|----------|-------|-----------------|
 | P0-1 | Reload mid-turn | A scripted turn streaming on a session; the page reloads | Turn completes from follow; no duplicated text |
 | P0-1 | Concurrent turn | Two turns posted to one session | One proceeds; the other is refused |
-| P0-2 | Excluded engagement | A team member excluded from one engagement reads a document on it | `excluded` on `Host.invoke`; direct read returns no rows |
+| P0-2 | Excluded engagement | A team member excluded from one engagement reads a document on it | `not_entitled` on `Host.invoke` (hidden, as if absent); direct read returns no rows |
 | P0-2 | Source down | Entitlement provider raises | `entitlement_unavailable`; no table query runs |
 | P0-3 | Ungranted operation | Operation with no grant under required grants | Denied with a typed reason |
 | P0-4 | Audit content | A turn that reads a document | Record has tool, engagement, decision; no document text |
@@ -521,7 +521,8 @@ Erik LaBianca, answers each.
   `engagement-qa` eval cases pass on the double (one `needs_model` case manual),
   a document of another engagement is refused `x.batten.denied` (audit `outside_scope`) in a
   pinned session, a direct read hides only an individually denied document,
-  `excluded` is returned on `Host.invoke` while the direct read returns nothing, a person
+  an excluded person gets `not_entitled` on `Host.invoke` while the direct read returns nothing,
+  a `write` deny on a readable document returns `excluded`, a person
   cannot read another person's session, and the Playwright flow streams an answer.
 - SD-001 assigns every praxis capability an owner and direction.
 - No Quoin module implements a mechanism listed as batten's or Tether's in ADR-003.

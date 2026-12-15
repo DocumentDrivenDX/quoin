@@ -34,8 +34,8 @@ backs the decision with row-level enforcement in storage.
 ## Ideal Future State
 
 An analyst names an engagement in a request and Quoin takes it. A team member excluded
-from an engagement gets an `excluded` refusal when a tool reaches for it, and a direct
-read of that engagement's documents returns nothing. When the entitlement source is down,
+from an engagement finds its documents hidden: a tool that reaches for one is refused as if the
+document did not exist (`not_entitled`), and a direct read returns nothing. When the entitlement source is down,
 every engagement call is refused as unavailable rather than allowed.
 
 ## Problem Statement
@@ -102,7 +102,7 @@ every engagement call is refused as unavailable rather than allowed.
 
 ### Non-Functional Requirements
 
-- **Security**: Fail closed on every error path; no reason leaks the existence of a
+- **Security**: Fail closed on every error path; no reason leaks the existence of an
   excluded engagement's content.
 - **Reliability**: Access-table refresh after a team or exclusion change completes before
   the change is reported applied (exact bound in design).
@@ -114,13 +114,15 @@ None yet.
 ## Acceptance Criteria
 
 - Allowed read on an entitled engagement succeeds.
-- A person excluded from an engagement: `excluded` on `Host.invoke`; a direct read returns no
-  rows.
+- A person excluded from an engagement reads one of its documents through `Host.invoke`:
+  `not_entitled` (the document is hidden, as if absent); a direct read returns no rows.
+- On a readable document with a `write` deny row for that person, a write operation is refused
+  `excluded` and the read still succeeds.
 - A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a
   B document: refused at dispatch with `x.batten.denied` (audit `outside_scope`), nothing
   invoked, even when the arguments name A.
-- In that session, a document of A with its own deny row: `x.batten.denied` (audit `excluded`);
-  the session goes on.
+- In that session, a document of A with its own `read` deny row: `x.batten.denied` (audit
+  `not_entitled`); the session goes on.
 - A caller reads a document id that is invisible to them through `Host.invoke`: `not_entitled`,
   the same as an absent id.
 - Engagement A has documents D1 and D2 and a team member has a deny row on D1 only: a direct

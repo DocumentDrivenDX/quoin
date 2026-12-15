@@ -76,16 +76,20 @@ only declarations and data.
    | Surface | Condition | Refusal |
    |---|---|---|
    | `Host.invoke` (browser, scripts, GraphQL) | no allow row, or the document is invisible to the caller or absent (the answer does not reveal which) | `not_entitled` |
-   | `Host.invoke` | matching deny row | `excluded` |
+   | `Host.invoke` | matching deny row on a record the caller can still resolve, for example a `write` deny on a readable document | `excluded` |
    | `Host.invoke` | `document_id` missing | `resource_required` |
    | `Host.invoke` | resolve or row read fails | `entitlement_unavailable` |
    | Agent dispatch | resolved engagement differs from the held engagement | `x.batten.denied` (audit `outside_scope`) |
-   | Agent dispatch | held engagement still entitled, but a deny row on this document | `x.batten.denied` (audit `excluded`); the session goes on |
-   | Agent dispatch | held engagement still entitled, but no allow reaches this document | `x.batten.denied` (audit `not_entitled`) |
+   | Agent dispatch | held engagement still entitled, but the document is hidden from the caller (a `read` deny row, or no allow reaches it) | `x.batten.denied` (audit `not_entitled`); the session goes on |
+   | Agent dispatch | a write tool on a readable document that has a `write` deny row | `x.batten.denied` (audit `excluded`) |
    | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` |
    | Agent session policy | no held engagement where one is required | Tether `scope_required` |
    | Agent session policy | row read fails | Tether `policy_unavailable` |
 
+   A `read` deny row also removes the document from `DocumentAccess` (decision 5), so the
+   caller-side resolve cannot see it and the outcome is `not_entitled`, never `excluded`: a hidden
+   document is indistinguishable from an absent one. `excluded` is returned only where the caller
+   can still resolve the record, such as a denied `write` on a readable document.
    The batten reason (`not_entitled`, `excluded`, `outside_scope`) is kept in every audit frame;
    at dispatch it is in audit only, because the hook is boolean (CONTRACT-035 open question 4).
    Quoin registers no reason of its own for engagements.
@@ -141,8 +145,9 @@ but not by the access records.
 ## Validation
 
 **Result**: not tested.
-**Evidence**: plan M3 and M8 native tests (`excluded` and `not_entitled` on `Host.invoke`;
-`x.batten.denied` with audit `outside_scope` or `excluded` at dispatch; a direct read that hides
+**Evidence**: plan M3 and M8 native tests (`not_entitled` on `Host.invoke` for a document hidden
+by a deny row, `excluded` for a `write` deny on a readable document; `x.batten.denied` with audit
+`outside_scope` or `not_entitled` at dispatch; a direct read that hides
 only the individually denied sibling document); batten feature request BFR-02 rule matrix rows 1, 2, 7.
 
 ## Open questions
