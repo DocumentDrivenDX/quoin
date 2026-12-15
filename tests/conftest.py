@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 from batten.contracts import Actor, OperationCall, OperationOutcome
-from batten.hosting.local import LocalApplication, LocalSettings
+from batten.hosting.local import LocalSettings
 from batten.network.egress import Transport
 from batten.tether import RecordingPort
 from tether.client import ModelPort, ModelRequest, StreamItem
 
-from novirhyza_quoin.app import application
+from novirhyza_quoin.app import QuoinApplication, application
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.host import Host, demo_binding, install, opened
 from novirhyza_quoin.recorded import RecordedWeb
@@ -41,7 +41,7 @@ class Switch:
 
 def installation(
     root: Path, model: ModelPort, web: Transport | None = None
-) -> tuple[LocalApplication, LocalSettings]:
+) -> tuple[QuoinApplication, LocalSettings]:
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
     (assets / "index.html").write_text("<h1>Quoin</h1>")
@@ -56,7 +56,7 @@ class Quoin:
     def __init__(
         self, host: Host, switch: Switch, port: RecordingPort, web: RecordedWeb
     ) -> None:
-        self.local, self.agents = host.local, host.agents
+        self.host, self.local, self.agents = host, host.local, host.agents
         self.switch, self.port, self.web = switch, port, web
         self._signed_in: dict[str, Actor] = {}
 

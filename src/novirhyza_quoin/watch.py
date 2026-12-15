@@ -22,6 +22,8 @@ CADENCES = ("daily", "weekly")
 MAX_TOPICS = 10
 MAX_SOURCES = 5
 MAX_RECIPIENTS = 5
+MAX_FINDINGS = 50  # the newest, of one list
+MAX_RUNS = 10  # the newest, in one view of coverage
 CONFIRMED = ("running", "paused")
 OPERATIONS = (
     Operation("start_watch", True),
@@ -31,6 +33,9 @@ OPERATIONS = (
     Operation("confirm_watch", True),
     Operation("pause_watch", True),
     Operation("resume_watch", True),
+    Operation("list_findings", False),
+    Operation("read_finding", False),
+    Operation("watch_coverage", False),
 )
 TABLE_COMMANDS = (
     "add_watch",
@@ -39,6 +44,11 @@ TABLE_COMMANDS = (
     "confirm_watch",
     "pause_watch",
     "resume_watch",
+    "list_findings",
+    "get_finding",
+    "get_item",
+    "list_runs",
+    "list_coverage",
 )
 
 
@@ -104,6 +114,9 @@ class WatchOperations:
             "confirm_watch": self._confirm,
             "pause_watch": self._pause,
             "resume_watch": self._resume,
+            "list_findings": self._findings,
+            "read_finding": self._finding,
+            "watch_coverage": self._coverage,
         }
         try:
             result = await answers[call.operation](call)
@@ -185,6 +198,82 @@ class WatchOperations:
         await self._records.change(call, command, wat_id=watch)
         return {"watch_id": watch}
 
+    async def _findings(self, call: OperationCall) -> dict[str, object]:
+        """The newest findings first."""
+        (watch,) = (ident(v) for v in fields(call, "watch_id"))
+        await self._records.one(call, "get_watch", wat_id=watch)
+        found = await self._records.every(call, "list_findings", fin_watch=watch)
+        rows = sorted(found.rows, key=lambda r: (r["fin_found_at"], r["fin_id"]))
+        return {
+            "findings": [_finding(row) for row in rows[: -MAX_FINDINGS - 1 : -1]],
+            "more": found.more or len(rows) > MAX_FINDINGS,
+        }
+
+    async def _finding(self, call: OperationCall) -> dict[str, object]:
+        """A finding with the item version it was found in, as it was collected."""
+        watch, finding = (ident(v) for v in fields(call, "watch_id", "finding_id"))
+        row = await self._records.one(call, "get_finding", fin_id=finding)
+        if row["fin_watch"] != watch or row["fin_relevant"] != "yes":
+            raise Refused("not_found", "not_found")
+        item = await self._records.one(call, "get_item", ver_id=row["fin_item"])
+        return {
+            **_finding(row),
+            "url": item["ver_url"],
+            "published": item["ver_published"],
+            "collected_at": item["ver_collected_at"],
+            "sha256": item["ver_sha256"],
+            "text": item["ver_text"],
+        }
+
+    async def _coverage(self, call: OperationCall) -> dict[str, object]:
+        """The newest runs, and what became of each source in them. A run's window starts
+        where the run before it started, so a day without a run shows as a longer window."""
+        (watch,) = (ident(v) for v in fields(call, "watch_id"))
+        await self._records.one(call, "get_watch", wat_id=watch)
+        found = await self._records.every(call, "list_runs", run_watch=watch)
+        rows = sorted(found.rows, key=lambda r: (r["run_started_at"], r["run_id"]))
+        since = ["", *(row["run_started_at"] for row in rows)]
+        runs: list[dict[str, object]] = []
+        for row, start in list(zip(rows, since, strict=False))[: -MAX_RUNS - 1 : -1]:
+            kept = await self._records.page(
+                call, "list_coverage", cov_run=row["run_id"]
+            )
+            seen = {r["cov_source"]: r for r in kept.rows}
+            runs.append(
+                {
+                    "from": start,
+                    "to": row["run_started_at"],
+                    "skipped": row["run_skipped"],
+                    "sources": [
+                        _covered(source, seen.get(source))
+                        for source in row["run_sources"].splitlines()
+                    ],
+                }
+            )
+        return {"runs": runs}
+
+
+def _finding(row: Mapping[str, str]) -> dict[str, object]:
+    return {
+        "id": row["fin_id"],
+        "title": row["fin_title"],
+        "source": row["fin_source"],
+        "evidence": row["fin_evidence"],
+        "found_at": row["fin_found_at"],
+    }
+
+
+def _covered(source: str, row: Mapping[str, str] | None) -> dict[str, object]:
+    if row is None:
+        return {"source": source, "result": "not_attempted"}
+    return {
+        "source": source,
+        "result": row["cov_result"],
+        "code": row["cov_code"],
+        "found": int(row["cov_found"]),
+        "unscreened": int(row["cov_unscreened"]),
+    }
+
 
 class WatchHooks:
     """Batten runs these before the operation, with a connection to the public web."""
@@ -218,6 +307,7 @@ async def _shown(context: Context, url: str) -> dict[str, object]:
     return {
         "url": url,
         "items": [
-            {"title": item["title"], "published": item["published"]} for item in found
+            {"title": item["title"], "published": item["published"]}
+            for item in found.items
         ],
     }

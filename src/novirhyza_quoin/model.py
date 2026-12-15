@@ -20,13 +20,18 @@ from .seed import DOCUMENTS, ENGAGEMENTS, ENTITLEMENTS, GROUPS, PEOPLE
 MODULE = "quoin"
 PATH = Path(__file__).with_name("models") / "quoin.umf.json"
 NATIVE_PEOPLE = {person: f"quoin_{person}" for person in PEOPLE}
+SERVICE = "watcher"  # what a scheduled run is; nobody signs in as it
+RUNNERS = (
+    "watch_runner"  # the group role that lets it read watches and keep what it finds
+)
+NATIVE_SERVICE = {SERVICE: f"quoin_{SERVICE}"}
 DATABASE: dict[str, Any] = {
     "module": MODULE,
     "schema": "quoin_app",
     "ownerRole": "quoin_owner",
     "personRole": "quoin_person",
     "batchRole": "quoin_batch",
-    "groupRoles": {group: f"quoin_{group}" for group in GROUPS},
+    "groupRoles": {group: f"quoin_{group}" for group in (*GROUPS, RUNNERS)},
 }
 # record -> (table, fields, number of leading fields that form the key)
 RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
@@ -103,6 +108,63 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         ),
         1,
     ),
+    # What scheduled runs keep. `run_skipped` says why a run did nothing. A source of a run with
+    # no coverage row was not attempted. An item version never changes, and it is kept once for
+    # everybody. A finding that is not relevant only says that the item was judged.
+    "WatchRun": (
+        "watch_runs",
+        (
+            "run_id",
+            "run_watch",
+            "run_owner",
+            "run_started_at",
+            "run_sources",
+            "run_skipped",
+        ),
+        1,
+    ),
+    "Coverage": (
+        "watch_coverage",
+        (
+            "cov_id",
+            "cov_run",
+            "cov_owner",
+            "cov_source",
+            "cov_result",
+            "cov_code",
+            "cov_found",
+            "cov_unscreened",
+        ),
+        1,
+    ),
+    "ItemVersion": (
+        "watch_items",
+        (
+            "ver_id",
+            "ver_url",
+            "ver_title",
+            "ver_text",
+            "ver_published",
+            "ver_sha256",
+            "ver_collected_at",
+        ),
+        1,
+    ),
+    "Finding": (
+        "watch_findings",
+        (
+            "fin_id",
+            "fin_watch",
+            "fin_owner",
+            "fin_item",
+            "fin_source",
+            "fin_title",
+            "fin_relevant",
+            "fin_evidence",
+            "fin_found_at",
+        ),
+        1,
+    ),
 }
 WATCH_CONTENT = ("wat_topics", "wat_sources", "wat_recipients", "wat_cadence")
 Rule = dict[str, object]
@@ -130,6 +192,18 @@ def granted(record: str, source: str, target: str, person: str) -> Rule:
 
 def rules(**commands: Rule) -> dict[str, Rule]:
     return {c: commands.get(c, DENY) for c in ("select", "insert", "update", "delete")}
+
+
+RUNNER: Rule = {"kind": "memberOfRole", "role": RUNNERS}
+
+
+def _or_runner(rule: Rule) -> Rule:
+    return {"kind": "any", "rules": [rule, RUNNER]}
+
+
+def _found_by_a_run(reader: Rule) -> dict[str, Rule]:
+    """Only a scheduled run adds it, and nothing changes it."""
+    return rules(select=_or_runner(reader), insert=RUNNER)
 
 
 def _of_a_subject(person: str, subject: str) -> dict[str, Rule]:
@@ -171,8 +245,16 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
     "Source": _of_a_subject("src_owner", "src_subject"),
     "Draft": _of_a_subject("dr_owner", "dr_subject"),
     "Watch": rules(
-        select=owner("wat_owner"), insert=owner("wat_owner"), update=owner("wat_owner")
+        select=_or_runner(owner("wat_owner")),
+        insert=owner("wat_owner"),
+        update=owner("wat_owner"),
     ),
+    "WatchRun": _found_by_a_run(owner("run_owner")),
+    "Coverage": _found_by_a_run(owner("cov_owner")),
+    "ItemVersion": _found_by_a_run(
+        granted("Finding", "ver_id", "fin_item", "fin_owner")
+    ),
+    "Finding": _found_by_a_run(owner("fin_owner")),
 }
 BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
 
@@ -219,14 +301,22 @@ def _read(
     where: str | None = None,
     *,
     one: bool = False,
+    only: dict[str, object] | None = None,
 ) -> dict[str, object]:
+    """Rows whose field `where` is the caller's value, and that meet the condition `only`."""
     table, _fields, keys = RECORDS[record]
     key = RECORDS[record][1][:keys]
+    conditions = [] if where is None else [_equal(where)]
+    conditions += [] if only is None else [only]
     body: dict[str, object] = {
         "kind": "read",
         "table": table,
         "fields": [ref(f) for f in fields],
-        "where": {"op": "all"} if where is None else _equal(where),
+        "where": {"op": "all"}
+        if not conditions
+        else conditions[0]
+        if len(conditions) == 1
+        else _all(*conditions),
         "orderBy": [] if one else [{"field": ref(k), "direction": "asc"} for k in key],
         "result": "optional" if one else "page",
         "maxRows": 1 if one else 50,
@@ -254,8 +344,8 @@ def _write(name: str, parameters: tuple[str, ...], body: Rule) -> dict[str, obje
     }
 
 
-def _add(name: str, record: str, owner_field: str) -> dict[str, object]:
-    """Insert one row that belongs to the caller; every other field is a parameter."""
+def _add(name: str, record: str, owner_field: str = "") -> dict[str, object]:
+    """Insert one row. `owner_field` is the caller; every other field is a parameter."""
     table, fields, _keys = RECORDS[record]
     mine = {"field": ref(owner_field), "value": {"kind": "currentPrincipal"}}
     return _write(
@@ -373,6 +463,30 @@ def _commands() -> list[dict[str, object]]:
             ("wat_id",),
             _all(_equal("wat_id"), _equal("wat_status", "paused")),
             _set("wat_status", "running"),
+        ),
+        _read(
+            "list_running_watches",
+            "Watch",
+            ("wat_id",),
+            "wat_cadence",
+            only=_equal("wat_status", "running"),
+        ),
+        _add("add_run", "WatchRun"),
+        _read("get_run", "WatchRun", ("run_id",), "run_id", one=True),
+        _read("list_runs", "WatchRun", RECORDS["WatchRun"][1], "run_watch"),
+        _add("add_coverage", "Coverage"),
+        _read("get_coverage", "Coverage", ("cov_id",), "cov_id", one=True),
+        _read("list_coverage", "Coverage", RECORDS["Coverage"][1], "cov_run"),
+        _add("add_item", "ItemVersion"),
+        _read("get_item", "ItemVersion", RECORDS["ItemVersion"][1], "ver_id", one=True),
+        _add("add_finding", "Finding"),
+        _read("get_finding", "Finding", RECORDS["Finding"][1], "fin_id", one=True),
+        _read(
+            "list_findings",
+            "Finding",
+            RECORDS["Finding"][1],
+            "fin_watch",
+            only=_equal("fin_relevant", "yes"),
         ),
     ]
 

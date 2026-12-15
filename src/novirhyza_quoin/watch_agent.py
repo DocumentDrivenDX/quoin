@@ -10,7 +10,7 @@ from .watch import CADENCES, CONFIRMED
 from .workflows import ALIAS, tool
 
 AGENT_ID = "topic-watch"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 EVALS = "topic-watch.evals.jsonl"
 
 AGENT: dict[str, object] = {
@@ -45,6 +45,17 @@ AGENT: dict[str, object] = {
             lists=("topics", "sources", "recipients"),
             cadence=CADENCES,
         ),
+        tool(
+            "list_findings",
+            "List what the watch found, newest first, each with its evidence.",
+            "watch_id",
+        ),
+        tool(
+            "read_finding",
+            "Read one finding with the whole text it was found in.",
+            "watch_id",
+            "finding_id",
+        ),
         tool("pause_watch", "Stop the watch until the person resumes it.", "watch_id"),
     ],
     "max_steps": 8,
@@ -68,9 +79,12 @@ AGENT: dict[str, object] = {
             "id": "watch",
             "title": "Look after the watch",
             "when": ["watch_confirmed"],
-            "tools": ["pause_watch", "draft_watch"],
+            "tools": ["list_findings", "read_finding", "pause_watch", "draft_watch"],
             "prompt": (
-                "The watch is confirmed. Pause or change it only when the person asks. "
+                "The watch is confirmed. Answer questions about it from its findings only, and "
+                "cite the finding id in square brackets for each fact, for example [fin-0123]. "
+                "Say when there are none; the person sees on the page which sources were "
+                "read. Pause or change it only when the person asks. "
                 "Before a change, say that the watch stops until they confirm it again. Only "
                 "the person can resume a paused watch, on the page."
             ),

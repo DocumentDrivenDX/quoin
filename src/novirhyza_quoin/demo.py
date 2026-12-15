@@ -75,6 +75,8 @@ async def _started(request: ModelRequest) -> AttemptIdentity | None:
 def answer(request: ModelRequest) -> ModelResponse:
     """Each workflow is known by a tool it offers in every state, or by neither of the two."""
     offered = {tool.name for tool in request.tools}
+    if request.tags.spec_id == "batten.model":  # asked by a scheduled run, not an agent
+        return demo_watch.screen(request)
     if "draft_watch" in offered:
         return demo_watch.answer(request)
     if "list_engagements" in offered:

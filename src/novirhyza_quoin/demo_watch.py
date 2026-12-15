@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 
 from tether.client import ModelRequest, ModelResponse
 
+from .brief import MIN_EXCERPT
 from .demo_replies import call, read, say
 from .watch import CADENCES
 
@@ -44,11 +46,27 @@ def answer(request: ModelRequest) -> ModelResponse:
     return say(request, "I saved a draft of the watch. Confirm it on the page.")
 
 
+def screen(request: ModelRequest) -> ModelResponse:
+    """An item is relevant when a sentence of it holds a topic's words as they are written."""
+    asked = request.messages[-1].content
+    topics, item = asked.removeprefix("Topics:\n").split("\n\nItem:\n", 1)
+    for sentence in re.split(r"(?<=\.)\s|\n", item):
+        if len(sentence) >= MIN_EXCERPT and any(
+            topic.lower() in sentence.lower() for topic in topics.splitlines()
+        ):
+            return say(request, json.dumps({"relevant": True, "evidence": sentence}))
+    return say(request, json.dumps({"relevant": False, "evidence": ""}))
+
+
 def _look_after(request: ModelRequest, asked: str, watch: str) -> ModelResponse:
     if request.messages[-1].role == "user" and "pause" in asked.lower():
         return call(request, "pause_watch", watch_id=watch)
     if request.messages[-1].role == "user":
-        return say(request, "The watch is confirmed. I can pause it or change it.")
-    if read(request.messages[-1]) is None:
-        return say(request, "I could not pause the watch.")
+        return call(request, "list_findings", watch_id=watch)
+    result = read(request.messages[-1])
+    if result is None:
+        return say(request, "I could not do that with the watch.")
+    if "findings" in result:
+        found = [f"{f['evidence']} [{f['id']}]" for f in result["findings"]]
+        return say(request, " ".join(found) or "The watch has found nothing yet.")
     return say(request, "The watch is paused. You can resume it on the page.")

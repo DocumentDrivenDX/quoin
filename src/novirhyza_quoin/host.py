@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
+from collections import Counter
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 import psycopg
 from batten.agent import parse_agents
@@ -42,8 +45,10 @@ from tether.client import (
 from tether.client.postgres import PostgresResources, StorageLimits
 
 from . import research_agent, search, watch, watch_agent, workflows
-from .app import AGENTS
-from .workflows import ALIAS, MAX_OUTPUT_TOKENS, MODEL_SETTINGS
+from .app import AGENTS, QuoinApplication
+from .collect import JOB, STARTS
+from .model import SERVICE
+from .workflows import ALIAS, MAX_OUTPUT_TOKENS, MODEL_SETTINGS, SCREENING
 
 # The agent's database in the local server, and the login that runs it and owns nothing in it.
 STORE = "quoin_agent"
@@ -71,8 +76,12 @@ class Estimator:
 
 
 def demo_binding(model: ModelPort) -> ModelBindingConfig:
+    backend = TetherBackend(model)
     return ModelBindingConfig(
-        {ALIAS: AliasBinding("demo", TetherBackend(model), Budget(10**7))}
+        {
+            alias: AliasBinding("demo", backend, Budget(10**7))
+            for alias in (ALIAS, SCREENING)
+        }
     )
 
 
@@ -188,9 +197,34 @@ class Host:
     sessions: PostgresResources
 
 
+async def run_watches(host: Host, cadence: str) -> dict[str, int]:
+    """One firing of a schedule, as the platform's scheduler would start it, and the runs it
+    started. Returns how many ended in each state."""
+    local, jobs = host.local, host.local.jobs
+    actor = local.identities.service(SERVICE)
+    if jobs is None or actor is None:
+        raise RuntimeError("scheduled runs have no identity")
+    since, key = datetime.now(UTC), uuid.uuid4().hex
+    scope = await local.host.open_scope(actor, key)
+    try:
+        started = await local.host.invoke(
+            OperationCall(STARTS[cadence], {}, actor, key, scope=scope)
+        )
+    finally:
+        await local.host.close_scope(scope)
+        local.identities.release(actor)
+    while not all(run.final for run in await jobs.backend.runs(JOB, 200)):
+        await jobs.tick()
+        await jobs.supervisor.drain()
+    runs = await jobs.backend.runs(JOB, 200)
+    if started.status != "succeeded":
+        raise RuntimeError(started.code or started.status)
+    return Counter(run.state for run in runs if run.created_at >= since)
+
+
 @asynccontextmanager
 async def opened(
-    application: LocalApplication,
+    application: QuoinApplication,
     settings: LocalSettings,
     *,
     lease_seconds: float = 10.0,
@@ -200,6 +234,10 @@ async def opened(
     if models is None:
         raise ValueError("the agent needs a model binding")
     local = LocalRuntime(application, settings)
+    # A person the host no longer knows or lets confirm a watch owns no running one.
+    application.collecting.active = lambda person: local.identities.can(
+        person, "confirm_watch"
+    )
     await local.open()
     try:
         async with _sessions(local, lease_seconds) as sessions:

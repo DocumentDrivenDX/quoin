@@ -43,6 +43,9 @@ To try company research, choose "Research a company" and ask: `Research Example 
 (example-industries.example), a private company.` It reads fabricated pages, and nothing leaves the
 machine.
 
+Confirmed topic watches run by themselves while the server runs, at 06:00 UTC. To run them once now,
+as a platform's scheduler would, stop the server and use `uv run python -m novirhyza_quoin daily`.
+
 ## Checks
 
 With [uv](https://docs.astral.sh/uv/) installed:
