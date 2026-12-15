@@ -12,6 +12,7 @@ from turns import Script, ask, frames, offered, results
 from novirhyza_quoin import research_agent
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.recorded import PAGES, SITE
+from novirhyza_quoin.research import TRACKS
 from novirhyza_quoin.workflows import cases
 
 if TYPE_CHECKING:
@@ -102,7 +103,7 @@ async def test_nothing_is_looked_up_before_the_subject_is_confirmed(
     assert "Collect public sources" in script.requests[0].system
 
 
-async def test_the_agent_archives_a_page_for_each_track(quoin: Quoin) -> None:
+async def test_the_agent_researches_drafts_and_renders(quoin: Quoin) -> None:
     ident = await session(quoin)
     result = await ask(
         quoin,
@@ -121,17 +122,20 @@ async def test_the_agent_archives_a_page_for_each_track(quoin: Quoin) -> None:
     )
     result = await ask(quoin, "analyst", ident, f"{subject} is confirmed. Start.")
     assert result.stop_reason == "final"
-    assert result.messages[-1].content.startswith("I archived 5 sources: [src-")
+    called = [c.name for m in result.messages for c in m.tool_calls]
+    assert called == [
+        *["web_search", "fetch_page"] * 5,
+        "save_brief_draft",
+        "verify_citations",
+        "render_brief",
+        "render_brief",
+    ]
+    assert result.messages[-1].content.startswith("The brief is ready.")
     progress = await quoin.call("analyst", "research_progress", session_id=ident)
+    assert progress.result["draft"] == f"{subject}.draft-01"
     sources = progress.result["sources"]
     assert isinstance(sources, list)
-    assert {s["track"] for s in sources} == {
-        "business_model",
-        "financials",
-        "leadership",
-        "competitors",
-        "technology",
-    }
+    assert {s["track"] for s in sources} == set(TRACKS)
     read = await quoin.call(
         "analyst", "read_source", subject_id=subject, source_id=sources[0]["id"]
     )
@@ -252,7 +256,7 @@ async def test_another_person_reads_and_uses_none_of_it(quoin: Quoin) -> None:
     kept = await quoin.change("analyst", "fetch_page", **page)
     source = kept.result["source_id"]
     progress = await quoin.call("lead", "research_progress", session_id=ident)
-    assert progress.result == {"subject": None, "sources": []}
+    assert progress.result == {"subject": None, "sources": [], "draft": None}
     for outcome in (
         await quoin.call("lead", "read_subject", subject_id=subject),
         await quoin.call("lead", "web_search", subject_id=subject, query="x"),

@@ -183,6 +183,17 @@ Choices made on the local prototype, smaller than the text above or not stated t
   model; the research provider sees only queries and addresses that passed the check.
 - **Pages are read through one research provider**, because batten's egress reaches only hosts an
   operator approved by name.
+- **Drafting starts at five archived pages**, enough for one a track, and web tools end then. A
+  company with fewer readable pages stays in `collect`, and the person is told so.
+- **A draft is a record, not an artifact** (FEAT-009 is not built). Saving again adds a draft and the
+  newest counts.
+- **An excerpt must match word for word**, apart from line breaks and spacing, and be at least 20
+  characters. `render_brief` runs the check itself and refuses `citations_not_verified`.
+- **Both versions are rendered from the draft as Markdown when asked for**, not stored. The shareable
+  one leaves out internal statements and the sources only those cite. Where a track has only
+  internal statements it says that evidence was found and is not for sharing.
+- The check proves that a quotation is in its source. It does not prove that the statement follows
+  from the quotation; a person still reads the brief.
 - `read_attachment` is not built.
 
 ## Open Questions

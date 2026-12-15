@@ -14,14 +14,15 @@ from datetime import UTC, datetime
 from batten.capabilities import Context, Hook, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome
 
-from . import public_web
-from .records import Records, Refused, ident
+from . import brief, public_web
+from .records import Records, Refused, ident, line
 from .withheld import names, readings
 
-TRACKS = ("business_model", "financials", "leadership", "competitors", "technology")
+TRACKS = tuple(brief.TRACKS)
 KINDS = ("public", "private", "nonprofit")
 MAX_TERMS = 20
-MAX_LINE = 200
+MIN_SOURCES = 5  # archived before drafting starts, enough for one a track
+MAX_DRAFTS = 50  # as many as one read of them returns
 OPERATIONS = (
     Operation("propose_subject", True),
     Operation("read_subject", False),
@@ -33,6 +34,9 @@ OPERATIONS = (
     Operation("public_filings", False),
     Operation("fetch_page", True),
     Operation("read_source", False),
+    Operation("save_brief_draft", True),
+    Operation("verify_citations", False),
+    Operation("render_brief", False),
 )
 TABLE_COMMANDS = (
     "add_subject",
@@ -43,19 +47,10 @@ TABLE_COMMANDS = (
     "add_source",
     "get_source",
     "list_sources",
+    "add_draft",
+    "get_draft",
+    "list_drafts",
 )
-
-
-def _line(value: object) -> str:
-    """One line of text with something in it."""
-    if (
-        not isinstance(value, str)
-        or not value.strip()
-        or len(value) > MAX_LINE
-        or not value.isprintable()
-    ):
-        raise Refused("invalid", "invalid")
-    return value.strip()
 
 
 def _choice(value: object, allowed: Sequence[str]) -> str:
@@ -71,7 +66,7 @@ def _terms(value: object) -> tuple[str, ...]:
         or len(value) > MAX_TERMS
     ):
         raise Refused("invalid", "invalid")
-    terms = tuple(_line(term) for term in value)
+    terms = tuple(line(term) for term in value)
     if not all(readings(term) for term in terms):  # nothing in it could be recognised
         raise Refused("invalid", "invalid")
     return terms
@@ -133,6 +128,9 @@ class ResearchOperations:
             "research_progress": self._progress,
             "fetch_page": self._archive,
             "read_source": self._read_source,
+            "save_brief_draft": self._save_draft,
+            "verify_citations": self._verify,
+            "render_brief": self._render,
         }
         try:
             result = await answers[call.operation](call)
@@ -148,7 +146,7 @@ class ResearchOperations:
             call,
             "add_subject",
             sub_id=subject,
-            sub_name=_line(name),
+            sub_name=line(name),
             sub_website=public_web.site(website),
             sub_kind=_choice(kind, KINDS),
             sub_session="",
@@ -200,12 +198,19 @@ class ResearchOperations:
         )
         # Two confirmations at the same moment leave two subjects: neither counts.
         if len(found.rows) != 1:
-            return {"subject": None, "sources": []}
+            return {"subject": None, "sources": [], "draft": None}
         row = found.rows[0]
         sources = await self._records.page(
             call, "list_sources", src_subject=row["sub_id"]
         )
-        return {"subject": _subject(row), "sources": [_source(r) for r in sources.rows]}
+        drafts = (
+            await self._records.page(call, "list_drafts", dr_subject=row["sub_id"])
+        ).rows
+        return {
+            "subject": _subject(row),
+            "sources": [_source(r) for r in sources.rows],
+            "draft": drafts[-1]["dr_id"] if drafts else None,
+        }
 
     async def _archive(self, call: OperationCall) -> dict[str, object]:
         """Store the page the hook read. A person's own call never has `title` and `text`."""
@@ -233,6 +238,75 @@ class ResearchOperations:
         if row["src_subject"] != subject:
             raise Refused("not_found", "not_found")
         return {**_source(row), "text": row["src_text"]}
+
+    async def _save_draft(self, call: OperationCall) -> dict[str, object]:
+        """Add a draft. Earlier ones stay, and the newest is the one that counts."""
+        subject, given = _fields(call, "subject_id", "statements")
+        subject, statements = ident(subject), brief.parse(given)
+        await _confirmed(self._records, call, subject)
+        held = await self._records.page(call, "list_drafts", dr_subject=subject)
+        for row in held.rows:
+            if row["dr_key"] == call.key:  # this call again, after an interruption
+                return {"draft_id": row["dr_id"], "statements": len(statements)}
+        if len(held.rows) == MAX_DRAFTS:
+            raise Refused("precondition_failed", "too_many_drafts")
+        draft = f"{subject}.draft-{len(held.rows) + 1:02d}"
+        await self._records.change(
+            call,
+            "add_draft",
+            dr_id=draft,
+            dr_subject=subject,
+            dr_key=call.key or "",
+            dr_body=brief.dump(statements),
+        )
+        return {"draft_id": draft, "statements": len(statements)}
+
+    async def _checked(
+        self, call: OperationCall, subject: str
+    ) -> tuple[
+        str,
+        tuple[brief.Statement, ...],
+        dict[str, Mapping[str, str]],
+        list[dict[str, object]],
+    ]:
+        """The newest draft, the sources it cites, and the statements that fail the check."""
+        held = await self._records.page(call, "list_drafts", dr_subject=subject)
+        if not held.rows:
+            raise Refused("not_found", "no_draft")
+        draft = held.rows[-1]["dr_id"]
+        row = await self._records.one(call, "get_draft", dr_id=draft)
+        statements = brief.load(row["dr_body"])
+        sources: dict[str, Mapping[str, str]] = {}
+        for source in {statement.source_id for statement in statements}:
+            found = await self._records.page(call, "get_source", src_id=source)
+            if found.rows and found.rows[0]["src_subject"] == subject:
+                sources[source] = found.rows[0]
+        texts = {ident: row["src_text"] for ident, row in sources.items()}
+        return draft, statements, sources, brief.failures(statements, texts)
+
+    async def _verify(self, call: OperationCall) -> dict[str, object]:
+        (subject,) = _fields(call, "subject_id")
+        draft, statements, _sources, failed = await self._checked(call, ident(subject))
+        return {"draft_id": draft, "checked": len(statements), "failures": failed}
+
+    async def _render(self, call: OperationCall) -> dict[str, object]:
+        """One version of the newest draft. A draft that fails the check is never rendered."""
+        subject, version = _fields(call, "subject_id", "version")
+        subject, version = ident(subject), _choice(version, brief.VERSIONS)
+        about = await _confirmed(self._records, call, subject)
+        draft, statements, sources, failed = await self._checked(call, subject)
+        if failed:
+            raise Refused("precondition_failed", "citations_not_verified")
+        shown = {
+            source: {
+                "title": row["src_title"],
+                "url": row["src_url"],
+                "archived_on": row["src_archived_on"],
+            }
+            for source, row in sources.items()
+        }
+        text = brief.render(about["sub_name"], statements, shown, version)
+        return {"draft_id": draft, "version": version, "markdown": text}
 
 
 class WebHooks:
@@ -271,7 +345,7 @@ class WebHooks:
 
     async def _search(self, call: OperationCall, context: Context) -> dict[str, object]:
         subject, query = _fields(call, "subject_id", "query")
-        query = _line(query)
+        query = line(query)
         await self._clear(call, subject, query)
         return {"results": await public_web.search(context, query)}
 
@@ -279,7 +353,7 @@ class WebHooks:
         self, call: OperationCall, context: Context
     ) -> dict[str, object]:
         subject, query = _fields(call, "subject_id", "query")
-        query = _line(query)
+        query = line(query)
         await self._clear(call, subject, query)
         return {"results": await public_web.filings(context, query)}
 

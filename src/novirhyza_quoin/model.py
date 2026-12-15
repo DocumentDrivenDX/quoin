@@ -80,6 +80,12 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         ),
         1,
     ),
+    # `dr_key` is the key of the call that saved the draft; `dr_body` holds its statements.
+    "Draft": (
+        "research_drafts",
+        ("dr_id", "dr_owner", "dr_subject", "dr_key", "dr_body"),
+        1,
+    ),
 }
 Rule = dict[str, object]
 DENY: Rule = {"kind": "deny"}
@@ -106,6 +112,15 @@ def granted(record: str, source: str, target: str, person: str) -> Rule:
 
 def rules(**commands: Rule) -> dict[str, Rule]:
     return {c: commands.get(c, DENY) for c in ("select", "insert", "update", "delete")}
+
+
+def _of_a_subject(person: str, subject: str) -> dict[str, Rule]:
+    """The caller adds and reads their own rows, for their own research subject."""
+    own_subject = granted("Subject", subject, "sub_id", "sub_owner")
+    return rules(
+        select=owner(person),
+        insert={"kind": "all", "rules": [owner(person), own_subject]},
+    )
 
 
 PERSON_RULES: dict[str, dict[str, Rule]] = {
@@ -135,16 +150,8 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
         select=owner("sub_owner"), insert=owner("sub_owner"), update=owner("sub_owner")
     ),
     # An archived page never changes, so a quotation found in it stays found.
-    "Source": rules(
-        select=owner("src_owner"),
-        insert={
-            "kind": "all",
-            "rules": [
-                owner("src_owner"),
-                granted("Subject", "src_subject", "sub_id", "sub_owner"),
-            ],
-        },
-    ),
+    "Source": _of_a_subject("src_owner", "src_subject"),
+    "Draft": _of_a_subject("dr_owner", "dr_subject"),
 }
 BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
 
@@ -298,6 +305,9 @@ def _commands() -> list[dict[str, object]]:
             tuple(f for f in RECORDS["Source"][1] if f != "src_text"),
             "src_subject",
         ),
+        _add("add_draft", "Draft", "dr_owner"),
+        _read("get_draft", "Draft", RECORDS["Draft"][1], "dr_id", one=True),
+        _read("list_drafts", "Draft", ("dr_id", "dr_key"), "dr_subject"),
     ]
 
 

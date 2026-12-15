@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from tether.client import (
@@ -23,24 +23,35 @@ if TYPE_CHECKING:
 
 
 class Script:
-    """A model that asks for exactly these tools, then stops; the last step repeats."""
+    """A model that asks for exactly these tools, then stops. `loop` repeats the last one;
+    `together` asks for all of them in one answer."""
 
     provider = "script"
 
-    def __init__(self, *calls: tuple[str, dict[str, str]], loop: bool = False) -> None:
-        self.calls, self.loop, self.requests = calls, loop, list[ModelRequest]()
+    def __init__(
+        self,
+        *calls: tuple[str, Mapping[str, object]],
+        loop: bool = False,
+        together: bool = False,
+    ) -> None:
+        self.steps = [calls] if together else [(call,) for call in calls]
+        self.loop, self.requests = loop, list[ModelRequest]()
 
     async def stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
         step = len(self.requests)
         self.requests.append(request)
-        if step >= len(self.calls) and not self.loop:
+        if step >= len(self.steps) and not self.loop:
             yield ModelResponse(content="Done.", finish_reason="stop")
             return
-        name, arguments = self.calls[min(step, len(self.calls) - 1)]
-        call = ToolCall.model_validate(
-            {"id": f"c{step}", "name": name, "arguments": arguments}
-        )
-        yield ModelResponse(tool_calls=(call,), finish_reason="tool_calls")
+        calls = [
+            ToolCall.model_validate(
+                {"id": f"c{step}-{n}", "name": name, "arguments": arguments}
+            )
+            for n, (name, arguments) in enumerate(
+                self.steps[min(step, len(self.steps) - 1)]
+            )
+        ]
+        yield ModelResponse(tool_calls=tuple(calls), finish_reason="tool_calls")
 
 
 def offered(request: ModelRequest) -> set[str]:

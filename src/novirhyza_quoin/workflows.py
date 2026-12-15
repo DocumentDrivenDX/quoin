@@ -16,12 +16,13 @@ ALIAS = "assistant"
 AGENT_ID = "engagement-qa"
 VERSION = "0.2.0"
 EVALS = "engagement-qa.evals.jsonl"
+MAX_OUTPUT_TOKENS = 16_384  # a research draft is the longest reply
 MODEL_SETTINGS: dict[str, object] = {
     "aliases": [
         {
             "id": ALIAS,
-            "purpose": "Answer questions from an engagement's documents",
-            "max_output_tokens": 1024,
+            "purpose": "Run the workflows of the catalog",
+            "max_output_tokens": MAX_OUTPUT_TOKENS,
         }
     ]
 }

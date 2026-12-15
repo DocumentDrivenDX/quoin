@@ -74,7 +74,10 @@ async def page(context: Context, url: str) -> tuple[str, str]:
     text = _text(found, "text", MAX_PAGE)
     if not text.strip():
         raise Refused("not_found", "page_not_readable")
-    return _text(found, "title", 200) or url, text
+    title = " ".join(
+        _text(found, "title", 200).split()
+    )  # one line, as a brief lists it
+    return title or url, text
 
 
 async def _get(context: Context, path: str, **query: str) -> Mapping[str, object]:

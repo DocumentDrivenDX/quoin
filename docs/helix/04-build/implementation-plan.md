@@ -264,8 +264,8 @@ sources and the person's own research records, so it waits for neither gap 1 nor
 | Slice | State |
 |---|---|
 | Confirm the subject, then search and archive (`scope`, `collect`) | Built (`research.py`, `research_agent.py`, `tests/research`): facts from the records, withheld terms checked before any call out, calls out through batten's network egress with no person's credential |
-| Draft, check and render the brief (`synthesize`, `review`) | Next |
-| The page: confirm a subject, read the brief | After that |
+| Draft, check and render the brief (`synthesize`, `review`) | Built (`brief.py`, `tests/research`): no web tool while drafting, every excerpt matched word for word against its archived page, nothing rendered while one fails |
+| The page: confirm a subject, read the brief | Next |
 | `read_attachment` | Not started; it needs uploads on the page |
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
@@ -313,6 +313,11 @@ sources and the person's own research records, so it waits for neither gap 1 nor
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.
+
+Tether journals every permission check, and a check is made for each message it reads back, so the
+entries of a turn grow faster than its steps: 15 steps made about 1,000. That is its default limit
+for reading a turn, and past it the turn runs but its result cannot be read (`lookup_limit`).
+`host.py` raises both limits involved, and a test reads back a turn of the most steps allowed.
 
 A model that names a tool its state does not offer ends the turn
 (`model_unavailable`, `invalid_response`) and invokes nothing. `state_tool_not_offered` is the
