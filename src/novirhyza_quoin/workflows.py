@@ -7,6 +7,7 @@ every tool call.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from importlib.resources import files
 
 from batten.tether import FactContext
@@ -26,13 +27,21 @@ MODEL_SETTINGS: dict[str, object] = {
 }
 
 
-def _tool(operation: str, description: str, *inputs: str) -> dict[str, object]:
+def tool(
+    operation: str, description: str, *inputs: str, **choices: Sequence[str]
+) -> dict[str, object]:
+    """A tool whose inputs are strings; `choices` gives the only values an input may have."""
     return {
         "operation": operation,
         "description": description,
         "schema": {
             "type": "object",
-            "properties": {name: {"type": "string"} for name in inputs},
+            "properties": {
+                name: {"type": "string", "enum": list(choices[name])}
+                if name in choices
+                else {"type": "string"}
+                for name in inputs
+            },
             "required": list(inputs),
             "additionalProperties": False,
         },
@@ -53,20 +62,20 @@ AGENT: dict[str, object] = {
     ),
     "alias": ALIAS,
     "tools": [
-        _tool("list_engagements", "List the engagements this person may read."),
-        _tool(
+        tool("list_engagements", "List the engagements this person may read."),
+        tool(
             "list_documents",
             "List the documents of one engagement, with id and title.",
             "engagement_id",
         ),
-        _tool(
+        tool(
             "search_documents",
             "Find an engagement's documents that contain every word of `text`. Give the "
             "few words that matter, not a question.",
             "engagement_id",
             "text",
         ),
-        _tool("read_document", "Read one document by its id.", "document_id"),
+        tool("read_document", "Read one document by its id.", "document_id"),
     ],
     "max_steps": 8,
     "evals": EVALS,
@@ -111,7 +120,6 @@ AGENT: dict[str, object] = {
         },
     ],
 }
-SETTINGS: dict[str, object] = {"agents": [AGENT]}
 
 
 async def _held(context: FactContext) -> object:
@@ -137,6 +145,6 @@ async def only_engagement(context: FactContext) -> bool:
 FACTS = {"engagement_held": engagement_held, "only_engagement": only_engagement}
 
 
-def evaluation_cases() -> str:
-    """The workflow's JSON Lines evaluation cases, in batten's format."""
-    return files("novirhyza_quoin").joinpath(EVALS).read_text(encoding="utf-8")
+def cases(name: str) -> str:
+    """A workflow's JSON Lines evaluation cases, in batten's format."""
+    return files("novirhyza_quoin").joinpath(name).read_text(encoding="utf-8")

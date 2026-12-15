@@ -46,6 +46,8 @@ jobs:
         run: uv run pytest -m integration tests/engagements
       - name: Agent workflow on PostgreSQL
         run: uv run pytest -m integration tests/agent
+      - name: Company research on PostgreSQL
+        run: uv run pytest -m integration tests/research
 
   web:
     runs-on: ubuntu-24.04

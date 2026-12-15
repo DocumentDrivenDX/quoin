@@ -3,20 +3,52 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from pathlib import Path
 
 from batten.asgi import AppListing
 from batten.capabilities import ModelBindingConfig, VectorBindingConfig
-from batten.contracts import ArtifactRef
+from batten.contracts import ArtifactRef, OperationCall, OperationOutcome
 from batten.hosting.local import LocalApplication
+from batten.network.egress import Transport
+from batten.tables import TablePort
 
-from . import search
+from . import operations, public_web, research, search
 from .model import DATABASE, NATIVE_PEOPLE, PATH
-from .operations import OPERATIONS, TABLE_COMMANDS, EngagementOperations
+from .operations import EngagementOperations
+from .records import Records
+from .research import ResearchOperations, WebHooks
+from .research_agent import AGENT as RESEARCH
 from .seed import GROUPS, PEOPLE
-from .workflows import MODEL_SETTINGS, SETTINGS
+from .workflows import AGENT as ENGAGEMENT_QA
+from .workflows import MODEL_SETTINGS
 
 ID = "quoin"
+OPERATIONS = (*operations.OPERATIONS, *research.OPERATIONS)
+TABLE_COMMANDS = (*operations.TABLE_COMMANDS, *research.TABLE_COMMANDS)
+AGENTS: dict[str, object] = {"agents": [ENGAGEMENT_QA, RESEARCH]}
+
+
+class QuoinOperations:
+    """`batten.contracts.Execution`: each operation goes to the part that owns it."""
+
+    def __init__(self, tables: TablePort) -> None:
+        self._tables, self.records = tables, Records(tables)
+        self._engagements = EngagementOperations(self.records)
+        self._research = ResearchOperations(self.records)
+        self._researching = {operation.id for operation in research.OPERATIONS}
+
+    async def prepare(self) -> None:
+        await self._tables.prepare()
+
+    async def aclose(self) -> None:
+        await self._tables.aclose()
+
+    async def invoke(self, call: OperationCall) -> OperationOutcome:
+        owner = (
+            self._research if call.operation in self._researching else self._engagements
+        )
+        return await owner.invoke(call)
 
 
 def _digest(assets: Path) -> str:
@@ -32,8 +64,19 @@ def _digest(assets: Path) -> str:
 
 
 def application(
-    assets: Path, models: ModelBindingConfig, vectors: VectorBindingConfig
+    assets: Path,
+    models: ModelBindingConfig,
+    vectors: VectorBindingConfig,
+    web: Transport,
 ) -> LocalApplication:
+    web_hooks = WebHooks()
+
+    def execution(tables: TablePort, _subjects: Mapping[str, str]) -> QuoinOperations:
+        found = QuoinOperations(tables)
+        # A hook gets no table port from batten, and these read the withheld terms first.
+        web_hooks.records = found.records
+        return found
+
     # The host refuses every operation a person's list does not name.
     granted = [operation.id for operation in OPERATIONS]
     granted += [f"tables.{command}" for command in TABLE_COMMANDS]
@@ -55,13 +98,15 @@ def application(
         NATIVE_PEOPLE,
         GROUPS,
         DATABASE,
-        lambda tables, _subjects: EngagementOperations(tables),
+        execution,
         capability_settings={
             "model": MODEL_SETTINGS,
-            "agents": SETTINGS,
+            "agents": AGENTS,
+            "connections": public_web.SETTINGS,
             "vector_search": search.SETTINGS,
         },
         models=models,
         vectors=vectors,
-        hooks=search.HOOKS,
+        egress=public_web.binding(web),
+        hooks={**search.HOOKS, **web_hooks.hooks()},
     )

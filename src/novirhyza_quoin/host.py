@@ -16,6 +16,7 @@ from batten.model import AliasBinding, Budget, parse_aliases
 from batten.tether import (
     AgentBindingConfig,
     AgentCall,
+    AgentRequest,
     AgentRuntime,
     HostAuthenticator,
     TetherBackend,
@@ -40,12 +41,17 @@ from tether.client import (
 )
 from tether.client.postgres import PostgresResources, StorageLimits
 
-from . import search
-from .workflows import ALIAS, FACTS, MODEL_SETTINGS, SETTINGS, VERSION
+from . import research_agent, search, workflows
+from .app import AGENTS
+from .workflows import ALIAS, MODEL_SETTINGS
 
 # The agent's database in the local server, and the login that runs it and owns nothing in it.
 STORE = "quoin_agent"
 HOOK_SECONDS = 10.0
+VERSIONS = {
+    workflows.AGENT_ID: workflows.VERSION,
+    research_agent.AGENT_ID: research_agent.VERSION,
+}
 
 
 class Estimator:
@@ -129,13 +135,34 @@ def _attributes(
         )
         if outcome.status != "succeeded":
             raise RuntimeError(outcome.status)
-        found: dict[str, object] = {"workflow": call.agent, "workflow_version": VERSION}
+        found: dict[str, object] = {
+            "workflow": call.agent,
+            "workflow_version": VERSIONS[call.agent],
+        }
         held = outcome.result["engagement"]
         if isinstance(held, Mapping):
             found["engagement"] = held["id"]
         return found
 
     return attributes
+
+
+def _authorize(local: LocalRuntime) -> Callable[[AgentRequest], Awaitable[bool]]:
+    async def authorize(request: AgentRequest) -> bool:
+        """Research tools work on the session's own subject only. Tether has already checked
+        the rest, and every record is read as the person."""
+        if request.action != "dispatch" or request.agent != research_agent.AGENT_ID:
+            return True
+        outcome = await local.host.invoke(
+            OperationCall(
+                "research_progress", {"session_id": request.session_id}, request.actor
+            )
+        )
+        if outcome.status != "succeeded":
+            raise RuntimeError(outcome.status)
+        return research_agent.about_subject(request, outcome.result["subject"])
+
+    return authorize
 
 
 async def install(application: LocalApplication, settings: LocalSettings) -> None:
@@ -190,14 +217,15 @@ async def _agents(
         host=local.host,
         application=local.application.artifact.id,
         operations=local.application.operations,
-        settings=SETTINGS,
+        settings=AGENTS,
         model=models,
         aliases=aliases,
         capture=local.observations,
         binding=replace(_limits(), storage=sessions.storage),
         guard=local.capabilities.permissions.operation_guard
-        or declared_grants(parse_agents(SETTINGS), aliases),
-        facts=FACTS,
+        or declared_grants(parse_agents(AGENTS), aliases),
+        facts={**workflows.FACTS, **research_agent.FACTS},
+        authorize=_authorize(local),
         attributes=_attributes(local),
     )
 

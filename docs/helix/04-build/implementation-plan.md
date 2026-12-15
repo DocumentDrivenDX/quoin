@@ -244,7 +244,7 @@ deferred request: person-acting jobs and leases (BFR-03), MCP (BFR-06), the SPA 
 
 ## Progress
 
-State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
+State at batten main `932e75c`, the commit `pyproject.toml` pins (2026-12-15).
 
 | Slice of K13 | State |
 |---|---|
@@ -258,6 +258,16 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 | Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install, as the access records are (batten gap 3) |
 | Typed entitlement refusals and the engagement lock | **Stopped**: batten gaps 1 and 2 below |
 
+Company research (FEAT-013), on the same local host with fabricated public pages. It reads public
+sources and the person's own research records, so it waits for neither gap 1 nor gap 2.
+
+| Slice | State |
+|---|---|
+| Confirm the subject, then search and archive (`scope`, `collect`) | Built (`research.py`, `research_agent.py`, `tests/research`): facts from the records, withheld terms checked before any call out, calls out through batten's network egress with no person's credential |
+| Draft, check and render the brief (`synthesize`, `review`) | Next |
+| The page: confirm a subject, read the brief | After that |
+| `read_attachment` | Not started; it needs uploads on the page |
+
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
 1. **Resource entitlements.** Of CONTRACT-035 only rule 7 (deny by default) and the row backstop
@@ -265,13 +275,12 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
    `not_entitled`, `excluded`, `resource_required`, `outside_scope` or
    `entitlement_unavailable`. Until it is built, the row rules alone decide what a person reads: a
    forbidden document is hidden, with no typed reason.
-2. **The engagement a session holds.** Tether refuses `held` in the settings a client sends,
-   `batten.tether` has no call that sets it, and `AgentRequest` does not carry the session id. So
-   neither the held-scope check of CONTRACT-035 nor the `authorize` hook of SD-010 section 4 can
-   know the session's engagement. Until it is built (batten PRs 110 and 113, open), the workflow
-   withholds its document tools from a person who can read more than one engagement, whichever one
-   the session holds, so no session reads a second engagement (MAT-07). People with exactly one
-   engagement are served. The `withheld` state and the `only_engagement` fact go when it lands.
+2. **The engagement a session holds.** Partly built: since batten PR 110 a host can start a session
+   that holds an engagement, and `AgentRequest` carries the session id. The check that compares each
+   call with it is batten PR 113, open. Until it lands, the workflow withholds its document tools
+   from a person who can read more than one engagement, whichever one the session holds, so no
+   session reads a second engagement (MAT-07). People with exactly one engagement are served. The
+   `withheld` state and the `only_engagement` fact go when it lands.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
    install.
@@ -292,8 +301,20 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
    streams but not those of a mounted agent API, and it sets no limit on the wait. With one page open
    Ctrl-C never ends the process, not even a second one. A `timeout_graceful_shutdown` on its
    server would end it.
+8. **Reading a public page from its own host.** Batten's network egress (CONTRACT-029) reaches only
+   hosts an operator approved by exact name, which is right for a service and impossible for pages
+   found by a search. So Quoin reads pages through one research provider's host, and no provider is
+   chosen yet. Nothing stops on this while the provider is fabricated. A direct reader would need a
+   batten rule for any public host, with a method and size limit.
+9. **Reading records in a hook.** A hook holds the capability clients (egress, search) and the
+   operation holds the table port, and neither gets the other. The withheld terms are a record that
+   must be read before a call out, so `app.py` hands its own table port to the web hooks when the
+   host opens it. A table client on the hook's context would replace that.
 
-**Found while building.** A model that names a tool its state does not offer ends the turn
+**Found while building.** A table command that changes no row is committed and reported as applied;
+`records.py` reads the receipt's count and refuses it as `not_found`.
+
+A model that names a tool its state does not offer ends the turn
 (`model_unavailable`, `invalid_response`) and invokes nothing. `state_tool_not_offered` is the
 refusal for a state that changes after the tools were offered. M8's wording expects the second for
 both.

@@ -16,7 +16,7 @@ ddx:
 
 # FEAT-013: Company research workflow
 
-**Status**: Draft
+**Status**: Draft; being built on the local host (see the implementation plan's progress table)
 **Feature ID**: FEAT-013
 **Priority**: P1
 **Owner**: Erik LaBianca
@@ -149,6 +149,24 @@ None yet.
 ## Out of Scope
 
 - Paid people-search or credit-data providers; scoring frameworks specific to one consultancy.
+
+## As Built
+
+Choices made on the local prototype, smaller than the text above or not stated there:
+
+- **Archived pages are records, not stored objects.** The citation check and the row rules need the
+  text where the person's access is decided. At most 20,000 characters of a page are kept. A page
+  is archived once per subject and never changes.
+- **A session works on its own subject only.** Every tool call names the subject, and batten's
+  `authorize` hook refuses one that is not the session's. Otherwise the model could name another of
+  the person's subjects, whose withheld terms differ.
+- **Withheld terms are matched broadly.** Case, accents, punctuation, spacing and encoding are
+  ignored, and a short term also matches inside a longer word. A term that names the subject itself
+  is refused when the person confirms. The terms are given on the page and are never sent to the
+  model; the research provider sees only queries and addresses that passed the check.
+- **Pages are read through one research provider**, because batten's egress reaches only hosts an
+  operator approved by name.
+- `read_attachment` is not built.
 
 ## Open Questions
 

@@ -1,0 +1,115 @@
+"""Public sources over batten's network egress, through one research provider.
+
+Batten sends a request only to a host an operator approved by name, so Quoin never calls a
+page's own host: the provider searches, lists and reads pages. Calls carry no person's
+credential. No provider is chosen yet (FEAT-013, open question); the prototype binds
+`recorded.RecordedWeb`, which answers from fabricated pages.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from typing import cast
+from urllib.parse import urlsplit
+
+from batten.capabilities import Context, EgressBinding
+from batten.network.egress import Caps, EgressError, Transport, connection
+
+from .records import Refused
+
+CONNECTION = "public-web"
+HOST = "public-web.example"
+SETTINGS: list[dict[str, object]] = [
+    {"id": CONNECTION, "host": HOST, "methods": ["GET"]}
+]
+MAX_RESULTS = 10
+MAX_PAGE = 20_000  # characters of a page that are archived
+SITE = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+
+
+def binding(transport: Transport) -> EgressBinding:
+    return EgressBinding(transport, Caps(approved_hosts=frozenset({HOST})))
+
+
+def site(value: object) -> str:
+    """A public host name, such as `example-industries.example`."""
+    if (
+        not isinstance(value, str)
+        or len(value) > 253
+        or SITE.fullmatch(value.lower()) is None
+    ):
+        raise Refused("invalid", "invalid")
+    return value.lower()
+
+
+def page_url(value: object) -> str:
+    """An `https` address on a public host name, with no credentials, port or fragment."""
+    if not isinstance(value, str) or len(value) > 500 or not value.isascii():
+        raise Refused("invalid", "invalid")
+    parts = urlsplit(value)
+    if parts.scheme != "https" or parts.fragment or not value.isprintable():
+        raise Refused("invalid", "invalid")
+    return (
+        f"https://{site(parts.netloc)}" + value[len("https://") + len(parts.netloc) :]
+    )
+
+
+async def search(context: Context, query: str) -> list[dict[str, str]]:
+    return _results(await _get(context, "/v1/search", q=query))
+
+
+async def filings(context: Context, query: str) -> list[dict[str, str]]:
+    return _results(await _get(context, "/v1/filings", q=query))
+
+
+async def site_map(context: Context, website: str) -> list[dict[str, str]]:
+    return _results(await _get(context, "/v1/site-map", site=website))
+
+
+async def page(context: Context, url: str) -> tuple[str, str]:
+    """The page's title and text. A page that cannot be read is not archived."""
+    found = await _get(context, "/v1/page", url=url)
+    text = _text(found, "text", MAX_PAGE)
+    if not text.strip():
+        raise Refused("not_found", "page_not_readable")
+    return _text(found, "title", 200) or url, text
+
+
+async def _get(context: Context, path: str, **query: str) -> Mapping[str, object]:
+    try:
+        response = await connection(context, CONNECTION).request(
+            "GET", path, query=query
+        )
+    except EgressError:
+        raise Refused("unavailable", "provider_unavailable") from None
+    if response.status in {402, 403, 404, 410, 451}:  # gone, blocked or paywalled
+        raise Refused("not_found", "page_not_readable")
+    try:
+        found = json.loads(response.body) if response.status == 200 else None
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        raise Refused("unavailable", "provider_unavailable")
+    return cast("dict[str, object]", found)
+
+
+def _text(item: object, name: str, limit: int) -> str:
+    value = item.get(name) if isinstance(item, Mapping) else None
+    # PostgreSQL text cannot hold a zero character.
+    return value.replace("\0", "")[:limit] if isinstance(value, str) else ""
+
+
+def _results(found: Mapping[str, object]) -> list[dict[str, str]]:
+    items = found.get("results")
+    if not isinstance(items, list):
+        raise Refused("unavailable", "provider_unavailable")
+    return [
+        {
+            "title": _text(item, "title", 200),
+            "url": _text(item, "url", 500),
+            "snippet": _text(item, "snippet", 300),
+        }
+        for item in items[:MAX_RESULTS]
+    ]

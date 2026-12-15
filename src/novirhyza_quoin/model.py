@@ -52,6 +52,34 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         1,
     ),
     "Session": ("sessions", ("ses_id", "ses_owner", "ses_engagement"), 2),
+    # Company research (FEAT-013). `sub_session` is empty while the subject is only proposed.
+    "Subject": (
+        "research_subjects",
+        (
+            "sub_id",
+            "sub_owner",
+            "sub_name",
+            "sub_website",
+            "sub_kind",
+            "sub_session",
+            "sub_withheld",
+        ),
+        1,
+    ),
+    "Source": (
+        "research_sources",
+        (
+            "src_id",
+            "src_owner",
+            "src_subject",
+            "src_track",
+            "src_url",
+            "src_title",
+            "src_text",
+            "src_archived_on",
+        ),
+        1,
+    ),
 }
 Rule = dict[str, object]
 DENY: Rule = {"kind": "deny"}
@@ -103,6 +131,20 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
             ],
         },
     ),
+    "Subject": rules(
+        select=owner("sub_owner"), insert=owner("sub_owner"), update=owner("sub_owner")
+    ),
+    # An archived page never changes, so a quotation found in it stays found.
+    "Source": rules(
+        select=owner("src_owner"),
+        insert={
+            "kind": "all",
+            "rules": [
+                owner("src_owner"),
+                granted("Subject", "src_subject", "sub_id", "sub_owner"),
+            ],
+        },
+    ),
 }
 BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
 
@@ -127,9 +169,19 @@ def _table(record: str) -> dict[str, object]:
     }
 
 
-def _equal(field: str) -> dict[str, object]:
-    value = {"kind": "parameter", "parameter": field}
-    return {"op": "eq", "field": ref(field), "value": value}
+def _value(field: str, value: str | None) -> dict[str, object]:
+    """`value`, or the parameter that has the field's name."""
+    if value is None:
+        return {"kind": "parameter", "parameter": field}
+    return {"kind": "literal", "value": {"string": value}}
+
+
+def _equal(field: str, value: str | None = None) -> dict[str, object]:
+    return {"op": "eq", "field": ref(field), "value": _value(field, value)}
+
+
+def _set(field: str, value: str | None = None) -> dict[str, object]:
+    return {"field": ref(field), "value": _value(field, value)}
 
 
 def _read(
@@ -163,8 +215,53 @@ def _read(
     }
 
 
+def _write(name: str, parameters: tuple[str, ...], body: Rule) -> dict[str, object]:
+    return {
+        "version": "umf.table-operation/0.1",
+        "id": name,
+        "parameters": [{"id": f, "field": ref(f)} for f in parameters],
+        "consistency": "transaction",
+        "replay": "caller-key-required",
+        "body": {**body, "maxRows": 1},
+    }
+
+
+def _add(name: str, record: str, owner_field: str) -> dict[str, object]:
+    """Insert one row that belongs to the caller; every other field is a parameter."""
+    table, fields, _keys = RECORDS[record]
+    mine = {"field": ref(owner_field), "value": {"kind": "currentPrincipal"}}
+    return _write(
+        name,
+        tuple(f for f in fields if f != owner_field),
+        {
+            "kind": "insert",
+            "table": table,
+            "values": [mine if f == owner_field else _set(f) for f in fields],
+            "returning": [ref(f) for f in fields],
+        },
+    )
+
+
+def _subject_update(
+    name: str,
+    parameters: tuple[str, ...],
+    where: dict[str, object],
+    *values: dict[str, object],
+) -> dict[str, object]:
+    return _write(
+        name,
+        parameters,
+        {
+            "kind": "update",
+            "table": "research_subjects",
+            "where": where,
+            "values": list(values),
+            "returning": [ref("sub_id")],
+        },
+    )
+
+
 def _commands() -> list[dict[str, object]]:
-    session = RECORDS["Session"][1]
     return [
         _read("list_engagements", "Engagement", ("eng_id", "eng_title")),
         _read(
@@ -178,32 +275,29 @@ def _commands() -> list[dict[str, object]]:
         ),
         _read("get_document", "Document", RECORDS["Document"][1], "doc_id", one=True),
         _read("get_session", "Session", ("ses_engagement",), "ses_id", one=True),
-        {
-            "version": "umf.table-operation/0.1",
-            "id": "add_session",
-            "parameters": [
-                {"id": f, "field": ref(f)} for f in ("ses_id", "ses_engagement")
-            ],
-            "consistency": "transaction",
-            "replay": "caller-key-required",
-            "body": {
-                "kind": "insert",
-                "table": "sessions",
-                "values": [
-                    {
-                        "field": ref("ses_id"),
-                        "value": {"kind": "parameter", "parameter": "ses_id"},
-                    },
-                    {"field": ref("ses_owner"), "value": {"kind": "currentPrincipal"}},
-                    {
-                        "field": ref("ses_engagement"),
-                        "value": {"kind": "parameter", "parameter": "ses_engagement"},
-                    },
-                ],
-                "returning": [ref(f) for f in session],
-                "maxRows": 1,
-            },
-        },
+        _add("add_session", "Session", "ses_owner"),
+        _add("add_subject", "Subject", "sub_owner"),
+        _read("get_subject", "Subject", RECORDS["Subject"][1], "sub_id", one=True),
+        _read("list_session_subjects", "Subject", RECORDS["Subject"][1], "sub_session"),
+        _subject_update(
+            "confirm_subject",
+            ("sub_id", "sub_session", "sub_withheld"),
+            # Only a subject no session holds, so a second confirmation changes nothing.
+            {"op": "and", "args": [_equal("sub_id"), _equal("sub_session", "")]},
+            _set("sub_session"),
+            _set("sub_withheld"),
+        ),
+        _subject_update(
+            "reopen_subject", ("sub_id",), _equal("sub_id"), _set("sub_session", "")
+        ),
+        _add("add_source", "Source", "src_owner"),
+        _read("get_source", "Source", RECORDS["Source"][1], "src_id", one=True),
+        _read(
+            "list_sources",
+            "Source",
+            tuple(f for f in RECORDS["Source"][1] if f != "src_text"),
+            "src_subject",
+        ),
     ]
 
 
