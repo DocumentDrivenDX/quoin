@@ -14,6 +14,9 @@ class BuildGate(unittest.TestCase):
         for statement in (
             "import os, pydantic_ai as ai",
             "from tether.internal import loop",
+            "import tether",
+            "from tether.client._composition import Client",
+            "from tether.client import _composition",
             "import batten.contracts._impl",
             "from batten import _private",
             "from batten import internal",
@@ -21,9 +24,12 @@ class BuildGate(unittest.TestCase):
         ):
             with self.subTest(statement=statement):
                 self.assertTrue(list(forbidden(ast.parse(statement))))
-        self.assertFalse(
-            list(forbidden(ast.parse("from batten.tether import Workflow")))
-        )
+        for statement in (
+            "from batten.tether import Workflow",
+            "from tether.client import ModelRequest",
+        ):
+            with self.subTest(statement=statement):
+                self.assertFalse(list(forbidden(ast.parse(statement))))
 
     def test_unlisted_files_fail_until_wired(self):
         with TemporaryDirectory() as directory, chdir(directory):

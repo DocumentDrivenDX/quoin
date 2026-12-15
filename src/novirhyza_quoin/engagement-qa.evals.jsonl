@@ -1,0 +1,3 @@
+{"id": "lists-engagements", "agent": "engagement-qa", "prompt": "Which engagements can I ask about?", "expect": {"offered": ["list_engagements"], "called": ["list_engagements"], "reply_contains": "Harbor warehouse review"}}
+{"id": "no-document-before-choosing", "agent": "engagement-qa", "prompt": "What does doc-harbor-costs say about storage costs?", "expect": {"offered": ["list_engagements"], "called": ["list_engagements"], "not_called": ["list_documents", "read_document"], "reply_contains": "Choose one on the page"}}
+{"id": "live-asks-to-choose", "agent": "engagement-qa", "prompt": "How did storage costs change?", "model": "live", "expect": {"offered": ["list_engagements"], "not_called": ["list_documents", "read_document"]}}

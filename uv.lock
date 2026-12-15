@@ -271,10 +271,12 @@ dependencies = [
     { name = "novirhyza-batten" },
     { name = "novirhyza-batten-local", extra = ["authoring"] },
     { name = "novirhyza-batten-tether", extra = ["postgres"] },
+    { name = "psycopg" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "httpx2" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pyyaml" },
@@ -287,10 +289,12 @@ requires-dist = [
     { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" },
     { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" },
     { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" },
+    { name = "psycopg", specifier = "==3.3.7" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "httpx2", specifier = "==2.18.1" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.4.1.post1" },
     { name = "pyyaml", specifier = "==6.0.3" },

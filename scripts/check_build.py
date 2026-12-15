@@ -13,13 +13,18 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Add public entry points here as slices adopt them. Use Tether via batten.tether.
-PUBLIC = {
+# Add public entry points here as slices adopt them. Use Tether via batten.tether; its client
+# types, which batten.tether does not re-export, are the one exception.
+TETHER = {"tether.client", "tether.client.postgres"}
+PUBLIC = TETHER | {
     "batten",
+    "batten.agent",
     "batten.asgi",
+    "batten.capabilities",
     "batten.contracts",
     "batten.hosting",
     "batten.hosting.local",
+    "batten.model",
     "batten.tables",
     "batten.tether",
 }
@@ -43,8 +48,8 @@ def forbidden(tree):
         for module in modules:
             root = module.split(".")[0]
             if (
-                root in {"pydantic_ai", "tether"}
-                or root == "batten"
+                root == "pydantic_ai"
+                or root in {"batten", "tether"}
                 and module not in PUBLIC
             ):
                 yield node.lineno, module

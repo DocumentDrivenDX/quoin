@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from batten.contracts import OperationOutcome
+from batten.contracts import Actor, OperationOutcome
 
 from novirhyza_quoin.seed import DOCUMENTS
 
@@ -174,3 +174,21 @@ async def test_the_audit_names_the_engagement_and_never_holds_document_text(
     assert '"attributes":{"engagement":"eng-harbor"}' in recorded
     assert '"code":"not_found"' in recorded
     assert not [d.id for d in DOCUMENTS if d.marker in recorded]
+
+
+async def test_a_document_of_a_closed_engagement_is_not_read(
+    quoin: Quoin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As when a person has a row for a document but none for its engagement."""
+    execute = quoin.local.tables.provider.execute
+
+    async def closed(
+        actor: Actor, command: str, *args: Any, **kw: Any
+    ) -> Mapping[str, object]:
+        if command == "get_engagement":
+            return {"table": {"rows": [], "cursor": None}}
+        return await execute(actor, command, *args, **kw)
+
+    monkeypatch.setattr(quoin.local.tables.provider, "execute", closed)
+    read = await quoin.call("analyst", "read_document", document_id="doc-harbor-plan")
+    assert (read.status, read.result) == ("not_found", {})

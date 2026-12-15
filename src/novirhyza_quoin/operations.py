@@ -110,6 +110,8 @@ class EngagementOperations:
                 row = await self._one(
                     call, "get_document", doc_id=inputs["document_id"]
                 )
+                # A document row alone does not open a document of a closed engagement.
+                await self._one(call, "get_engagement", eng_id=row["doc_engagement"])
                 return {
                     "id": row["doc_id"],
                     "engagement_id": row["doc_engagement"],
