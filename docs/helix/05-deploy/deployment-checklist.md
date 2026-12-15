@@ -35,9 +35,10 @@ workspace for Quoin.
 
 ## Owner decisions
 
-The owner settled D1, D2, D5, D6, D7 and D9 on 2026-12-15. Nothing the first deployment needs is
-open but the [second sign-in](#what-the-second-test-person-does). D3, D4 and D8 are still needed for
-the other two workflows.
+The owner settled D1, D2, D5, D6, D7 and D9 on 2026-12-15. No decision
+holds up the first deployment now; the [dependencies](#dependencies) and the
+[second sign-in](#what-the-second-test-person-does) do. D3, D4 and D8 are still needed for the other
+two workflows.
 
 | # | Decision | Recommendation | Until it is made |
 |---|---|---|---|
