@@ -95,15 +95,16 @@ runs in CI.
 - approval desk (batten, exists): its request records plus CONTRACT-035 entitlement rows and
   the access record used as the backstop. Session, turn and message state lives in Tether's
   journal. App records hold only what the UI lists.
-- engagement-qa (Quoin):
-  - `Person`: persona id, login, kind, staff-directory identifier.
-  - `Engagement`, `EngagementGrant` and `Exclusion`.
-  - `EngagementAccess(login, engagement_id)`: written by the batch role. A Quoin hook computes its rows
-    as grants minus exclusions.
-  - `DocumentAccess(login, document_id)`: written by the batch role from allow rows minus
-    engagement and document deny rows; it guards documents one by one.
-  - `Document`, with person select `related(DocumentAccess on id, owner(login))`.
-  - `Session`: owner, workflow, and an engagement set once.
+- engagement-qa (Quoin), as built in `src/novirhyza_quoin/model.py`:
+  - `Engagement` and `Document`.
+  - `Entitlement`: allow and deny rows in the shape batten CONTRACT-035 reads. They replace separate
+    grant and exclusion records (ADR-006 decision 3). Nobody reads them through the host.
+  - `EngagementAccess` and `DocumentAccess`: one row per resource and person who may read it,
+    computed from the entitlement rows (`policy.py`) and seeded at install. `Engagement` and
+    `Document` are read through a `related` rule on them.
+  - `Session`: the agent session id, its owner and its engagement. The row rules let the owner
+    add it once, only for an engagement they may read, and let nobody change it.
+  - People are the local host's fixtures. A `Person` record waits for personas (FEAT-003).
 - Seeds come from praxis's fabricated organization rows (praxis's fabricated organization-data plug-in), plus one excluded
   engagement and a fabricated person excluded from that engagement.
 
@@ -249,7 +250,7 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 |---|---|
 | Import and CI-wiring gate | Built (`scripts/check_build.py`) |
 | Package on the pinned batten commit | Built |
-| Engagement records, seed and row rules | Next |
+| Engagement records, seed and row rules | Built (`tests/engagements`) |
 | Agent workflow with its states, audit attributes and evals | Next |
 | Page and browser checks | Next |
 | Document search | Next |
