@@ -25,6 +25,7 @@ class Recorded:
     title: str
     text: str
     status: int = 200
+    published: str = ""
 
 
 PAGES = (
@@ -73,6 +74,25 @@ FILINGS = (
 )
 
 
+FEEDS: dict[str, tuple[Recorded, ...]] = {
+    "https://shelf-trade.example/news.xml": (
+        Recorded(
+            "https://shelf-trade.example/new-depot",
+            "Example Industries opens a third warehouse",
+            "Example Industries opened a third warehouse this week. It holds steel shelving "
+            "for the northern dealers.",
+            published="2026-12-14",
+        ),
+        Recorded(
+            "https://shelf-trade.example/paint-prices",
+            "Paint prices settle",
+            "Paint prices were flat this month after a year of rises.",
+            published="2026-12-11",
+        ),
+    ),
+}
+
+
 def _words(text: str) -> set[str]:
     return set(WORD.findall(text.lower()))
 
@@ -83,6 +103,7 @@ class RecordedWeb:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []  # host and target
         self.headers: list[Mapping[str, str]] = []
+        self.feeds = dict(FEEDS)
 
     async def send(
         self,
@@ -109,6 +130,8 @@ class RecordedWeb:
             case "/v1/site-map":
                 inside = f"https://{query['site']}/"
                 return _listed([p for p in PAGES if p.url.startswith(inside)])
+            case "/v1/items":
+                return self._items(query["url"])
             case _:
                 return self._page(query["url"])
 
@@ -118,6 +141,24 @@ class RecordedWeb:
         found = [(score, page) for score, page in found if score]
         found.sort(key=lambda item: -item[0])
         return _listed([page for _score, page in found])
+
+    def _items(self, url: str) -> RawResponse:
+        found = self.feeds.get(url) or tuple(p for p in PAGES if p.url == url)
+        if not found or any(entry.status != 200 for entry in found):
+            return RawResponse(404, {}, b"")
+        return _json(
+            {
+                "items": [
+                    {
+                        "url": entry.url,
+                        "title": entry.title,
+                        "text": entry.text,
+                        "published": entry.published,
+                    }
+                    for entry in found
+                ]
+            }
+        )
 
     def _page(self, url: str) -> RawResponse:
         for page in (*PAGES, *FILINGS):

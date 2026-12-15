@@ -41,7 +41,7 @@ from tether.client import (
 )
 from tether.client.postgres import PostgresResources, StorageLimits
 
-from . import research_agent, search, workflows
+from . import research_agent, search, watch, watch_agent, workflows
 from .app import AGENTS
 from .workflows import ALIAS, MAX_OUTPUT_TOKENS, MODEL_SETTINGS
 
@@ -54,6 +54,7 @@ TURN_ENTRIES = 5_000
 VERSIONS = {
     workflows.AGENT_ID: workflows.VERSION,
     research_agent.AGENT_ID: research_agent.VERSION,
+    watch_agent.AGENT_ID: watch_agent.VERSION,
 }
 
 
@@ -152,8 +153,11 @@ def _attributes(
 
 def _authorize(local: LocalRuntime) -> Callable[[AgentRequest], Awaitable[bool]]:
     async def authorize(request: AgentRequest) -> bool:
-        """Research tools work on the session's own subject only. Tether has already checked
-        the rest, and every record is read as the person."""
+        """Research and watch tools work on the session's own subject or watch only. Tether
+        has already checked the rest, and every record is read as the person."""
+        if request.action == "dispatch" and request.agent == watch_agent.AGENT_ID:
+            own = watch.watch_id(request.actor.subject, request.session_id or "")
+            return (request.arguments or {}).get("watch_id") == own
         if request.action != "dispatch" or request.agent != research_agent.AGENT_ID:
             return True
         outcome = await local.host.invoke(
@@ -227,7 +231,7 @@ async def _agents(
         binding=replace(_limits(), storage=sessions.storage),
         guard=local.capabilities.permissions.operation_guard
         or declared_grants(parse_agents(AGENTS), aliases),
-        facts={**workflows.FACTS, **research_agent.FACTS},
+        facts={**workflows.FACTS, **research_agent.FACTS, **watch_agent.FACTS},
         authorize=_authorize(local),
         attributes=_attributes(local),
     )

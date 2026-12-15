@@ -13,20 +13,26 @@ from batten.hosting.local import LocalApplication
 from batten.network.egress import Transport
 from batten.tables import TablePort
 
-from . import operations, public_web, research, search
+from . import operations, public_web, research, search, watch
 from .model import DATABASE, NATIVE_PEOPLE, PATH
 from .operations import EngagementOperations
 from .records import Records
 from .research import ResearchOperations, WebHooks
 from .research_agent import AGENT as RESEARCH
 from .seed import GROUPS, PEOPLE
+from .watch import WatchHooks, WatchOperations
+from .watch_agent import AGENT as TOPIC_WATCH
 from .workflows import AGENT as ENGAGEMENT_QA
 from .workflows import MODEL_SETTINGS
 
 ID = "quoin"
-OPERATIONS = (*operations.OPERATIONS, *research.OPERATIONS)
-TABLE_COMMANDS = (*operations.TABLE_COMMANDS, *research.TABLE_COMMANDS)
-AGENTS: dict[str, object] = {"agents": [ENGAGEMENT_QA, RESEARCH]}
+OPERATIONS = (*operations.OPERATIONS, *research.OPERATIONS, *watch.OPERATIONS)
+TABLE_COMMANDS = (
+    *operations.TABLE_COMMANDS,
+    *research.TABLE_COMMANDS,
+    *watch.TABLE_COMMANDS,
+)
+AGENTS: dict[str, object] = {"agents": [ENGAGEMENT_QA, RESEARCH, TOPIC_WATCH]}
 
 
 class QuoinOperations:
@@ -34,9 +40,15 @@ class QuoinOperations:
 
     def __init__(self, tables: TablePort) -> None:
         self._tables, self.records = tables, Records(tables)
-        self._engagements = EngagementOperations(self.records)
-        self._research = ResearchOperations(self.records)
-        self._researching = {operation.id for operation in research.OPERATIONS}
+        self._owners = {
+            operation.id: part
+            for part, declared in (
+                (EngagementOperations(self.records), operations.OPERATIONS),
+                (ResearchOperations(self.records), research.OPERATIONS),
+                (WatchOperations(self.records), watch.OPERATIONS),
+            )
+            for operation in declared
+        }
 
     async def prepare(self) -> None:
         await self._tables.prepare()
@@ -45,10 +57,7 @@ class QuoinOperations:
         await self._tables.aclose()
 
     async def invoke(self, call: OperationCall) -> OperationOutcome:
-        owner = (
-            self._research if call.operation in self._researching else self._engagements
-        )
-        return await owner.invoke(call)
+        return await self._owners[call.operation].invoke(call)
 
 
 def _digest(assets: Path) -> str:
@@ -69,12 +78,12 @@ def application(
     vectors: VectorBindingConfig,
     web: Transport,
 ) -> LocalApplication:
-    web_hooks = WebHooks()
+    web_hooks, watch_hooks = WebHooks(), WatchHooks()
 
     def execution(tables: TablePort, _subjects: Mapping[str, str]) -> QuoinOperations:
         found = QuoinOperations(tables)
         # A hook gets no table port from batten, and these read the withheld terms first.
-        web_hooks.records = found.records
+        web_hooks.records = watch_hooks.records = found.records
         return found
 
     # The host refuses every operation a person's list does not name.
@@ -108,5 +117,5 @@ def application(
         models=models,
         vectors=vectors,
         egress=public_web.binding(web),
-        hooks={**search.HOOKS, **web_hooks.hooks()},
+        hooks={**search.HOOKS, **web_hooks.hooks(), **watch_hooks.hooks()},
     )

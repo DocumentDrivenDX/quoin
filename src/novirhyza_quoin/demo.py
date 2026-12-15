@@ -21,7 +21,7 @@ from tether.client import (
     TextDelta,
 )
 
-from . import demo_research
+from . import demo_research, demo_watch
 from .demo_replies import call, read, say
 
 ENGAGEMENT = re.compile(r"\beng-[a-z0-9-]+\b")
@@ -73,12 +73,19 @@ async def _started(request: ModelRequest) -> AttemptIdentity | None:
 
 
 def answer(request: ModelRequest) -> ModelResponse:
+    """Each workflow is known by a tool it offers in every state, or by neither of the two."""
+    offered = {tool.name for tool in request.tools}
+    if "draft_watch" in offered:
+        return demo_watch.answer(request)
+    if "list_engagements" in offered:
+        return _engagement(request, offered)
+    return demo_research.answer(request)
+
+
+def _engagement(request: ModelRequest, offered: set[str]) -> ModelResponse:
     start = max(i for i, m in enumerate(request.messages) if m.role == "user")
     turn = request.messages[start:]
     question, last = turn[0].content, turn[-1]
-    offered = {tool.name for tool in request.tools}
-    if "list_engagements" not in offered:  # which engagement-qa offers in every state
-        return demo_research.answer(request)
     if last.role == "user":
         return _first(request, question, offered)
     result = read(last)

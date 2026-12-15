@@ -373,6 +373,87 @@
      "extensions": {}
     },
     {
+     "id": "wat_id",
+     "name": "wat_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_owner",
+     "name": "wat_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_withheld",
+     "name": "wat_withheld",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_topics",
+     "name": "wat_topics",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_sources",
+     "name": "wat_sources",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_recipients",
+     "name": "wat_recipients",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_cadence",
+     "name": "wat_cadence",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_status",
+     "name": "wat_status",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "wat_revision",
+     "name": "wat_revision",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
      "id": "Engagement",
      "name": "Engagement",
      "kind": "record",
@@ -727,6 +808,63 @@
         {
          "module": "quoin",
          "element": "dr_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Watch",
+     "name": "Watch",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "wat_id"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_withheld"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_topics"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_sources"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_recipients"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_cadence"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_status"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_revision"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "wat_id"
         }
        ]
       }
@@ -1696,6 +1834,152 @@
          },
          "update": {
           "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "watches",
+       "record": {
+        "module": "quoin",
+        "element": "Watch"
+       },
+       "name": "watches",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         },
+         "name": "wat_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_owner"
+         },
+         "name": "wat_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_withheld"
+         },
+         "name": "wat_withheld",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_topics"
+         },
+         "name": "wat_topics",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_sources"
+         },
+         "name": "wat_sources",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_recipients"
+         },
+         "name": "wat_recipients",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_cadence"
+         },
+         "name": "wat_cadence",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_status"
+         },
+         "name": "wat_status",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_revision"
+         },
+         "name": "wat_revision",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "wat_owner"
+          }
+         },
+         "insert": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "wat_owner"
+          }
+         },
+         "update": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "wat_owner"
+          }
          },
          "delete": {
           "kind": "deny"
@@ -3659,6 +3943,636 @@
         "result": "page",
         "maxRows": 50,
         "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_watch",
+       "parameters": [
+        {
+         "id": "wat_id",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        },
+        {
+         "id": "wat_withheld",
+         "field": {
+          "module": "quoin",
+          "element": "wat_withheld"
+         }
+        },
+        {
+         "id": "wat_topics",
+         "field": {
+          "module": "quoin",
+          "element": "wat_topics"
+         }
+        },
+        {
+         "id": "wat_sources",
+         "field": {
+          "module": "quoin",
+          "element": "wat_sources"
+         }
+        },
+        {
+         "id": "wat_recipients",
+         "field": {
+          "module": "quoin",
+          "element": "wat_recipients"
+         }
+        },
+        {
+         "id": "wat_cadence",
+         "field": {
+          "module": "quoin",
+          "element": "wat_cadence"
+         }
+        },
+        {
+         "id": "wat_status",
+         "field": {
+          "module": "quoin",
+          "element": "wat_status"
+         }
+        },
+        {
+         "id": "wat_revision",
+         "field": {
+          "module": "quoin",
+          "element": "wat_revision"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "watches",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_owner"
+          },
+          "value": {
+           "kind": "currentPrincipal"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_withheld"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_withheld"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_topics"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_topics"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_sources"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_sources"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_recipients"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_recipients"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_cadence"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_cadence"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_status"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_status"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_revision"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_revision"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_withheld"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_topics"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_sources"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_recipients"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_cadence"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_status"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_revision"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_watch",
+       "parameters": [
+        {
+         "id": "wat_id",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watches",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_withheld"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_topics"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_sources"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_recipients"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_cadence"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_status"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_revision"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "wat_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "change_watch",
+       "parameters": [
+        {
+         "id": "wat_id",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        },
+        {
+         "id": "wat_topics",
+         "field": {
+          "module": "quoin",
+          "element": "wat_topics"
+         }
+        },
+        {
+         "id": "wat_sources",
+         "field": {
+          "module": "quoin",
+          "element": "wat_sources"
+         }
+        },
+        {
+         "id": "wat_recipients",
+         "field": {
+          "module": "quoin",
+          "element": "wat_recipients"
+         }
+        },
+        {
+         "id": "wat_cadence",
+         "field": {
+          "module": "quoin",
+          "element": "wat_cadence"
+         }
+        },
+        {
+         "id": "wat_revision",
+         "field": {
+          "module": "quoin",
+          "element": "wat_revision"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watches",
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "wat_id"
+         }
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_topics"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_topics"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_sources"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_sources"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_recipients"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_recipients"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_cadence"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_cadence"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_revision"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_revision"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_status"
+          },
+          "value": {
+           "kind": "literal",
+           "value": {
+            "string": "draft"
+           }
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "confirm_watch",
+       "parameters": [
+        {
+         "id": "wat_id",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        },
+        {
+         "id": "wat_revision",
+         "field": {
+          "module": "quoin",
+          "element": "wat_revision"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watches",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "wat_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_revision"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "wat_revision"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_status"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "draft"
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_status"
+          },
+          "value": {
+           "kind": "literal",
+           "value": {
+            "string": "running"
+           }
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "pause_watch",
+       "parameters": [
+        {
+         "id": "wat_id",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watches",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "wat_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_status"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "running"
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_status"
+          },
+          "value": {
+           "kind": "literal",
+           "value": {
+            "string": "paused"
+           }
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "resume_watch",
+       "parameters": [
+        {
+         "id": "wat_id",
+         "field": {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watches",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "wat_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_status"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "paused"
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_status"
+          },
+          "value": {
+           "kind": "literal",
+           "value": {
+            "string": "running"
+           }
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        ],
+        "maxRows": 1
        }
       }
      ]

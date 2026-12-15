@@ -86,7 +86,25 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         ("dr_id", "dr_owner", "dr_subject", "dr_key", "dr_body"),
         1,
     ),
+    # Topic watch (FEAT-014). Lists hold one entry a line. `wat_revision` names what the owner
+    # saw, so a change made meanwhile is not confirmed with it.
+    "Watch": (
+        "watches",
+        (
+            "wat_id",
+            "wat_owner",
+            "wat_withheld",
+            "wat_topics",
+            "wat_sources",
+            "wat_recipients",
+            "wat_cadence",
+            "wat_status",
+            "wat_revision",
+        ),
+        1,
+    ),
 }
+WATCH_CONTENT = ("wat_topics", "wat_sources", "wat_recipients", "wat_cadence")
 Rule = dict[str, object]
 DENY: Rule = {"kind": "deny"}
 ALLOW: Rule = {"kind": "allow"}
@@ -152,6 +170,9 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
     # An archived page never changes, so a quotation found in it stays found.
     "Source": _of_a_subject("src_owner", "src_subject"),
     "Draft": _of_a_subject("dr_owner", "dr_subject"),
+    "Watch": rules(
+        select=owner("wat_owner"), insert=owner("wat_owner"), update=owner("wat_owner")
+    ),
 }
 BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
 
@@ -249,8 +270,13 @@ def _add(name: str, record: str, owner_field: str) -> dict[str, object]:
     )
 
 
-def _subject_update(
+def _all(*conditions: dict[str, object]) -> dict[str, object]:
+    return {"op": "and", "args": list(conditions)}
+
+
+def _update(
     name: str,
+    record: str,
     parameters: tuple[str, ...],
     where: dict[str, object],
     *values: dict[str, object],
@@ -260,10 +286,10 @@ def _subject_update(
         parameters,
         {
             "kind": "update",
-            "table": "research_subjects",
+            "table": RECORDS[record][0],
             "where": where,
             "values": list(values),
-            "returning": [ref("sub_id")],
+            "returning": [ref(RECORDS[record][1][0])],
         },
     )
 
@@ -286,16 +312,21 @@ def _commands() -> list[dict[str, object]]:
         _add("add_subject", "Subject", "sub_owner"),
         _read("get_subject", "Subject", RECORDS["Subject"][1], "sub_id", one=True),
         _read("list_session_subjects", "Subject", RECORDS["Subject"][1], "sub_session"),
-        _subject_update(
+        _update(
             "confirm_subject",
+            "Subject",
             ("sub_id", "sub_session", "sub_withheld"),
             # Only a subject no session holds, so a second confirmation changes nothing.
-            {"op": "and", "args": [_equal("sub_id"), _equal("sub_session", "")]},
+            _all(_equal("sub_id"), _equal("sub_session", "")),
             _set("sub_session"),
             _set("sub_withheld"),
         ),
-        _subject_update(
-            "reopen_subject", ("sub_id",), _equal("sub_id"), _set("sub_session", "")
+        _update(
+            "reopen_subject",
+            "Subject",
+            ("sub_id",),
+            _equal("sub_id"),
+            _set("sub_session", ""),
         ),
         _add("add_source", "Source", "src_owner"),
         _read("get_source", "Source", RECORDS["Source"][1], "src_id", one=True),
@@ -308,6 +339,41 @@ def _commands() -> list[dict[str, object]]:
         _add("add_draft", "Draft", "dr_owner"),
         _read("get_draft", "Draft", RECORDS["Draft"][1], "dr_id", one=True),
         _read("list_drafts", "Draft", ("dr_id", "dr_key"), "dr_subject"),
+        _add("add_watch", "Watch", "wat_owner"),
+        _read("get_watch", "Watch", RECORDS["Watch"][1], "wat_id", one=True),
+        # Any change is a new draft for the owner to confirm.
+        _update(
+            "change_watch",
+            "Watch",
+            ("wat_id", *WATCH_CONTENT, "wat_revision"),
+            _equal("wat_id"),
+            *(_set(field) for field in WATCH_CONTENT),
+            _set("wat_revision"),
+            _set("wat_status", "draft"),
+        ),
+        _update(
+            "confirm_watch",
+            "Watch",
+            ("wat_id", "wat_revision"),
+            _all(
+                _equal("wat_id"), _equal("wat_revision"), _equal("wat_status", "draft")
+            ),
+            _set("wat_status", "running"),
+        ),
+        _update(
+            "pause_watch",
+            "Watch",
+            ("wat_id",),
+            _all(_equal("wat_id"), _equal("wat_status", "running")),
+            _set("wat_status", "paused"),
+        ),
+        _update(
+            "resume_watch",
+            "Watch",
+            ("wat_id",),
+            _all(_equal("wat_id"), _equal("wat_status", "paused")),
+            _set("wat_status", "running"),
+        ),
     ]
 
 
