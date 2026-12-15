@@ -27,6 +27,9 @@
     <h2 id="choose-heading">Choose an engagement</h2>
     <p id="none" hidden>You have no engagements.</p>
     <ul id="engagements"></ul>
+    <h2>Or research a company</h2>
+    <p>The assistant looks in public sources only. You confirm the company before it starts.</p>
+    <button id="begin-research" type="button" class="secondary">Research a company</button>
   </section>
   <section id="talk" aria-labelledby="talk-heading" hidden>
     <div class="heading">
@@ -37,6 +40,32 @@
     <p id="live" hidden></p>
     <p id="working" role="status"></p>
     <button id="resume" type="button" hidden>Continue the interrupted answer</button>
+    <section id="research" aria-labelledby="research-heading" hidden>
+      <h3 id="research-heading">The company</h3>
+      <form id="confirm" autocomplete="off" hidden>
+        <p id="proposed"></p>
+        <label for="withheld">Terms to keep out of searches, one on each line</label>
+        <textarea id="withheld" rows="3" maxlength="4000" aria-describedby="withheld-help"></textarea>
+        <p id="withheld-help">For example your client's name. A search or address with one of these terms is never sent.</p>
+        <button type="submit">Confirm and start</button>
+      </form>
+      <div id="confirmed" hidden>
+        <p id="subject"></p>
+        <p id="kept-inside"></p>
+        <button id="reopen" type="button" class="secondary">Change the company or terms</button>
+        <h3>Sources</h3>
+        <ul id="sources"></ul>
+        <div id="versions" hidden>
+          <button id="internal" type="button" class="secondary">Open the internal brief</button>
+          <button id="shareable" type="button" class="secondary">Open the shareable brief</button>
+        </div>
+        <div id="brief" hidden>
+          <h3 id="brief-title"></h3>
+          <pre id="brief-text" tabindex="0" aria-labelledby="brief-title"></pre>
+          <a id="download">Download this version</a>
+        </div>
+      </div>
+    </section>
     <form id="ask" autocomplete="off">
       <label for="question">Your question</label>
       <textarea id="question" rows="2" maxlength="2000" required></textarea>

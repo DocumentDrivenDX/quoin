@@ -27,3 +27,15 @@ select, textarea { padding: 8px; border: 1px solid #7a8791; border-radius: 6px; 
 #working { min-height: 24px; margin: 8px 0; color: var(--muted); font-size: 14px; }
 #ask { display: grid; gap: 8px; }
 #ask button { justify-self: start; }
+h3 { margin: 0; font-size: 16px; }
+a { color: var(--accent); }
+#choose h2:not(:first-child) { margin-top: 24px; }
+#research { margin: 12px 0; padding: 16px; background: #fafbfb; }
+#confirm, #confirmed { display: grid; gap: 8px; justify-items: start; }
+#research p, #sources { margin: 0; }
+#withheld { width: 100%; }
+#withheld-help { color: var(--muted); font-size: 14px; }
+#confirmed h3 { margin-top: 8px; }
+#versions { display: flex; flex-wrap: wrap; gap: 8px; }
+#brief { width: 100%; }
+#brief-text { padding: 12px; border: 1px solid var(--line); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }

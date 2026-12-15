@@ -39,6 +39,10 @@ it (batten gap 7 in the [implementation plan](docs/helix/04-build/implementation
 To send a copy of the audit log and spans to an OpenTelemetry collector, set `BATTEN_OTLP_ENDPOINT`
 (https, or http on this machine) before `serve`.
 
+To try company research, choose "Research a company" and ask: `Research Example Industries
+(example-industries.example), a private company.` It reads fabricated pages, and nothing leaves the
+machine.
+
 ## Checks
 
 With [uv](https://docs.astral.sh/uv/) installed:
