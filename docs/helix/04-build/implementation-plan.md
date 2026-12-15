@@ -252,6 +252,7 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 | Package on the pinned batten commit | Built |
 | Engagement records, seed and row rules | Built (`tests/engagements`) |
 | Agent workflow with its states, audit attributes on model calls, evals, restart recovery | Built (`tests/agent`), on an offline demo model |
+| Audit export | Checked (`tests/agent/test_export.py`): batten's OTLP copy carries the engagement, workflow and version of each model call, and no document text. Tool and refusal frames wait for batten gap 4 |
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
 | Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install, as the access records are (batten gap 3) |
