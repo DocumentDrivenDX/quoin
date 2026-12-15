@@ -223,7 +223,7 @@ deferred request: person-acting jobs and leases (BFR-03), MCP (BFR-06), the SPA 
 | Stage 3 | Q4 Clock ownership: may a batten host run a leased `host` schedule driver on Databricks (superseding batten ADR-018 decision 2)? | Answered: no; platform scheduler (ADR-011) |
 | Stage 3 | Q5 Admission and defaults: admit any verified workspace person with a default role? `grants: required` as default now or on a new profile version? | Open |
 | Stage 3 | Q6 Exclusions in storage: batch-written access table, or a negating UMF row rule upstream? | Open |
-| Stage 3 | Q7 Migrations: Quoin migrates its own schema at startup while batten schemas use the provisioning identity? | Open |
+| Stage 3 | Q7 Migrations: Quoin migrates its own schema at startup while batten schemas use the provisioning identity? | Answered: never at startup. The provisioning identity installs every schema before a deploy |
 | Stage 4 | Q8 Agent profile as a batten contract (CONTRACT-033); ADR-063 states inside it? | Answered: yes (batten PR 78) |
 | Stage 4 | Q9 Runtime code admission; personal wheel tier; ledger as approval record? | Answered: dropped (BFR-09); reviewed releases |
 | Stage 4 | Q10 UMF emitter moves to UMF/Weft; who owns the lift? | Open |
@@ -329,13 +329,21 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 11. **The time a job may take.** A job's operation gets the host's ordinary limit for one call (30
    seconds), even when the operation declares a longer one, because its scope is opened without
    naming it. A first run over full sources with a real model may not finish. It loses nothing: the
-   sources left show as not attempted and the next run continues. A longer limit for jobs would
-   remove the wait.
+   sources left show as not attempted and the next run continues. Batten PR 124, open, gives a job
+   the time it declares, up to the operator's ceiling.
 12. **A job whose operation has a hook, on Databricks.** The three scheduled operations do their work
    in hooks, because only a hook gets the egress, model, jobs and notification clients. The
    coordinator reports that `batten-databricks job` takes no operator bindings and therefore
-   refuses a release that declares hooks. Scheduled watches run on the local host only until it
-   takes them; Quoin has not tried the command.
+   refuses a release that declares hooks. Batten PR 126, open, lets the application start its jobs
+   from an entry point with its own bindings. Until it lands, scheduled watches run on the local host
+   only. Quoin has not tried either command.
+13. **An application's own operations on Databricks.** Both Databricks hosts take their operations
+   from the release alone, so none of Quoin's 33 operations could be deployed: preparing Quoin's
+   model with batten PR 119 serves its tables and refuses a hook, a grant or a job that names an
+   operation of Quoin. **This stops the deployment.** Batten PR 127 (SD-012, open) designs the answer:
+   the release names the operations and their roles, and the application supplies the execution, as on
+   the local host. It also covers jobs on such a release, and lets `authorize` and `attributes` read
+   as the session's person.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.
