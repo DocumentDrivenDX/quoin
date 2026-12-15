@@ -34,3 +34,13 @@ jobs:
         run: uv run pytest
       - name: Build the wheel
         run: uv build --wheel
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - name: Engagement access on PostgreSQL
+        run: uv run pytest -m integration tests/engagements

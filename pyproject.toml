@@ -46,8 +46,13 @@ select = ["E4", "E7", "E9", "F", "I", "C901"]
 [tool.ty.src]
 include = ["src", "tests"]
 
+[tool.ty.environment]
+extra-paths = ["tests"]
+
 [tool.pytest.ini_options]
 markers = ["integration: needs the embedded PostgreSQL server"]
 addopts = "-m 'not integration'"
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "module"
+pythonpath = ["tests"]

@@ -1,0 +1,1954 @@
+{
+ "umf": "0.10.0",
+ "id": "quoin.engagements",
+ "title": "Quoin engagements and documents (fabricated)",
+ "vocabularies": {
+  "umf.tables": {
+   "version": "0.1.0"
+  }
+ },
+ "modules": [
+  {
+   "id": "quoin",
+   "namespace": "quoin.engagements",
+   "elements": [
+    {
+     "id": "eng_id",
+     "name": "eng_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "eng_title",
+     "name": "eng_title",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ea_engagement",
+     "name": "ea_engagement",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ea_person",
+     "name": "ea_person",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "doc_id",
+     "name": "doc_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "doc_engagement",
+     "name": "doc_engagement",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "doc_title",
+     "name": "doc_title",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "doc_body",
+     "name": "doc_body",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "da_document",
+     "name": "da_document",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "da_person",
+     "name": "da_person",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_id",
+     "name": "ent_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_subject_kind",
+     "name": "ent_subject_kind",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_subject",
+     "name": "ent_subject",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_action",
+     "name": "ent_action",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_resource_kind",
+     "name": "ent_resource_kind",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_resource_id",
+     "name": "ent_resource_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ent_effect",
+     "name": "ent_effect",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ses_id",
+     "name": "ses_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ses_owner",
+     "name": "ses_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ses_engagement",
+     "name": "ses_engagement",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "Engagement",
+     "name": "Engagement",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "eng_id"
+      },
+      {
+       "module": "quoin",
+       "element": "eng_title"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "eng_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "EngagementAccess",
+     "name": "EngagementAccess",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "ea_engagement"
+      },
+      {
+       "module": "quoin",
+       "element": "ea_person"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "ea_engagement"
+        },
+        {
+         "module": "quoin",
+         "element": "ea_person"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Document",
+     "name": "Document",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "doc_id"
+      },
+      {
+       "module": "quoin",
+       "element": "doc_engagement"
+      },
+      {
+       "module": "quoin",
+       "element": "doc_title"
+      },
+      {
+       "module": "quoin",
+       "element": "doc_body"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "doc_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "DocumentAccess",
+     "name": "DocumentAccess",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "da_document"
+      },
+      {
+       "module": "quoin",
+       "element": "da_person"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "da_document"
+        },
+        {
+         "module": "quoin",
+         "element": "da_person"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Entitlement",
+     "name": "Entitlement",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "ent_id"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_subject_kind"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_subject"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_action"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_resource_kind"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_resource_id"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_effect"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "ent_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Session",
+     "name": "Session",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "ses_id"
+      },
+      {
+       "module": "quoin",
+       "element": "ses_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "ses_engagement"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "ses_id"
+        },
+        {
+         "module": "quoin",
+         "element": "ses_owner"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    }
+   ],
+   "extensions": {
+    "umf.tables": {
+     "profile": "postgresql18/0.1",
+     "tables": [
+      {
+       "id": "engagements",
+       "record": {
+        "module": "quoin",
+        "element": "Engagement"
+       },
+       "name": "engagements",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "eng_id"
+         },
+         "name": "eng_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "eng_title"
+         },
+         "name": "eng_title",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "related",
+          "record": {
+           "module": "quoin",
+           "element": "EngagementAccess"
+          },
+          "matches": [
+           {
+            "source": {
+             "module": "quoin",
+             "element": "eng_id"
+            },
+            "target": {
+             "module": "quoin",
+             "element": "ea_engagement"
+            }
+           }
+          ],
+          "rule": {
+           "kind": "owner",
+           "field": {
+            "module": "quoin",
+            "element": "ea_person"
+           }
+          }
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "engagement_access",
+       "record": {
+        "module": "quoin",
+        "element": "EngagementAccess"
+       },
+       "name": "engagement_access",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ea_engagement"
+         },
+         "name": "ea_engagement",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ea_person"
+         },
+         "name": "ea_person",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "ea_person"
+          }
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "documents",
+       "record": {
+        "module": "quoin",
+        "element": "Document"
+       },
+       "name": "documents",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "doc_id"
+         },
+         "name": "doc_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "doc_engagement"
+         },
+         "name": "doc_engagement",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "doc_title"
+         },
+         "name": "doc_title",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "doc_body"
+         },
+         "name": "doc_body",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "related",
+          "record": {
+           "module": "quoin",
+           "element": "DocumentAccess"
+          },
+          "matches": [
+           {
+            "source": {
+             "module": "quoin",
+             "element": "doc_id"
+            },
+            "target": {
+             "module": "quoin",
+             "element": "da_document"
+            }
+           }
+          ],
+          "rule": {
+           "kind": "owner",
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           }
+          }
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "document_access",
+       "record": {
+        "module": "quoin",
+        "element": "DocumentAccess"
+       },
+       "name": "document_access",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "da_document"
+         },
+         "name": "da_document",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "da_person"
+         },
+         "name": "da_person",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "da_person"
+          }
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "entitlements",
+       "record": {
+        "module": "quoin",
+        "element": "Entitlement"
+       },
+       "name": "entitlements",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_id"
+         },
+         "name": "ent_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_subject_kind"
+         },
+         "name": "ent_subject_kind",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_subject"
+         },
+         "name": "ent_subject",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_action"
+         },
+         "name": "ent_action",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_resource_kind"
+         },
+         "name": "ent_resource_kind",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_resource_id"
+         },
+         "name": "ent_resource_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_effect"
+         },
+         "name": "ent_effect",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "deny"
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "sessions",
+       "record": {
+        "module": "quoin",
+        "element": "Session"
+       },
+       "name": "sessions",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ses_id"
+         },
+         "name": "ses_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ses_owner"
+         },
+         "name": "ses_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ses_engagement"
+         },
+         "name": "ses_engagement",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "ses_owner"
+          }
+         },
+         "insert": {
+          "kind": "all",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "ses_owner"
+            }
+           },
+           {
+            "kind": "related",
+            "record": {
+             "module": "quoin",
+             "element": "EngagementAccess"
+            },
+            "matches": [
+             {
+              "source": {
+               "module": "quoin",
+               "element": "ses_engagement"
+              },
+              "target": {
+               "module": "quoin",
+               "element": "ea_engagement"
+              }
+             }
+            ],
+            "rule": {
+             "kind": "owner",
+             "field": {
+              "module": "quoin",
+              "element": "ea_person"
+             }
+            }
+           }
+          ]
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      }
+     ],
+     "seedSets": [
+      {
+       "id": "fabricated",
+       "conflict": "error",
+       "rows": [
+        {
+         "table": "engagements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "eng_id"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "eng_title"
+           },
+           "value": {
+            "string": "Harbor warehouse review"
+           }
+          }
+         ]
+        },
+        {
+         "table": "engagement_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_engagement"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_person"
+           },
+           "value": {
+            "string": "quoin_lead"
+           }
+          }
+         ]
+        },
+        {
+         "table": "engagement_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_engagement"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_person"
+           },
+           "value": {
+            "string": "quoin_analyst"
+           }
+          }
+         ]
+        },
+        {
+         "table": "engagement_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_engagement"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_person"
+           },
+           "value": {
+            "string": "quoin_reviewer"
+           }
+          }
+         ]
+        },
+        {
+         "table": "engagements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "eng_id"
+           },
+           "value": {
+            "string": "eng-meadow"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "eng_title"
+           },
+           "value": {
+            "string": "Meadow store survey"
+           }
+          }
+         ]
+        },
+        {
+         "table": "engagement_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_engagement"
+           },
+           "value": {
+            "string": "eng-meadow"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ea_person"
+           },
+           "value": {
+            "string": "quoin_lead"
+           }
+          }
+         ]
+        },
+        {
+         "table": "documents",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_id"
+           },
+           "value": {
+            "string": "doc-harbor-plan"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_engagement"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_title"
+           },
+           "value": {
+            "string": "Review plan"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_body"
+           },
+           "value": {
+            "string": "The review covers three warehouses and ends in week twelve. MARKER-doc-harbor-plan"
+           }
+          }
+         ]
+        },
+        {
+         "table": "document_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "string": "doc-harbor-plan"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "string": "quoin_lead"
+           }
+          }
+         ]
+        },
+        {
+         "table": "document_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "string": "doc-harbor-plan"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "string": "quoin_analyst"
+           }
+          }
+         ]
+        },
+        {
+         "table": "document_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "string": "doc-harbor-plan"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "string": "quoin_reviewer"
+           }
+          }
+         ]
+        },
+        {
+         "table": "documents",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_id"
+           },
+           "value": {
+            "string": "doc-harbor-costs"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_engagement"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_title"
+           },
+           "value": {
+            "string": "Cost summary"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_body"
+           },
+           "value": {
+            "string": "Storage costs rose by nine percent, mostly from overtime. MARKER-doc-harbor-costs"
+           }
+          }
+         ]
+        },
+        {
+         "table": "document_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "string": "doc-harbor-costs"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "string": "quoin_lead"
+           }
+          }
+         ]
+        },
+        {
+         "table": "document_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "string": "doc-harbor-costs"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "string": "quoin_analyst"
+           }
+          }
+         ]
+        },
+        {
+         "table": "documents",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_id"
+           },
+           "value": {
+            "string": "doc-meadow-notes"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_engagement"
+           },
+           "value": {
+            "string": "eng-meadow"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_title"
+           },
+           "value": {
+            "string": "Survey notes"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "doc_body"
+           },
+           "value": {
+            "string": "Forty shoppers were asked about opening hours. MARKER-doc-meadow-notes"
+           }
+          }
+         ]
+        },
+        {
+         "table": "document_access",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "string": "doc-meadow-notes"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "string": "quoin_lead"
+           }
+          }
+         ]
+        },
+        {
+         "table": "entitlements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_id"
+           },
+           "value": {
+            "string": "ent-harbor-team"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           },
+           "value": {
+            "string": "group"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject"
+           },
+           "value": {
+            "string": "harbor_team"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           },
+           "value": {
+            "string": "read"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           },
+           "value": {
+            "string": "engagement"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           },
+           "value": {
+            "string": "allow"
+           }
+          }
+         ]
+        },
+        {
+         "table": "entitlements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_id"
+           },
+           "value": {
+            "string": "ent-meadow-team"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           },
+           "value": {
+            "string": "group"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject"
+           },
+           "value": {
+            "string": "meadow_team"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           },
+           "value": {
+            "string": "read"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           },
+           "value": {
+            "string": "engagement"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "string": "eng-meadow"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           },
+           "value": {
+            "string": "allow"
+           }
+          }
+         ]
+        },
+        {
+         "table": "entitlements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_id"
+           },
+           "value": {
+            "string": "ent-meadow-exclusion"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           },
+           "value": {
+            "string": "person"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject"
+           },
+           "value": {
+            "string": "analyst"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           },
+           "value": {
+            "string": "*"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           },
+           "value": {
+            "string": "engagement"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "string": "eng-meadow"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           },
+           "value": {
+            "string": "deny"
+           }
+          }
+         ]
+        },
+        {
+         "table": "entitlements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_id"
+           },
+           "value": {
+            "string": "ent-costs-exclusion"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           },
+           "value": {
+            "string": "person"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject"
+           },
+           "value": {
+            "string": "reviewer"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           },
+           "value": {
+            "string": "read"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           },
+           "value": {
+            "string": "document"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "string": "doc-harbor-costs"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           },
+           "value": {
+            "string": "deny"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "commands": [
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_engagements",
+       "parameters": [],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "engagements",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "eng_id"
+         },
+         {
+          "module": "quoin",
+          "element": "eng_title"
+         }
+        ],
+        "where": {
+         "op": "all"
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "eng_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_engagement",
+       "parameters": [
+        {
+         "id": "eng_id",
+         "field": {
+          "module": "quoin",
+          "element": "eng_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "engagements",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "eng_id"
+         },
+         {
+          "module": "quoin",
+          "element": "eng_title"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "eng_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "eng_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_documents",
+       "parameters": [
+        {
+         "id": "doc_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "doc_engagement"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "documents",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "doc_id"
+         },
+         {
+          "module": "quoin",
+          "element": "doc_title"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "doc_engagement"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "doc_engagement"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "doc_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_document",
+       "parameters": [
+        {
+         "id": "doc_id",
+         "field": {
+          "module": "quoin",
+          "element": "doc_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "documents",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "doc_id"
+         },
+         {
+          "module": "quoin",
+          "element": "doc_engagement"
+         },
+         {
+          "module": "quoin",
+          "element": "doc_title"
+         },
+         {
+          "module": "quoin",
+          "element": "doc_body"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "doc_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "doc_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_session",
+       "parameters": [
+        {
+         "id": "ses_id",
+         "field": {
+          "module": "quoin",
+          "element": "ses_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "sessions",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "ses_engagement"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "ses_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "ses_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_session",
+       "parameters": [
+        {
+         "id": "ses_id",
+         "field": {
+          "module": "quoin",
+          "element": "ses_id"
+         }
+        },
+        {
+         "id": "ses_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "ses_engagement"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "sessions",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ses_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ses_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ses_owner"
+          },
+          "value": {
+           "kind": "currentPrincipal"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ses_engagement"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ses_engagement"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "ses_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ses_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "ses_engagement"
+         }
+        ],
+        "maxRows": 1
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
