@@ -6,10 +6,11 @@ type Engagement = {id: string; title: string};
 type Outcome = {status: string; result?: Record<string, unknown>};
 type Call = {id: string; name: string; arguments: Record<string, unknown>};
 type Message = {role: string; content: string; tool_calls: Call[]; tool_call_id: string | null; is_error: boolean};
-type History = {items: {value: {record?: {message?: Message | null} | null}}[]; next_start: number | string | null};
+type History = {items: {entry_index: number | string; value: {record?: {message?: Message | null} | null}}[]; next_start: number | string | null};
 type Summary = {status: string; active_turn_id: string | null};
-type Delta = {attempt_id: string; offset: number | string; text: string};
-type Entry = {kind: string};
+type Snapshot = {view: {summary: Summary}; seq: number | string};
+type Delta = {turn_id: string; attempt_id: string; offset: number | string; text: string};
+type Entry = {kind: string; index: number | string};
 
 const API = new URL('../api/', import.meta.url).href;
 const AGENT = 'engagement-qa';
@@ -40,7 +41,11 @@ let session: string | null = null;
 let engagement: Engagement | null = null;
 let events: EventSource | null = null;
 let turn: string | null = null; // the running turn, until its ending is shown
-let drawing = 0;
+let applied = 0; // the position in the event stream of the status now shown
+let drawn = -1; // the last history entry on the page
+let answered: string | null = null; // the turn whose whole answer is on the page
+let view = 0; // raised when the view is cleared, so work begun before that shows nothing
+let queue = Promise.resolve(); // events are applied one at a time, in order
 // The text of each model attempt while it streams, until the history holds the message.
 const replies = new Map<string, string>();
 
@@ -89,26 +94,30 @@ function toolRow(call: Call, result: Message | undefined): HTMLLIElement {
   return item;
 }
 
-async function history(id: string): Promise<Message[]> {
-  const found: Message[] = [];
+async function history(id: string): Promise<{messages: Message[]; last: number}> {
+  const messages: Message[] = [];
+  let last = -1;
   let start: number | null = 0;
   while (start !== null) {
     const response = await request('GET', `agent/sessions/${id}/history?start=${start}&limit=100`);
     if (!response.ok) throw new Error('The conversation could not be read.');
     const page: History = await response.json();
-    for (const item of page.items) if (item.value.record?.message) found.push(item.value.record.message);
+    for (const item of page.items) {
+      last = Number(item.entry_index);
+      if (item.value.record?.message) messages.push(item.value.record.message);
+    }
     start = page.next_start === null ? null : Number(page.next_start);
   }
-  return found;
+  return {messages, last};
 }
 
 async function draw(): Promise<void> {
-  const id = session;
-  if (!id) return;
-  const mine = ++drawing;
+  const mine = view;
+  if (!session) return;
   const ended = [...replies.keys()]; // their text is in the history read below
-  const messages = await history(id);
-  if (mine !== drawing || id !== session) return;
+  const {messages, last} = await history(session);
+  if (mine !== view) return;
+  drawn = last;
   const results = new Map(messages.filter(m => m.role === 'tool').map(m => [m.tool_call_id, m]));
   const rows: HTMLLIElement[] = [];
   for (const message of messages) {
@@ -117,7 +126,11 @@ async function draw(): Promise<void> {
     for (const call of message.tool_calls) rows.push(toolRow(call, results.get(call.id)));
   }
   log.replaceChildren(...rows);
-  if (messages.at(-1)?.role === 'assistant') for (const attempt of ended) replies.delete(attempt);
+  const final = messages.at(-1);
+  if (final?.role === 'assistant') {
+    for (const attempt of ended) replies.delete(attempt);
+    if (!final.tool_calls.length) answered = turn;
+  }
   stream();
 }
 
@@ -127,24 +140,30 @@ function stream(): void {
 }
 
 function extend(delta: Delta): void {
+  if (delta.turn_id === answered) return;
   // Offsets count code points, as Python does; a string's own slice counts UTF-16 units.
   const before = Array.from(replies.get(delta.attempt_id) ?? '').slice(0, Number(delta.offset));
   replies.set(delta.attempt_id, before.join('') + delta.text);
   stream();
 }
 
-async function status(summary: Summary): Promise<void> {
+// `seq` is where in the event stream the summary was true. An older one never replaces a newer.
+async function status(summary: Summary, seq: number): Promise<void> {
+  if (seq < applied) return;
+  applied = seq;
+  const mine = view;
   const running = summary.status === 'running';
   send.disabled = running;
   resume.hidden = summary.status !== 'interrupted';
   if (running) {
     turn = summary.active_turn_id ?? turn;
-    working.textContent = 'Working…';
+    if (working.textContent !== 'Working…') working.textContent = 'Working…';
     return;
   }
   const ended = turn;
   turn = null;
   await draw();
+  if (mine !== view) return;
   replies.clear();
   stream();
   working.textContent = ended ? 'The answer is complete.' : '';
@@ -153,68 +172,102 @@ async function status(summary: Summary): Promise<void> {
 }
 
 async function ending(id: string): Promise<void> {
+  const mine = view;
   const response = await request('GET', `agent/sessions/${session}/turns/${id}`);
   const result: {stop_reason: string} | null = response.ok ? await response.json() : null;
-  if (!result || result.stop_reason === 'final') return;
+  if (mine !== view || !result || result.stop_reason === 'final') return;
   working.textContent = ENDINGS[result.stop_reason] ?? 'The assistant could not finish this answer.';
 }
 
-function follow(id: string): void {
-  events?.close();
-  events = new EventSource(`${API}agent/events?session_id=${encodeURIComponent(id)}`);
+// Every event waits for the one before it, so a tool's row is drawn before the text that follows it.
+function follow(id: string, since: number): void {
+  events = new EventSource(`${API}agent/events?session_id=${encodeURIComponent(id)}&since=${since}`);
+  const mine = view;
   const on = <T>(name: string, handle: (data: T) => void | Promise<void>): void => {
     events?.addEventListener(name, event => {
-      if (id === session) attempt(async () => handle(JSON.parse((event as MessageEvent<string>).data)));
+      const data: T = JSON.parse((event as MessageEvent<string>).data);
+      queue = queue.then(() => attempt(async () => { if (mine === view) await handle(data); }));
     });
   };
   on<Delta>('reply_text', extend);
   on<{attempt_id: string}>('reply_reset', value => { replies.delete(value.attempt_id); stream(); });
-  on<{entries: Entry[]}>('entries_appended', value => value.entries.some(e => e.kind === 'message') ? draw() : undefined);
-  on<{summary: Summary}>('session_updated', value => status(value.summary));
+  on<{entries: Entry[]}>('entries_appended', value => value.entries.some(e => e.kind === 'message' && Number(e.index) > drawn) ? draw() : undefined);
+  on<{summary: Summary; seq: number | string}>('session_updated', value => status(value.summary, Number(value.seq)));
+  events.addEventListener('error', () => {
+    if (mine === view && events?.readyState === EventSource.CLOSED) say('The connection to this conversation was lost. Reload the page.');
+  });
+  on('resync_required', () => show(session, engagement));
 }
 
-function attempt(work: () => Promise<void>): void {
-  work().catch((error: unknown) => {
+async function attempt(work: () => Promise<void>): Promise<void> {
+  const mine = view;
+  try {
+    await work();
+  } catch (error) {
+    if (mine !== view) return;
     say(error instanceof Error ? error.message : 'Something went wrong.');
     if (!turn) send.disabled = false;
-  });
+  }
+}
+
+// Remove everything that belongs to the session or the person shown, before anything is awaited.
+function clear(): void {
+  view += 1;
+  events?.close();
+  events = null;
+  session = engagement = turn = answered = null;
+  applied = 0;
+  drawn = -1;
+  replies.clear();
+  log.replaceChildren();
+  stream();
+  question.value = '';
+  working.textContent = '';
+  element('#talk-heading').textContent = '';
+  element('#engagements').replaceChildren();
+  element('#none').hidden = true;
+  resume.hidden = talk.hidden = choose.hidden = true;
+  send.disabled = false;
+  say('');
 }
 
 // Show one session, or the list of engagements when there is none.
 async function show(id: string | null, held: Engagement | null): Promise<void> {
-  events?.close();
+  clear();
+  const mine = view;
+  if (!id || !held) {
+    if (!actor) return;
+    localStorage.removeItem(remembered());
+    choose.hidden = false;
+    return await list();
+  }
   session = id;
   engagement = held;
-  turn = null;
-  replies.clear();
-  log.replaceChildren();
-  stream();
-  working.textContent = '';
-  resume.hidden = true;
-  talk.hidden = !id;
-  choose.hidden = id !== null || !actor;
-  if (id && held) {
-    localStorage.setItem(remembered(), id);
-    element('#talk-heading').textContent = held.title;
-    const response = await request('GET', `agent/sessions/${id}`);
-    follow(id);
-    await draw();
-    await status((await response.json()).summary);
-  } else if (actor) {
-    localStorage.removeItem(remembered());
-    await list();
-  }
+  localStorage.setItem(remembered(), id);
+  element('#talk-heading').textContent = held.title;
+  talk.hidden = false;
+  send.disabled = true;
+  // The snapshot says how far it goes; the events after that point bring it up to date.
+  const response = await request('GET', `agent/sessions/${id}/snapshot`);
+  if (!response.ok) throw new Error('The conversation could not be read.');
+  const snapshot: Snapshot = await response.json();
+  if (mine !== view) return;
+  await draw();
+  await status(snapshot.view.summary, Number(snapshot.seq));
+  if (mine === view) follow(id, Number(snapshot.seq));
 }
 
 async function list(): Promise<void> {
+  const mine = view;
   const found = (await operation('list_engagements', {}))['engagements'] as Engagement[];
+  if (mine !== view) return;
   element('#none').hidden = found.length > 0;
   element('#engagements').replaceChildren(...found.map(item => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'secondary';
     button.textContent = item.title;
-    button.addEventListener('click', () => attempt(() => begin(item)));
+    button.addEventListener('click', () => void attempt(() => begin(item)));
     const entry = document.createElement('li');
     entry.append(button);
     return entry;
@@ -222,15 +275,18 @@ async function list(): Promise<void> {
 }
 
 async function begin(item: Engagement): Promise<void> {
+  const mine = view;
   const created = await request('POST', 'agent/sessions', {request_id: crypto.randomUUID(), spec: AGENT});
   if (created.status !== 201) throw new Error('A conversation could not be started.');
   const id: string = (await created.json()).id;
   await operation('hold_engagement', {session_id: id, engagement_id: item.id}, true);
+  if (mine !== view) return;
   await show(id, item);
   question.focus();
 }
 
 async function ask(): Promise<void> {
+  const mine = view;
   const said = question.value.trim();
   if (!said || !session || !engagement) return;
   say('');
@@ -238,37 +294,49 @@ async function ask(): Promise<void> {
   // The model is not told which engagement is held, so the message names it, in plain sight.
   const text = `About ${engagement.title} (${engagement.id}): ${said}`;
   const response = await request('POST', `agent/sessions/${session}/turns`, {request_id: crypto.randomUUID(), text});
+  if (mine !== view) return;
   if (response.status !== 202) throw new Error('The assistant could not take that question.');
-  turn = (await response.json()).turn_id;
   question.value = '';
 }
 
 async function start(): Promise<void> {
-  say('');
+  clear();
+  const mine = view;
   actor = null;
-  actor = (await (await request('GET', 'session')).json()).actor;
+  const found: Actor | null = (await (await request('GET', 'session')).json()).actor;
+  if (mine !== view) return;
+  actor = found;
   person.value = actor?.id ?? '';
   const known = actor && localStorage.getItem(remembered());
   if (!known) return await show(null, null);
   const held = (await operation('held_engagement', {session_id: known}))['engagement'] as Engagement | null;
-  await show(held && known, held);
+  if (mine === view) await show(held && known, held);
 }
 
-person.addEventListener('change', () => attempt(async () => {
-  if (!person.value) return;
+person.addEventListener('change', () => {
+  const chosen = person.value;
+  if (!chosen) {
+    person.value = actor?.id ?? '';
+    return;
+  }
+  clear();
   actor = null;
-  const response = await request('POST', 'local-session', {actor: person.value});
-  if (!response.ok) throw new Error('You could not be signed in.');
-  await start();
-}));
-element('#leave').addEventListener('click', () => attempt(() => show(null, null)));
-resume.addEventListener('click', () => attempt(async () => {
+  const mine = view;
+  void attempt(async () => {
+    const response = await request('POST', 'local-session', {actor: chosen});
+    if (mine !== view) return;
+    if (!response.ok) throw new Error('You could not be signed in.');
+    await start();
+  });
+});
+element('#leave').addEventListener('click', () => void attempt(() => show(null, null)));
+resume.addEventListener('click', () => void attempt(async () => {
   resume.hidden = true;
   const response = await request('POST', `agent/sessions/${session}/resume`);
   if (!response.ok) throw new Error('The answer could not be continued.');
 }));
 element('#ask').addEventListener('submit', event => {
   event.preventDefault();
-  attempt(ask);
+  void attempt(ask);
 });
-attempt(start);
+void attempt(start);

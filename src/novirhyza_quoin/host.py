@@ -76,7 +76,8 @@ def _limits() -> AgentBindingConfig:
     return AgentBindingConfig(
         context=ContextConfig(limits={ALIAS: window}),
         estimator=Estimator(),
-        client_limits=ClientLimits(),
+        # A closed page keeps its place until Tether's next heartbeat, so leave room for reloads.
+        client_limits=ClientLimits(max_followers=64),
         model_limits=ModelExecutionLimits(
             max_response_bytes=65_536,
             max_tool_argument_bytes=4_096,

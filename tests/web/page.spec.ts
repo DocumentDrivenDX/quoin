@@ -36,7 +36,7 @@ async function accessible(page: Page): Promise<void> {
 }
 
 test('an answer streams after its tool rows and cites the document', async ({page, host}) => {
-  await begin(page, host, 'lead', 'Harbor warehouse review');
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
   await page.evaluate(() => {
     const seen: {text: string; tools: number}[] = [];
     Object.assign(window, {seen});
@@ -80,14 +80,14 @@ test('people see only their own engagements', async ({page, host}) => {
 });
 
 test('a reload and a second tab follow a running answer without repeating it', async ({page, host, context}) => {
-  await begin(page, host, 'lead', 'Meadow store survey');
-  await ask(page, 'What do the survey notes say?');
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
+  await ask(page, 'What does the cost summary say?');
   await expect(page.locator('#live')).toBeVisible();
   const second = await context.newPage();
   await Promise.all([page.reload(), second.goto(`${host.url}/apps/quoin/`)]);
   for (const tab of [page, second]) {
     await expect(tab.locator('#working')).toHaveText('The answer is complete.');
-    await expect(answers(tab)).toHaveText(['Forty shoppers were asked about opening hours [doc-meadow-notes].']);
+    await expect(answers(tab)).toHaveText([COSTS]);
     await expect(tab.locator('#log li[data-kind="user"]')).toHaveCount(1);
     await expect(tab.locator('#live')).toBeHidden();
     await expect(tab.getByRole('button', {name: 'Ask'})).toBeEnabled();
@@ -104,13 +104,94 @@ test('a page left open after someone else signs in can do nothing', async ({page
   await expect(answers(page)).toHaveCount(0);
 });
 
-test('an answer whose host was killed can be continued', async ({page, host}) => {
+test('a person who reads two engagements is told why no document opens', async ({page, host}) => {
   await begin(page, host, 'lead', 'Harbor warehouse review');
+  await ask(page, 'What does the cost summary say?');
+  await expect(answers(page)).toContainText(['I cannot open documents here, because you can read more than one engagement']);
+  await expect(tools(page)).toHaveText(['Listing your engagements']);
+});
+
+test('changing the person or the session removes the old view and the draft at once', async ({page, host}) => {
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
+  await ask(page, 'What does the cost summary say?');
+  await expect(answers(page)).toHaveText([COSTS]);
+  const gone = async (): Promise<void> => {
+    await expect(page.locator('#talk')).toBeHidden({timeout: 500});
+    await expect(page.locator('#log li')).toHaveCount(0, {timeout: 500});
+    await expect(page.locator('#question')).toHaveValue('', {timeout: 500});
+    await expect(page.locator('#talk-heading')).toHaveText('', {timeout: 500});
+  };
+  await page.getByLabel('Your question').fill('A draft about costs');
+  await page.getByRole('button', {name: 'Start another'}).click();
+  await gone();
+  await page.getByRole('button', {name: 'Harbor warehouse review'}).click();
+  await page.getByLabel('Your question').fill('Another draft about costs');
+  // The sign-in is held back: nothing of the analyst may stay on the page while it is.
+  let release = (): void => {};
+  const held = new Promise<void>(done => { release = done; });
+  await page.route('**/local-session', async route => { await held; await route.continue(); });
+  await page.getByLabel('Signed in as').selectOption('guest');
+  await gone();
+  release();
+  await expect(page.getByText('You have no engagements.')).toBeVisible();
+  await gone();
+});
+
+test('tool rows come before the text, and no text shows twice, when the history is slow', async ({page, host}) => {
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
+  await page.evaluate(() => {
+    const early: string[] = [];
+    Object.assign(window, {early});
+    new MutationObserver(() => {
+      const text = document.querySelector('#live')?.textContent ?? '';
+      const rows = document.querySelectorAll('#log li[data-kind="tool"]').length;
+      const whole = document.querySelectorAll('#log li[data-kind="assistant"]').length;
+      if (text && (rows < 2 || whole)) early.push(text);
+    }).observe(document.body, {childList: true, characterData: true, subtree: true});
+  });
+  await page.route('**/history?*', async route => {
+    await new Promise(done => setTimeout(done, 400));
+    await route.continue();
+  });
+  await ask(page, 'What does the cost summary say?');
+  await expect(page.locator('#live')).toBeVisible({timeout: 15_000});
+  await expect(answers(page)).toHaveText([COSTS], {timeout: 15_000});
+  expect(await page.evaluate(() => (window as unknown as {early: string[]}).early)).toEqual([]);
+});
+
+test('a status read while the answer ran does not outlast the answer', async ({page, host, context}) => {
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
+  const second = await context.newPage();
+  await ask(page, 'What does the cost summary say?');
+  await expect(page.locator('#live')).toBeVisible();
+  // The second page reads the session now, and is told only after the answer is complete.
+  let release = (): void => {};
+  const ended = new Promise<void>(done => { release = done; });
+  let read = (): void => {};
+  const running = new Promise<void>(done => { read = done; });
+  await second.route(/\/agent\/sessions\/[^/]+(\/snapshot)?$/, async route => {
+    const response = await route.fetch();
+    expect(await response.text()).toContain('"status":"running"');
+    read();
+    await ended;
+    await route.fulfill({response});
+  });
+  await second.goto(`${host.url}/apps/quoin/`);
+  await running;
+  await expect(page.locator('#working')).toHaveText('The answer is complete.');
+  release();
+  await expect(second.locator('#working')).toHaveText('The answer is complete.');
+  await expect(answers(second)).toHaveText([COSTS]);
+  await expect(second.getByRole('button', {name: 'Ask'})).toBeEnabled();
+});
+
+test('an answer whose host was killed can be continued', async ({page, host}) => {
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
   await ask(page, 'What does the cost summary say?');
   await expect(page.locator('#live')).toBeVisible();
   await host.end('SIGKILL');
   await host.serve();
-  await signIn(page, host, 'lead');
+  await signIn(page, host, 'analyst');
   await page.getByRole('button', {name: 'Continue the interrupted answer'}).click({timeout: 30_000});
   await expect(answers(page)).toHaveText([COSTS]);
   await expect(page.locator('#working')).toHaveText('The answer is complete.');
