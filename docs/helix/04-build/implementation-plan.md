@@ -275,7 +275,7 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 | Define, confirm, change and pause a watch (`define`, `watch`) | Built (`watch.py`, `watch_agent.py`, `tests/watch`): the owner confirms the revision they read, any change is a draft again, withheld terms checked on every source address |
 | The collection job: items, findings, coverage, skips (`list_findings`, `read_finding`) | Built (`collect.py`, `tests/watch/test_runs.py`): batten schedules and jobs, run as an identity of its own that nobody can use by signing in; `python -m novirhyza_quoin daily` (or `weekly`) runs one firing |
 | Alerts, once per recipient and item version | Built (`alerts.py`, `tests/watch/test_alerts.py`) on batten notifications; the local host keeps the messages in memory and the `daily` command prints them |
-| The page | Next |
+| The page: start, confirm, pause and resume a watch; findings, coverage and alert counts | Built (`web/watch.ts`, `tests/web/watch.spec.ts`), with a browser check that stops the server, runs the schedule by its command and shows what it found |
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
@@ -331,6 +331,11 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    naming it. A first run over full sources with a real model may not finish. It loses nothing: the
    sources left show as not attempted and the next run continues. A longer limit for jobs would
    remove the wait.
+12. **A job whose operation has a hook, on Databricks.** The three scheduled operations do their work
+   in hooks, because only a hook gets the egress, model, jobs and notification clients. The
+   coordinator reports that `batten-databricks job` takes no operator bindings and therefore
+   refuses a release that declares hooks. Scheduled watches run on the local host only until it
+   takes them; Quoin has not tried the command.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.

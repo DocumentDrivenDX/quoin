@@ -164,6 +164,13 @@ async def test_another_person_reads_and_changes_none_of_it(quoin: Quoin) -> None
     ident, watch = await running(quoin)
     found = await quoin.call("lead", "session_watch", session_id=ident)
     assert found.result == {"watch": None}
+    mine = await quoin.call("analyst", "list_watches")
+    theirs = await quoin.call("lead", "list_watches")
+    listed = {"id": watch, "session_id": ident, "topics": ["warehouse"]}
+    watches = mine.result["watches"]
+    assert isinstance(watches, list)
+    assert {**listed, "status": "running"} in watches
+    assert watch not in str(theirs.result)
     for outcome in (
         await quoin.call("lead", "preview_sources", watch_id=watch, sources=[FEED]),
         await quoin.change("lead", "draft_watch", watch_id=watch, **DRAFT),

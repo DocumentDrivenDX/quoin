@@ -15,8 +15,8 @@ select, textarea { padding: 8px; border: 1px solid #7a8791; border-radius: 6px; 
 :focus-visible { outline: 3px solid #b35c00; outline-offset: 2px; }
 .heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #notice { padding: 12px 16px; border-left: 4px solid #a3341f; background: #fbeeeb; }
-#engagements { display: grid; gap: 8px; padding: 0; list-style: none; }
-#engagements button { width: 100%; text-align: left; }
+#engagements, #watches { display: grid; gap: 8px; padding: 0; list-style: none; }
+#engagements button, #watches button { width: 100%; text-align: left; }
 #log { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
 #log li, #live { margin: 0; padding: 10px 14px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #log li[data-kind="user"] { justify-self: end; max-width: 85%; background: #e3eef4; }
@@ -30,12 +30,16 @@ select, textarea { padding: 8px; border: 1px solid #7a8791; border-radius: 6px; 
 h3 { margin: 0; font-size: 16px; }
 a { color: var(--accent); }
 #choose h2:not(:first-child) { margin-top: 24px; }
-#research { margin: 12px 0; padding: 16px; background: #fafbfb; }
-#confirm, #confirmed { display: grid; gap: 8px; justify-items: start; }
-#research p, #sources { margin: 0; }
-#withheld { width: 100%; }
-#withheld-help { color: var(--muted); font-size: 14px; }
-#confirmed h3 { margin-top: 8px; }
-#versions { display: flex; flex-wrap: wrap; gap: 8px; }
+#research, #watch { margin: 12px 0; padding: 16px; background: #fafbfb; }
+#confirm, #confirmed, #begin-watch, #watch-shown { display: grid; gap: 8px; justify-items: start; }
+#research p, #watch p, #sources, #findings, #coverage { margin: 0; overflow-wrap: anywhere; }
+#withheld, #watch-withheld { width: 100%; }
+.warning { padding: 8px 12px; border-left: 4px solid #a3341f; background: #fbeeeb; }
+.help { color: var(--muted); font-size: 14px; }
+#confirmed h3, #watch-shown h3 { margin-top: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#watch-content { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+#watch-content dt { grid-column: 1; color: var(--muted); }
+#watch-content dd { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
 #brief { width: 100%; }
 #brief-text { padding: 12px; border: 1px solid var(--line); background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }

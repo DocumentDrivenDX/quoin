@@ -30,7 +30,7 @@ JOB = "run-watch"  # the job, and the operation it runs
 STARTS = {"daily": "start-daily-watches", "weekly": "start-weekly-watches"}
 OPERATIONS = (
     *(Operation(operation, True) for operation in STARTS.values()),
-    Operation(JOB, True),
+    Operation(JOB, True, attributes=(("watch", "watch_id"),)),
 )
 TABLE_COMMANDS = (
     "list_running_watches",
@@ -111,7 +111,10 @@ class CollectHooks:
                 result = await work(call, context)
             except Refused as error:
                 return OperationOutcome(error.status, call.key or "", {}, error.code)
-            return OperationOutcome("succeeded", call.key or "", result)
+            # The audit record of a call holds its code and not its result.
+            lost = result.get("alerts_unsure")
+            code = f"alerts_unsure:{lost}" if lost else None
+            return OperationOutcome("succeeded", call.key or "", result, code)
 
         return hook
 
@@ -159,11 +162,12 @@ class CollectHooks:
             return {"run_id": run, "skipped": skipped}
         for source in row["wat_sources"].splitlines():
             if await self._stopped(call, row):
-                return {"run_id": run, "skipped": ""}
+                break
             await self._collect(call, context, row, run, source)
         if not await self._stopped(call, row):
             await alerts.send(self.records, call, context, row, self.active)
-        return {"run_id": run, "skipped": ""}
+        counts = await alerts.counts(self.records, call, row["wat_id"])
+        return {"run_id": run, "skipped": "", "alerts_unsure": counts["unsure"]}
 
     async def _stopped(self, call: OperationCall, row: Mapping[str, str]) -> bool:
         """Whether its owner paused or changed the watch, or left, while it runs."""

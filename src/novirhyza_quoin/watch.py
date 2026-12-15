@@ -8,7 +8,6 @@ A watch belongs to the person who started it; nobody else reads it.
 from __future__ import annotations
 
 import hashlib
-from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 from batten.capabilities import Context, Hook, Proceed
@@ -29,6 +28,7 @@ CONFIRMED = ("running", "paused")
 OPERATIONS = (
     Operation("start_watch", True),
     Operation("session_watch", False),
+    Operation("list_watches", False),
     Operation("preview_sources", False),
     Operation("draft_watch", True),
     Operation("confirm_watch", True),
@@ -41,6 +41,7 @@ OPERATIONS = (
 TABLE_COMMANDS = (
     "add_watch",
     "get_watch",
+    "list_watches",
     "change_watch",
     "confirm_watch",
     "pause_watch",
@@ -112,6 +113,7 @@ class WatchOperations:
         answers: dict[str, Callable[[OperationCall], Awaitable[dict[str, object]]]] = {
             "start_watch": self._start,
             "session_watch": self._of_session,
+            "list_watches": self._list,
             "draft_watch": self._draft,
             "confirm_watch": self._confirm,
             "pause_watch": self._pause,
@@ -127,12 +129,14 @@ class WatchOperations:
         return OperationOutcome("succeeded", call.key or "", result)
 
     async def _start(self, call: OperationCall) -> dict[str, object]:
-        session, terms = fields(call, "session_id", "withheld_terms")
-        watch = watch_id(call.actor.subject, ident(session))
+        given, terms = fields(call, "session_id", "withheld_terms")
+        session = ident(given)
+        watch = watch_id(call.actor.subject, session)
         await self._records.change(
             call,
             "add_watch",
             wat_id=watch,
+            wat_session=session,
             wat_withheld="\n".join(parse_terms(terms)),
             wat_topics="",
             wat_sources="",
@@ -149,6 +153,23 @@ class WatchOperations:
         watch = watch_id(call.actor.subject, ident(session))
         found = await self._records.page(call, "get_watch", wat_id=watch)
         return {"watch": _watch(found.rows[0]) if found.rows else None}
+
+    async def _list(self, call: OperationCall) -> dict[str, object]:
+        """The caller's watches, each with the session it is looked after in."""
+        fields(call)
+        found = await self._records.every(call, "list_watches")
+        return {
+            "watches": [
+                {
+                    "id": row["wat_id"],
+                    "session_id": row["wat_session"],
+                    "topics": row["wat_topics"].splitlines(),
+                    "status": row["wat_status"],
+                }
+                for row in found.rows
+            ],
+            "more": found.more,
+        }
 
     async def _draft(self, call: OperationCall) -> dict[str, object]:
         watch, topics, sources, recipients, cadence = fields(
@@ -252,9 +273,8 @@ class WatchOperations:
                     ],
                 }
             )
-        sent = await self._records.every(call, "list_alerts", al_watch=watch)
-        counts = Counter(row["al_state"] for row in sent.rows)
-        return {"runs": runs, "alerts": {s: counts[s] for s in alerts.STATES}}
+        counts = await alerts.counts(self._records, call, watch)
+        return {"runs": runs, "alerts": counts}
 
 
 def _finding(row: Mapping[str, str]) -> dict[str, object]:

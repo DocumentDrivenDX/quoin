@@ -30,6 +30,10 @@
     <h2>Or research a company</h2>
     <p>The assistant looks in public sources only. You confirm the company before it starts.</p>
     <button id="begin-research" type="button" class="secondary">Research a company</button>
+    <h2>Or watch a topic</h2>
+    <p>The assistant helps you say what to watch. It runs on a schedule once you confirm it, and tells the people you choose.</p>
+    <ul id="watches" aria-label="Your watches"></ul>
+    <button id="begin-topic" type="button" class="secondary">Watch a topic</button>
   </section>
   <section id="talk" aria-labelledby="talk-heading" hidden>
     <div class="heading">
@@ -46,7 +50,7 @@
         <p id="proposed"></p>
         <label for="withheld">Terms to keep out of searches, one on each line</label>
         <textarea id="withheld" rows="3" maxlength="4000" aria-describedby="withheld-help"></textarea>
-        <p id="withheld-help">For example your client's name. A search or address with one of these terms is never sent.</p>
+        <p id="withheld-help" class="help">For example your client's name. A search or address with one of these terms is never sent.</p>
         <button type="submit">Confirm and start</button>
       </form>
       <div id="confirmed" hidden>
@@ -55,7 +59,7 @@
         <button id="reopen" type="button" class="secondary">Change the company or terms</button>
         <h3>Sources</h3>
         <ul id="sources"></ul>
-        <div id="versions" hidden>
+        <div id="versions" class="actions" hidden>
           <button id="internal" type="button" class="secondary">Open the internal brief</button>
           <button id="shareable" type="button" class="secondary">Open the shareable brief</button>
         </div>
@@ -64,6 +68,33 @@
           <pre id="brief-text" tabindex="0" aria-labelledby="brief-title"></pre>
           <a id="download">Download this version</a>
         </div>
+      </div>
+    </section>
+    <section id="watch" aria-labelledby="watch-heading" hidden>
+      <h3 id="watch-heading">The watch</h3>
+      <form id="begin-watch" autocomplete="off" hidden>
+        <label for="watch-withheld">Terms to keep inside, one on each line</label>
+        <textarea id="watch-withheld" rows="3" maxlength="4000" aria-describedby="watch-withheld-help"></textarea>
+        <p id="watch-withheld-help" class="help">For example your client's name. An address with one of these terms is never asked for.</p>
+        <button type="submit">Start the watch</button>
+      </form>
+      <div id="watch-shown" hidden>
+        <p id="watch-state"></p>
+        <p id="watch-kept-inside"></p>
+        <dl id="watch-content"></dl>
+        <div class="actions">
+          <button id="confirm-watch" type="button">Confirm this watch</button>
+          <button id="pause-watch" type="button" class="secondary">Pause</button>
+          <button id="resume-watch" type="button" class="secondary">Resume</button>
+        </div>
+        <h3>Found</h3>
+        <p id="no-findings">Nothing yet.</p>
+        <ul id="findings"></ul>
+        <h3>Runs</h3>
+        <p id="no-runs">It has not run yet.</p>
+        <ul id="coverage"></ul>
+        <p id="alerts"></p>
+        <p id="lost-alerts" class="warning" hidden></p>
       </div>
     </section>
     <form id="ask" autocomplete="off">
