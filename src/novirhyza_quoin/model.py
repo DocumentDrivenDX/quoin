@@ -165,6 +165,19 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         ),
         1,
     ),
+    # One for each recipient and item version, whichever watch found it.
+    "Alert": (
+        "watch_alerts",
+        (
+            "al_id",
+            "al_recipient",
+            "al_owner",
+            "al_watch",
+            "al_finding",
+            "al_state",
+        ),
+        1,
+    ),
 }
 WATCH_CONTENT = ("wat_topics", "wat_sources", "wat_recipients", "wat_cadence")
 Rule = dict[str, object]
@@ -255,6 +268,7 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
         granted("Finding", "ver_id", "fin_item", "fin_owner")
     ),
     "Finding": _found_by_a_run(owner("fin_owner")),
+    "Alert": {**_found_by_a_run(owner("al_owner")), "update": RUNNER},
 }
 BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
 
@@ -487,6 +501,40 @@ def _commands() -> list[dict[str, object]]:
             RECORDS["Finding"][1],
             "fin_watch",
             only=_equal("fin_relevant", "yes"),
+        ),
+        _add("add_alert", "Alert"),
+        _read("get_alert", "Alert", ("al_state",), "al_id", one=True),
+        _read("list_alerts", "Alert", ("al_id", "al_state"), "al_watch"),
+        _read(
+            "list_waiting_alerts",
+            "Alert",
+            RECORDS["Alert"][1],
+            "al_watch",
+            only=_equal("al_state", "waiting"),
+        ),
+        _update(
+            "adopt_alert",
+            "Alert",
+            ("al_id", "al_owner", "al_watch", "al_finding"),
+            _all(_equal("al_id"), _equal("al_state", "waiting")),
+            _set("al_owner"),
+            _set("al_watch"),
+            _set("al_finding"),
+        ),
+        # Before it is sent, so that whatever happens next it is never sent twice.
+        _update(
+            "claim_alert",
+            "Alert",
+            ("al_id",),
+            _all(_equal("al_id"), _equal("al_state", "waiting")),
+            _set("al_state", "unsure"),
+        ),
+        _update(
+            "settle_alert",
+            "Alert",
+            ("al_id", "al_state"),
+            _all(_equal("al_id"), _equal("al_state", "unsure")),
+            _set("al_state"),
         ),
     ]
 

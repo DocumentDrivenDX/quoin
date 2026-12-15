@@ -12,9 +12,10 @@ from batten.capabilities import ModelBindingConfig, VectorBindingConfig
 from batten.contracts import ArtifactRef, Operation, OperationCall, OperationOutcome
 from batten.hosting.local import LocalApplication
 from batten.network.egress import Transport
+from batten.notify import Backend
 from batten.tables import TablePort
 
-from . import collect, operations, public_web, research, search, watch
+from . import alerts, collect, operations, public_web, research, search, watch
 from .collect import CollectHooks
 from .model import DATABASE, NATIVE_PEOPLE, NATIVE_SERVICE, PATH, RUNNERS, SERVICE
 from .operations import EngagementOperations
@@ -93,6 +94,7 @@ def application(
     models: ModelBindingConfig,
     vectors: VectorBindingConfig,
     web: Transport,
+    mail: Backend,
 ) -> QuoinApplication:
     web_hooks, watch_hooks, collecting = WebHooks(), WatchHooks(), CollectHooks()
 
@@ -136,10 +138,12 @@ def application(
             "vector_search": search.SETTINGS,
             "jobs": collect.JOBS,
             "schedules": collect.SCHEDULES,
+            "channels": alerts.SETTINGS,
         },
         models=models,
         vectors=vectors,
         egress=public_web.binding(web),
+        notify=alerts.binding(mail),
         hooks={
             **search.HOOKS,
             **web_hooks.hooks(),

@@ -724,6 +724,60 @@
      "extensions": {}
     },
     {
+     "id": "al_id",
+     "name": "al_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "al_recipient",
+     "name": "al_recipient",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "al_owner",
+     "name": "al_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "al_watch",
+     "name": "al_watch",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "al_finding",
+     "name": "al_finding",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "al_state",
+     "name": "al_state",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
      "id": "Engagement",
      "name": "Engagement",
      "kind": "record",
@@ -1339,6 +1393,51 @@
         {
          "module": "quoin",
          "element": "fin_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Alert",
+     "name": "Alert",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "al_id"
+      },
+      {
+       "module": "quoin",
+       "element": "al_recipient"
+      },
+      {
+       "module": "quoin",
+       "element": "al_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "al_watch"
+      },
+      {
+       "module": "quoin",
+       "element": "al_finding"
+      },
+      {
+       "module": "quoin",
+       "element": "al_state"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "al_id"
         }
        ]
       }
@@ -3014,6 +3113,125 @@
          },
          "update": {
           "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "watch_alerts",
+       "record": {
+        "module": "quoin",
+        "element": "Alert"
+       },
+       "name": "watch_alerts",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         },
+         "name": "al_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "al_recipient"
+         },
+         "name": "al_recipient",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "al_owner"
+         },
+         "name": "al_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "al_watch"
+         },
+         "name": "al_watch",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "al_finding"
+         },
+         "name": "al_finding",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "al_state"
+         },
+         "name": "al_state",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "al_owner"
+            }
+           },
+           {
+            "kind": "memberOfRole",
+            "role": "watch_runner"
+           }
+          ]
+         },
+         "insert": {
+          "kind": "memberOfRole",
+          "role": "watch_runner"
+         },
+         "update": {
+          "kind": "memberOfRole",
+          "role": "watch_runner"
          },
          "delete": {
           "kind": "deny"
@@ -6825,6 +7043,577 @@
         "result": "page",
         "maxRows": 50,
         "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_alert",
+       "parameters": [
+        {
+         "id": "al_id",
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        },
+        {
+         "id": "al_recipient",
+         "field": {
+          "module": "quoin",
+          "element": "al_recipient"
+         }
+        },
+        {
+         "id": "al_owner",
+         "field": {
+          "module": "quoin",
+          "element": "al_owner"
+         }
+        },
+        {
+         "id": "al_watch",
+         "field": {
+          "module": "quoin",
+          "element": "al_watch"
+         }
+        },
+        {
+         "id": "al_finding",
+         "field": {
+          "module": "quoin",
+          "element": "al_finding"
+         }
+        },
+        {
+         "id": "al_state",
+         "field": {
+          "module": "quoin",
+          "element": "al_state"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "watch_alerts",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_recipient"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_recipient"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_owner"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_owner"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_watch"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_watch"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_finding"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_finding"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_state"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_state"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "al_id"
+         },
+         {
+          "module": "quoin",
+          "element": "al_recipient"
+         },
+         {
+          "module": "quoin",
+          "element": "al_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "al_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "al_finding"
+         },
+         {
+          "module": "quoin",
+          "element": "al_state"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_alert",
+       "parameters": [
+        {
+         "id": "al_id",
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_alerts",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "al_state"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "al_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_alerts",
+       "parameters": [
+        {
+         "id": "al_watch",
+         "field": {
+          "module": "quoin",
+          "element": "al_watch"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_alerts",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "al_id"
+         },
+         {
+          "module": "quoin",
+          "element": "al_state"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "al_watch"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "al_watch"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_waiting_alerts",
+       "parameters": [
+        {
+         "id": "al_watch",
+         "field": {
+          "module": "quoin",
+          "element": "al_watch"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_alerts",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "al_id"
+         },
+         {
+          "module": "quoin",
+          "element": "al_recipient"
+         },
+         {
+          "module": "quoin",
+          "element": "al_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "al_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "al_finding"
+         },
+         {
+          "module": "quoin",
+          "element": "al_state"
+         }
+        ],
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_watch"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "al_watch"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_state"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "waiting"
+            }
+           }
+          }
+         ]
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "adopt_alert",
+       "parameters": [
+        {
+         "id": "al_id",
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        },
+        {
+         "id": "al_owner",
+         "field": {
+          "module": "quoin",
+          "element": "al_owner"
+         }
+        },
+        {
+         "id": "al_watch",
+         "field": {
+          "module": "quoin",
+          "element": "al_watch"
+         }
+        },
+        {
+         "id": "al_finding",
+         "field": {
+          "module": "quoin",
+          "element": "al_finding"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watch_alerts",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "al_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_state"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "waiting"
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_owner"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_owner"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_watch"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_watch"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_finding"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_finding"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "claim_alert",
+       "parameters": [
+        {
+         "id": "al_id",
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watch_alerts",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "al_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_state"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "waiting"
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_state"
+          },
+          "value": {
+           "kind": "literal",
+           "value": {
+            "string": "unsure"
+           }
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "settle_alert",
+       "parameters": [
+        {
+         "id": "al_id",
+         "field": {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        },
+        {
+         "id": "al_state",
+         "field": {
+          "module": "quoin",
+          "element": "al_state"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "watch_alerts",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "al_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "al_state"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "unsure"
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "al_state"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "al_state"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "al_id"
+         }
+        ],
+        "maxRows": 1
        }
       }
      ]

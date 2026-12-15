@@ -11,6 +11,7 @@ import asyncio
 from pathlib import Path
 
 from batten.hosting.local import LocalSettings
+from batten.notify.memory import Outbox
 
 from .app import application
 from .collect import STARTS
@@ -23,7 +24,8 @@ from .search import binding
 async def run(args: argparse.Namespace) -> None:
     data = args.data.resolve()
     models = demo_binding(DemoModel(args.pause))
-    app = application(args.assets.resolve(), models, binding(data), RecordedWeb())
+    mail = Outbox()  # alerts stay on this machine
+    app = application(args.assets.resolve(), models, binding(data), RecordedWeb(), mail)
     settings = LocalSettings(
         data,
         args.port,
@@ -46,6 +48,8 @@ async def run(args: argparse.Namespace) -> None:
                 )
             ended = await run_watches(host, args.command)
             print(f"Ran {args.command} watches: {dict(ended) or 'none is confirmed'}")
+            for message in mail.messages:
+                print(f"Alert to {message.address}: {message.subject}")
             return
         print(f"Quoin: http://127.0.0.1:{args.port}/apps/quoin/", flush=True)
         await host.local.serve()

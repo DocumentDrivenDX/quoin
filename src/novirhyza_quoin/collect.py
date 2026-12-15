@@ -19,7 +19,7 @@ from batten.contracts import Operation, OperationCall, OperationOutcome
 from batten.jobs import JobsError, job
 from batten.model import ModelError, alias
 
-from . import public_web
+from . import alerts, public_web
 from .brief import MIN_EXCERPT, spaced
 from .model import NATIVE_PEOPLE
 from .records import Records, Refused, fields, ident
@@ -43,6 +43,7 @@ TABLE_COMMANDS = (
     "get_item",
     "add_finding",
     "get_finding",
+    *alerts.TABLE_COMMANDS,
 )
 JOBS: list[dict[str, object]] = [{"id": JOB, "function": JOB}]
 SCHEDULES: list[dict[str, object]] = [
@@ -157,12 +158,17 @@ class CollectHooks:
         if skipped:
             return {"run_id": run, "skipped": skipped}
         for source in row["wat_sources"].splitlines():
-            # The owner may pause or change the watch, or leave, while it runs.
-            now = await self.records.one(call, "get_watch", wat_id=row["wat_id"])
-            if self._unfit(now) or now["wat_revision"] != row["wat_revision"]:
-                break
+            if await self._stopped(call, row):
+                return {"run_id": run, "skipped": ""}
             await self._collect(call, context, row, run, source)
+        if not await self._stopped(call, row):
+            await alerts.send(self.records, call, context, row, self.active)
         return {"run_id": run, "skipped": ""}
+
+    async def _stopped(self, call: OperationCall, row: Mapping[str, str]) -> bool:
+        """Whether its owner paused or changed the watch, or left, while it runs."""
+        now = await self.records.one(call, "get_watch", wat_id=row["wat_id"])
+        return bool(self._unfit(now)) or now["wat_revision"] != row["wat_revision"]
 
     def _unfit(self, row: Mapping[str, str]) -> str:
         if row["wat_status"] != "running":
@@ -241,6 +247,8 @@ class CollectHooks:
         evidence = await _screened(context, watch["wat_topics"], item)
         if evidence is None:
             return "unscreened"  # not recorded, so the next run judges it again
+        if evidence:  # before the finding, which says that this item is done
+            await alerts.record(self.records, call, watch, version, finding)
         await self._keep(
             call,
             "finding",

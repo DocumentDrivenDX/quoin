@@ -1,0 +1,151 @@
+"""One alert for each recipient and item version, through batten's notifications (WAT-04).
+
+An alert is a record before it is a message. A run claims the record and only then sends, so an
+alert is sent at most once: when a run is cut off in between, or the provider does not say whether
+it took the message, the record stays `unsure` and nothing sends it again.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+
+from batten.capabilities import Context, NotifyBindingConfig
+from batten.contracts import OperationCall
+from batten.notify import (
+    Backend,
+    ChannelBinding,
+    Limits,
+    NotifyError,
+    Template,
+    channel,
+)
+from batten.notify.memory import MemoryDirectory
+
+from .records import Records, Refused
+from .seed import PEOPLE
+
+CHANNEL = "watch-alerts"
+TEMPLATE = "new-finding"
+SETTINGS: list[dict[str, object]] = [
+    {"id": CHANNEL, "kind": "email", "templates": [TEMPLATE]}
+]
+STATES = ("waiting", "sent", "refused", "unsure")
+MAX_EVIDENCE = 1_000  # characters; batten takes 1,024 of one value
+TABLE_COMMANDS = (
+    "add_alert",
+    "get_alert",
+    "adopt_alert",
+    "claim_alert",
+    "settle_alert",
+    "list_waiting_alerts",
+)
+
+
+def binding(backend: Backend) -> NotifyBindingConfig:
+    """The operator's part: the wording, the ceilings and everybody's address."""
+    template = Template("New for your watch: $title", "$title\n\n$evidence\n\n$url\n")
+    return NotifyBindingConfig(
+        {CHANNEL: ChannelBinding(backend, {TEMPLATE: template}, Limits(sends=100))},
+        MemoryDirectory({(p, "email"): f"{p}@people.example" for p in PEOPLE}),
+    )
+
+
+async def record(
+    records: Records,
+    call: OperationCall,
+    watch: Mapping[str, str],
+    version: str,
+    finding: str,
+) -> None:
+    """An alert for each recipient who has none for this item version, from any watch."""
+    for person in watch["wat_recipients"].splitlines():
+        digest = hashlib.sha256(f"{person}\n{version}".encode()).hexdigest()
+        alert = f"alert-{digest[:16]}"
+        about = {"al_watch": watch["wat_id"], "al_finding": finding}
+        held = (await records.page(call, "get_alert", al_id=alert)).rows
+        try:
+            if not held:
+                await records.change(
+                    _keyed(call, alert, "add"),
+                    "add_alert",
+                    al_id=alert,
+                    al_recipient=person,
+                    al_owner=watch["wat_owner"],
+                    al_state="waiting",
+                    **about,
+                )
+            elif held[0]["al_state"] == "waiting":
+                # The other watch may never run again, so this one takes the alert over.
+                await records.change(
+                    _keyed(call, alert, "adopt"),
+                    "adopt_alert",
+                    al_id=alert,
+                    al_owner=watch["wat_owner"],
+                    **about,
+                )
+        except Refused as error:
+            if error.code not in {"conflict", "not_found"}:
+                raise  # those two say that another run has just recorded or sent it
+
+
+async def send(
+    records: Records,
+    call: OperationCall,
+    context: Context,
+    watch: Mapping[str, str],
+    active: Callable[[str], bool],
+) -> None:
+    """Send what waits for this watch, to the recipients it has now and who are still here."""
+    waiting = await records.every(call, "list_waiting_alerts", al_watch=watch["wat_id"])
+    recipients = watch["wat_recipients"].splitlines()
+    for row in waiting.rows:
+        if row["al_recipient"] not in recipients or not active(row["al_recipient"]):
+            continue
+        alert = row["al_id"]
+        try:
+            await records.change(
+                _keyed(call, alert, "claim"), "claim_alert", al_id=alert
+            )
+        except Refused as error:
+            if error.code in {"conflict", "not_found"}:  # another run has it
+                continue
+            raise
+        state = await _deliver(records, call, context, row)
+        if state != "unsure":
+            await records.change(
+                _keyed(call, alert, "settle"),
+                "settle_alert",
+                al_id=alert,
+                al_state=state,
+            )
+
+
+async def _deliver(
+    records: Records, call: OperationCall, context: Context, row: Mapping[str, str]
+) -> str:
+    finding = await records.one(call, "get_finding", fin_id=row["al_finding"])
+    item = await records.one(call, "get_item", ver_id=finding["fin_item"])
+    try:
+        await channel(context, CHANNEL).send(
+            row["al_recipient"],
+            TEMPLATE,
+            {
+                "title": item["ver_title"] or item["ver_url"],
+                "evidence": finding["fin_evidence"][:MAX_EVIDENCE],
+                "url": item["ver_url"],
+            },
+            key=row["al_id"],
+        )
+    except NotifyError as error:
+        if error.code == "backpressure":  # nothing was sent; the next run tries again
+            return "waiting"
+        if error.code in {"recipient_refused", "invalid_request", "unknown_channel"}:
+            return "refused"
+        return "unsure"
+    return "sent"
+
+
+def _keyed(call: OperationCall, alert: str, step: str) -> OperationCall:
+    return replace(call, key=f"{call.key}:{alert}:{step}")
