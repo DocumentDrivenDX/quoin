@@ -254,7 +254,7 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 | Agent workflow with its states, audit attributes on model calls, evals, restart recovery | Built (`tests/agent`), on an offline demo model |
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
-| Document search | Next |
+| Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes ids and the row rules decide. It is filled at install, as the access records are (batten gap 3) |
 | Typed entitlement refusals and the engagement lock | **Stopped**: batten gaps 1 and 2 below |
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.

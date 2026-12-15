@@ -27,6 +27,8 @@ PUBLIC = TETHER | {
     "batten.model",
     "batten.tables",
     "batten.tether",
+    "batten.vector",
+    "batten.vector.sqlite",
 }
 
 

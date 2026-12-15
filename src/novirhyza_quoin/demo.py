@@ -26,6 +26,7 @@ from tether.client import (
 
 ENGAGEMENT = re.compile(r"\beng-[a-z0-9-]+\b")
 DOCUMENT = re.compile(r"\bdoc-[a-z0-9-]+\b")
+MENTIONED = re.compile(r"\bmentions? ([a-z0-9]+)\b", re.I)
 WORD = re.compile(r"[a-z0-9]{3,}")
 
 
@@ -77,10 +78,7 @@ def answer(request: ModelRequest) -> ModelResponse:
     question, last = turn[0].content, turn[-1]
     offered = {tool.name for tool in request.tools}
     if last.role == "user":
-        named = ENGAGEMENT.search(question)
-        if named and "list_documents" in offered:
-            return _call(request, "list_documents", engagement_id=named[0])
-        return _call(request, "list_engagements")
+        return _first(request, question, offered)
     result = _read(last)
     if result is None:
         return _say(request, "I could not open that. It may not be available to you.")
@@ -102,11 +100,22 @@ def answer(request: ModelRequest) -> ModelResponse:
     if "documents" in result:
         named = DOCUMENT.search(question)
         if not named and not result["documents"]:
-            return _say(request, "That engagement has no documents you can read.")
+            return _say(request, "I found no document you can read.")
         best = named[0] if named else _best(result["documents"], question)
         return _call(request, "read_document", document_id=best)
     sentence = result["text"].split(". ")[0].rstrip(".")
     return _say(request, f"{sentence} [{result['id']}].")
+
+
+def _first(request: ModelRequest, question: str, offered: set[str]) -> ModelResponse:
+    named, mentioned = ENGAGEMENT.search(question), MENTIONED.search(question)
+    if named and mentioned and "search_documents" in offered:
+        return _call(
+            request, "search_documents", engagement_id=named[0], text=mentioned[1]
+        )
+    if named and "list_documents" in offered:
+        return _call(request, "list_documents", engagement_id=named[0])
+    return _call(request, "list_engagements")
 
 
 def _read(message: Message) -> dict[str, Any] | None:

@@ -6,10 +6,11 @@ import hashlib
 from pathlib import Path
 
 from batten.asgi import AppListing
-from batten.capabilities import ModelBindingConfig
+from batten.capabilities import ModelBindingConfig, VectorBindingConfig
 from batten.contracts import ArtifactRef
 from batten.hosting.local import LocalApplication
 
+from . import search
 from .model import DATABASE, NATIVE_PEOPLE, PATH
 from .operations import OPERATIONS, TABLE_COMMANDS, EngagementOperations
 from .seed import GROUPS, PEOPLE
@@ -30,7 +31,9 @@ def _digest(assets: Path) -> str:
     return digest.hexdigest()
 
 
-def application(assets: Path, models: ModelBindingConfig) -> LocalApplication:
+def application(
+    assets: Path, models: ModelBindingConfig, vectors: VectorBindingConfig
+) -> LocalApplication:
     # The host refuses every operation a person's list does not name.
     granted = [operation.id for operation in OPERATIONS]
     granted += [f"tables.{command}" for command in TABLE_COMMANDS]
@@ -53,6 +56,12 @@ def application(assets: Path, models: ModelBindingConfig) -> LocalApplication:
         GROUPS,
         DATABASE,
         lambda tables, _subjects: EngagementOperations(tables),
-        capability_settings={"model": MODEL_SETTINGS, "agents": SETTINGS},
+        capability_settings={
+            "model": MODEL_SETTINGS,
+            "agents": SETTINGS,
+            "vector_search": search.SETTINGS,
+        },
         models=models,
+        vectors=vectors,
+        hooks=search.HOOKS,
     )

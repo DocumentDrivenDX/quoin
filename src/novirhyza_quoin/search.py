@@ -1,0 +1,79 @@
+"""Keyword search over an engagement's documents, on batten's search collection.
+
+The index holds a copy of each document's words and of who could read it when it was indexed.
+It only proposes ids: the operation reads every one again as the caller, so the database's row
+rules decide what is returned.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from batten.capabilities import Context, Proceed, VectorBindingConfig
+from batten.contracts import OperationCall, OperationOutcome
+from batten.vector import Item, VectorError, collection, parse_collections
+from batten.vector.sqlite import SqliteVectorStore
+
+from .policy import readers
+from .seed import DOCUMENTS, ENTITLEMENTS, GROUPS, PEOPLE
+
+COLLECTION = "documents"
+MAX_RESULTS = 10
+MAX_TEXT = 200
+SETTINGS: dict[str, object] = {
+    "collections": [
+        {
+            "id": COLLECTION,
+            "dimensions": 1,  # batten needs a vector; only the words are searched
+            "filter_fields": ["engagement"],
+            "text": True,
+        }
+    ]
+}
+
+
+def binding(data: Path) -> VectorBindingConfig:
+    return VectorBindingConfig(SqliteVectorStore(data / "search.sqlite3"))
+
+
+async def index(target: VectorBindingConfig) -> None:
+    """Fill the index of a fresh installation from the seed."""
+    (spec,) = parse_collections(SETTINGS)
+    items = []
+    for doc in DOCUMENTS:
+        chain = (("document", doc.id), ("engagement", doc.engagement))
+        people = readers(chain, ENTITLEMENTS, PEOPLE, GROUPS)
+        if people:  # a document nobody may read is not indexed
+            fields = {"engagement": doc.engagement}
+            text = f"{doc.title}\n{doc.body}"
+            items.append(Item(doc.id, (1.0,), people, fields, text))
+    await target.backend.upsert(spec, items, "quoin-install")
+
+
+async def search_documents(
+    call: OperationCall, context: Context, proceed: Proceed
+) -> OperationOutcome:
+    """Batten runs this before the operation, which then sees ids in place of the text."""
+    text, engagement = call.inputs.get("text"), call.inputs.get("engagement_id")
+    if (
+        set(call.inputs) != {"engagement_id", "text"}
+        or not isinstance(text, str)
+        or not isinstance(engagement, str)
+        or len(text) > MAX_TEXT
+    ):
+        return OperationOutcome("invalid", call.key or "", {}, "invalid")
+    try:
+        found = await collection(context, COLLECTION).search(
+            text, k=MAX_RESULTS, filter={"engagement": engagement}
+        )
+    except VectorError as error:
+        if error.code in {"invalid_value", "limit_exceeded"}:
+            return OperationOutcome("invalid", call.key or "", {}, "invalid")
+        return OperationOutcome(
+            "unavailable", call.key or "", {}, "provider_unavailable"
+        )
+    ids = [match.id for match in found]
+    return await proceed({"engagement_id": engagement, "document_ids": ids})
+
+
+HOOKS = {"search_documents": search_documents}

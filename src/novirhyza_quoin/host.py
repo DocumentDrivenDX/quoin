@@ -40,6 +40,7 @@ from tether.client import (
 )
 from tether.client.postgres import PostgresResources, StorageLimits
 
+from . import search
 from .workflows import ALIAS, FACTS, MODEL_SETTINGS, SETTINGS, VERSION
 
 # The agent's database in the local server, and the login that runs it and owns nothing in it.
@@ -135,6 +136,15 @@ def _attributes(
         return found
 
     return attributes
+
+
+async def install(application: LocalApplication, settings: LocalSettings) -> None:
+    """Create the database from the seed, then the search index."""
+    vectors = application.vectors
+    if vectors is None:
+        raise ValueError("document search needs a vector binding")
+    await LocalRuntime(application, settings).initialize()
+    await search.index(vectors)
 
 
 @dataclass(frozen=True)

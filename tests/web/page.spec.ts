@@ -71,6 +71,13 @@ test('a document the person is excluded from is refused with none of its text', 
   await accessible(page);
 });
 
+test('a search shows what was looked for', async ({page, host}) => {
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
+  await ask(page, 'Which documents mention overtime?');
+  await expect(tools(page)).toHaveText(['Searching eng-harbor for “overtime”', 'Reading doc-harbor-costs']);
+  await expect(answers(page)).toHaveText([COSTS]);
+});
+
 test('people see only their own engagements', async ({page, host}) => {
   await signIn(page, host, 'analyst');
   await expect(page.locator('#engagements button')).toHaveText(['Harbor warehouse review']);

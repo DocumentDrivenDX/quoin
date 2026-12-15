@@ -138,6 +138,7 @@ async def test_a_session_cannot_reach_another_engagement(quoin: Quoin) -> None:
     for tool, inputs in (
         ("read_document", {"document_id": "doc-meadow-notes"}),
         ("list_documents", {"engagement_id": MEADOW}),
+        ("search_documents", {"engagement_id": MEADOW, "text": "shoppers"}),
         ("read_document", {"document_id": "doc-harbor-plan"}),
     ):
         script = Script((tool, inputs))
@@ -158,6 +159,18 @@ async def test_an_answer_cites_the_document_it_read(quoin: Quoin) -> None:
     assert result.stop_reason == "final"
     reply = result.messages[-1].content
     assert reply.endswith("[doc-harbor-costs].") and "nine percent" in reply
+
+
+async def test_the_agent_searches_for_a_word(quoin: Quoin) -> None:
+    question = f"About {HARBOR}: which documents mention overtime?"
+    ident = await session(quoin, "analyst", HARBOR)
+    result = await ask(quoin, "analyst", ident, question)
+    called = [c.name for m in result.messages for c in m.tool_calls]
+    assert called == ["search_documents", "read_document"]
+    assert result.messages[-1].content.endswith("[doc-harbor-costs].")
+    ident = await session(quoin, "reviewer", HARBOR)
+    result = await ask(quoin, "reviewer", ident, question)
+    assert result.messages[-1].content == "I found no document you can read."
 
 
 @pytest.mark.parametrize(

@@ -86,7 +86,7 @@ function row(kind: string, text: string): HTMLLIElement {
 // One line for a tool call: what was asked for and whether it was refused, never its content.
 function toolRow(call: Call, result: Message | undefined): HTMLLIElement {
   const subject = String(call.arguments['document_id'] ?? call.arguments['engagement_id'] ?? '');
-  const doing = {list_engagements: 'Listing your engagements', list_documents: `Listing the documents of ${subject}`, read_document: `Reading ${subject}`}[call.name] ?? call.name;
+  const doing = {list_engagements: 'Listing your engagements', list_documents: `Listing the documents of ${subject}`, search_documents: `Searching ${subject} for “${String(call.arguments['text'] ?? '')}”`, read_document: `Reading ${subject}`}[call.name] ?? call.name;
   if (!result) return row('tool', `${doing}…`);
   const refused = result.is_error || !result.content.startsWith('{');
   const item = row('tool', refused ? `${doing}: not available to you` : doing);

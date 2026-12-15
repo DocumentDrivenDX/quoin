@@ -9,13 +9,14 @@ from pathlib import Path
 
 import pytest
 from batten.contracts import Actor, OperationCall, OperationOutcome
-from batten.hosting.local import LocalApplication, LocalRuntime, LocalSettings
+from batten.hosting.local import LocalApplication, LocalSettings
 from batten.tether import RecordingPort
 from tether.client import ModelPort, ModelRequest, StreamItem
 
 from novirhyza_quoin.app import application
 from novirhyza_quoin.demo import DemoModel
-from novirhyza_quoin.host import Host, demo_binding, opened
+from novirhyza_quoin.host import Host, demo_binding, install, opened
+from novirhyza_quoin.search import binding
 
 
 def free_port() -> int:
@@ -44,7 +45,7 @@ def installation(
     (assets / "index.html").write_text("<h1>Quoin</h1>")
     (assets / "thumbnail.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     settings = LocalSettings(root / "data", free_port(), 4, 60.0, 65536, 64, 3600.0)
-    return application(assets, demo_binding(model)), settings
+    return application(assets, demo_binding(model), binding(settings.data)), settings
 
 
 class Quoin:
@@ -60,7 +61,7 @@ class Quoin:
     async def call(
         self, subject: str, operation: str, key: str | None = None, **inputs: str
     ) -> OperationOutcome:
-        return await self.local.host.invoke(
+        return await self.local.host.invoke_scoped(
             OperationCall(operation, inputs, self.person(subject), key)
         )
 
@@ -84,7 +85,7 @@ async def quoin(
     switch = Switch()
     port = RecordingPort(switch)
     app, settings = installation(tmp_path_factory.mktemp("quoin"), port)
-    await LocalRuntime(app, settings).initialize()
+    await install(app, settings)
     async with opened(app, settings) as host:
         await host.local.host.start()
         assert await host.local.host.admit(app.artifact)
