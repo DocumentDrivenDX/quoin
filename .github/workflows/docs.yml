@@ -18,3 +18,8 @@ jobs:
           python-version: "3.12"
       - name: Check design records
         run: python3 scripts/check_docs.py
+      - uses: astral-sh/setup-uv@v6
+      - name: Check import boundaries and CI wiring
+        run: uv run scripts/check_build.py
+      - name: Exercise forbidden imports and unlisted test controls
+        run: uv run --python 3.12 --with PyYAML==6.0.3 scripts/test_build.py
