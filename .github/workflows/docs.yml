@@ -44,3 +44,5 @@ jobs:
       - run: uv sync --frozen
       - name: Engagement access on PostgreSQL
         run: uv run pytest -m integration tests/engagements
+      - name: Agent workflow on PostgreSQL
+        run: uv run pytest -m integration tests/agent

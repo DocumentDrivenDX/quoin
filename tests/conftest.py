@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import socket
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+from pathlib import Path
 
 import pytest
 from batten.contracts import Actor, OperationCall, OperationOutcome
-from batten.hosting.local import LocalRuntime, LocalSettings
+from batten.hosting.local import LocalApplication, LocalRuntime, LocalSettings
+from batten.tether import RecordingPort
+from tether.client import ModelPort, ModelRequest, StreamItem
 
 from novirhyza_quoin.app import application
+from novirhyza_quoin.demo import DemoModel
+from novirhyza_quoin.host import Host, demo_binding, opened
 
 
 def free_port() -> int:
@@ -19,9 +24,33 @@ def free_port() -> int:
         return int(probe.getsockname()[1])
 
 
+class Switch:
+    """The demo model, unless a test puts another in its place."""
+
+    provider = "switch"
+
+    def __init__(self) -> None:
+        self.model: ModelPort = DemoModel()
+
+    def stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
+        return self.model.stream(request)
+
+
+def installation(
+    root: Path, model: ModelPort
+) -> tuple[LocalApplication, LocalSettings]:
+    assets = root / "assets"
+    assets.mkdir(exist_ok=True)
+    (assets / "index.html").write_text("<h1>Quoin</h1>")
+    (assets / "thumbnail.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    settings = LocalSettings(root / "data", free_port(), 4, 60.0, 65536, 64, 3600.0)
+    return application(assets, demo_binding(model)), settings
+
+
 class Quoin:
-    def __init__(self, local: LocalRuntime) -> None:
-        self.local = local
+    def __init__(self, host: Host, switch: Switch, port: RecordingPort) -> None:
+        self.local, self.agents = host.local, host.agents
+        self.switch, self.port = switch, port
 
     def person(self, subject: str) -> Actor:
         actor = self.local.identities.resolve(self.local.identities.login(subject))
@@ -52,17 +81,11 @@ class Quoin:
 async def quoin(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> AsyncGenerator[Quoin]:
-    root = tmp_path_factory.mktemp("quoin")
-    assets = root / "assets"
-    assets.mkdir()
-    (assets / "index.html").write_text("<h1>Quoin</h1>")
-    settings = LocalSettings(root / "data", free_port(), 4, 60.0, 65536, 64, 3600.0)
-    local = LocalRuntime(application(assets), settings)
-    await local.initialize()
-    await local.open()
-    try:
-        await local.host.start()
-        assert await local.host.admit(local.application.artifact)
-        yield Quoin(local)
-    finally:
-        await local.aclose()
+    switch = Switch()
+    port = RecordingPort(switch)
+    app, settings = installation(tmp_path_factory.mktemp("quoin"), port)
+    await LocalRuntime(app, settings).initialize()
+    async with opened(app, settings) as host:
+        await host.local.host.start()
+        assert await host.local.host.admit(app.artifact)
+        yield Quoin(host, switch, port)

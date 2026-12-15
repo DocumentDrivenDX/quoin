@@ -251,7 +251,8 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 | Import and CI-wiring gate | Built (`scripts/check_build.py`) |
 | Package on the pinned batten commit | Built |
 | Engagement records, seed and row rules | Built (`tests/engagements`) |
-| Agent workflow with its states, audit attributes and evals | Next |
+| Agent workflow with its states, audit attributes on model calls, evals, restart recovery | Built (`tests/agent`), on an offline demo model |
+| Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Next |
 | Document search | Next |
 | Typed entitlement refusals and the engagement lock | **Stopped**: batten gaps 1 and 2 below |
@@ -276,6 +277,19 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
    frames for an agent's tool calls, refusals and state changes carry neither (batten CONTRACT-001
    lists this as not built). So a refusal can be traced to a session but names no engagement or
    workflow version, and the audit-completeness test of the test plan cannot pass yet.
+5. **Evaluation cases that need an engagement.** `run_cases` creates the session itself and gives
+   `setup` no session id, so a case cannot choose an engagement first. It also has no check for a
+   refused tool, for text a reply must not contain, or for a citation. Those cases are ordinary
+   tests in `tests/agent` until it has.
+6. **An agent store on the local host.** The deployed host provisions Tether's store and recovers
+   interrupted turns; the local host does neither. `host.py` calls batten's public
+   `provision_agent_store`, `agent_store` and Tether's `recover_owner` on a database of its own in
+   the local server, and can drop that code when the local host does it.
+
+**Found while building.** A model that names a tool its state does not offer ends the turn
+(`model_unavailable`, `invalid_response`) and invokes nothing. `state_tool_not_offered` is the
+refusal for a state that changes after the tools were offered. M8's wording expects the second for
+both.
 
 ## Continuation Evidence
 

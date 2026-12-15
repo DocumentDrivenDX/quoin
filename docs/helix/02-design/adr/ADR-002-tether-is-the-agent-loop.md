@@ -61,7 +61,9 @@ We will run every Quoin agent turn on Tether, through `batten.tether` (batten AD
    (the CONTRACT-024 amendment), tools as batten operations (CONTRACT-032), sessions through CONTRACT-033,
    workflow declarations as CONTRACT-033 agent workflow declarations. Quoin imports Tether directly only for a
    policy value hook the binding does not expose (for example a `ResultGuard` rule list), and a
-   record names each such import.
+   record names each such import. Named so far: `tether.client` and `tether.client.postgres`, for
+   the model port, message and limit types that `batten.tether` takes as arguments and does not
+   re-export (`demo.py`, `host.py`). `scripts/check_build.py` refuses every other Tether import.
 3. Quoin supplies values: prompts, tool lists, step ceilings, workflow states (each with `when`
    facts, a tool subset and a prompt section, enforced by batten's state provider and its
    `state_tool_not_offered` dispatch check) and the facts' implementations,

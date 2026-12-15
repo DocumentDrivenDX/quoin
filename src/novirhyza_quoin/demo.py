@@ -1,0 +1,114 @@
+"""An offline, rule-based stand-in for a model, so the prototype runs without a provider.
+
+It lists, opens the document whose title or id best fits the question, and quotes its first
+sentence with a citation. Nothing it does decides access: it can only ask for a tool.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import AsyncIterator
+from typing import Any
+
+from tether.client import (
+    Message,
+    ModelRequest,
+    ModelResponse,
+    StreamItem,
+    TextDelta,
+    TokenUsage,
+)
+
+ENGAGEMENT = re.compile(r"\beng-[a-z0-9-]+\b")
+DOCUMENT = re.compile(r"\bdoc-[a-z0-9-]+\b")
+WORD = re.compile(r"[a-z0-9]{3,}")
+
+
+class DemoModel:
+    provider = "demo"
+
+    def stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
+        return self._stream(request)
+
+    async def _stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
+        response = answer(request)
+        for piece in re.findall(r"\S+\s*", response.content):
+            yield TextDelta(text=piece)
+        yield response
+
+
+def answer(request: ModelRequest) -> ModelResponse:
+    start = max(i for i, m in enumerate(request.messages) if m.role == "user")
+    turn = request.messages[start:]
+    question, last = turn[0].content, turn[-1]
+    offered = {tool.name for tool in request.tools}
+    if last.role == "user":
+        named = ENGAGEMENT.search(question)
+        if named and "list_documents" in offered:
+            return _call(request, "list_documents", engagement_id=named[0])
+        return _call(request, "list_engagements")
+    result = _read(last)
+    if result is None:
+        return _say(request, "I could not open that. It may not be available to you.")
+    if "engagements" in result:
+        found = result["engagements"]
+        if not found:
+            return _say(request, "There is no engagement you can ask about.")
+        if "list_documents" in offered:
+            best = _best(found, question)
+            return _call(request, "list_documents", engagement_id=best)
+        titles = ", ".join(item["title"] for item in found)
+        return _say(request, f"You can ask about: {titles}. Choose one on the page.")
+    if "documents" in result:
+        named = DOCUMENT.search(question)
+        if not named and not result["documents"]:
+            return _say(request, "That engagement has no documents you can read.")
+        best = named[0] if named else _best(result["documents"], question)
+        return _call(request, "read_document", document_id=best)
+    sentence = result["text"].split(". ")[0].rstrip(".")
+    return _say(request, f"{sentence} [{result['id']}].")
+
+
+def _read(message: Message) -> dict[str, Any] | None:
+    """A tool's JSON answer, or None for a refusal, which is plain text."""
+    try:
+        value = json.loads(message.content)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _best(items: list[dict[str, str]], question: str) -> str:
+    """The item whose title shares the most words with the question; the first on a tie."""
+    wanted = set(WORD.findall(question.lower()))
+    return max(
+        items, key=lambda item: len(wanted & set(WORD.findall(item["title"].lower())))
+    )["id"]
+
+
+def _call(request: ModelRequest, name: str, **arguments: str) -> ModelResponse:
+    call = {
+        "id": f"call-{len(request.messages)}",
+        "name": name,
+        "arguments": arguments,
+    }
+    return ModelResponse.model_validate(
+        {
+            "tool_calls": [call],
+            "finish_reason": "tool_calls",
+            "usage": _usage(request, json.dumps(arguments)),
+        }
+    )
+
+
+def _say(request: ModelRequest, text: str) -> ModelResponse:
+    return ModelResponse(
+        content=text, finish_reason="stop", usage=_usage(request, text)
+    )
+
+
+def _usage(request: ModelRequest, text: str) -> TokenUsage:
+    """A fabricated count, about four characters a token."""
+    sent = len(request.system) + sum(len(m.content) for m in request.messages)
+    return TokenUsage(input_tokens=sent // 4 + 1, output_tokens=len(text) // 4 + 1)
