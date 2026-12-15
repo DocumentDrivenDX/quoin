@@ -25,6 +25,7 @@ SETTINGS: list[dict[str, object]] = [
     {"id": CONNECTION, "host": HOST, "methods": ["GET"]}
 ]
 MAX_RESULTS = 10
+MAX_ITEMS = 20  # of one source that are read at a time
 MAX_PAGE = 20_000  # characters of a page that are archived
 SITE = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
@@ -78,6 +79,22 @@ async def page(context: Context, url: str) -> tuple[str, str]:
         _text(found, "title", 200).split()
     )  # one line, as a brief lists it
     return title or url, text
+
+
+async def items(context: Context, url: str) -> list[dict[str, str]]:
+    """What a source shows now: the entries of a feed, or one entry for a plain page."""
+    found = (await _get(context, "/v1/items", url=url)).get("items")
+    if not isinstance(found, list):
+        raise Refused("unavailable", "provider_unavailable")
+    return [
+        {
+            "url": _text(item, "url", 500),
+            "title": " ".join(_text(item, "title", 200).split()),
+            "text": _text(item, "text", MAX_PAGE),
+            "published": _text(item, "published", 10),
+        }
+        for item in found[:MAX_ITEMS]
+    ]
 
 
 async def _get(context: Context, path: str, **query: str) -> Mapping[str, object]:

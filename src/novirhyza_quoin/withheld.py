@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from urllib.parse import unquote_plus
 
+from .records import Refused, line
+
+MAX_TERMS = 20
 PUNYCODE = re.compile(r"xn--([a-z0-9-]+)", re.I)
 
 
@@ -56,3 +59,17 @@ def names(text: str, terms: Iterable[str]) -> bool:
         for term in readings(given)
         for reading in outgoing
     )
+
+
+def parse_terms(value: object) -> tuple[str, ...]:
+    """The terms a person gave, each with something in it that can be recognised."""
+    if (
+        not isinstance(value, Sequence)
+        or isinstance(value, str)
+        or len(value) > MAX_TERMS
+    ):
+        raise Refused("invalid", "invalid")
+    terms = tuple(line(term) for term in value)
+    if not all(readings(term) for term in terms):
+        raise Refused("invalid", "invalid")
+    return terms

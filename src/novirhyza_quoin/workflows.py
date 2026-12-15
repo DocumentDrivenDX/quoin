@@ -29,9 +29,14 @@ MODEL_SETTINGS: dict[str, object] = {
 
 
 def tool(
-    operation: str, description: str, *inputs: str, **choices: Sequence[str]
+    operation: str,
+    description: str,
+    *inputs: str,
+    lists: Sequence[str] = (),
+    **choices: Sequence[str],
 ) -> dict[str, object]:
-    """A tool whose inputs are strings; `choices` gives the only values an input may have."""
+    """A tool whose inputs are strings, or a list of them for the inputs named in `lists`;
+    `choices` gives the only values an input may have."""
     return {
         "operation": operation,
         "description": description,
@@ -40,6 +45,8 @@ def tool(
             "properties": {
                 name: {"type": "string", "enum": list(choices[name])}
                 if name in choices
+                else {"type": "array", "items": {"type": "string"}}
+                if name in lists
                 else {"type": "string"}
                 for name in inputs
             },

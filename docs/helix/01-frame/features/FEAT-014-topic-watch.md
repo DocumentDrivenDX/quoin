@@ -59,8 +59,8 @@ Agent tools: `preview_sources`, `draft_watch`, `list_findings`, `read_finding`, 
 | `watch` | `watch_confirmed` | `list_findings`, `read_finding`, `pause_watch`, `draft_watch` | Answer questions about the watch's findings, citing finding ids; change or pause the watch on request. |
 
 Fact `watch_confirmed`: the session's watch record is confirmed by its owner through a UI
-operation that is not a model tool. Editing the watch's sources or recipients clears the
-confirmation and returns the session to `define`.
+operation that is not a model tool. A paused watch stays confirmed. Any change to the watch clears
+the confirmation and returns the session to `define`.
 
 ## Traceability
 
@@ -105,11 +105,30 @@ None yet.
 
 ## Acceptance Criteria
 
-- In `define`, a scripted `list_findings` call is refused `state_tool_not_offered`.
+- In `define`, a scripted `list_findings` call invokes nothing. A tool the state never offered ends
+  the turn (`model_unavailable`, `invalid_response`); `state_tool_not_offered` is the refusal when
+  the state changes between the offer and the call.
+- A person confirms the draft they read: one changed since then is refused `watch_changed`.
+- A withheld term in a source address is refused before any call out.
 - Re-running collection on the same item creates no new item version.
 - Two watches matching one item for the same recipient send one alert.
 - A failing source shows as failed in coverage.
 - A run whose owner was deactivated records a skip, with no egress request and no alert.
+
+## As Built
+
+Choices made on the local prototype, smaller than the text above or not stated there:
+
+- **A person starts the watch, with the terms to keep inside, before the agent helps.** Previewing
+  a source sends its address out, so the terms must be known first. The check is the one company
+  research uses (FEAT-013), on every address previewed or saved.
+- **A session has one watch**, and batten's `authorize` hook refuses a tool call that names another.
+- **Any change needs a new confirmation**, not only one to sources or recipients, so what runs is
+  always what its owner last read. Resuming a paused watch is a page operation, not a tool.
+- **Recipients are known people**, never addresses. A watch has at most ten topics, five sources and
+  five recipients, and runs daily or weekly.
+- **Sources are read through the research provider** (implementation plan, gap 8), which turns a feed
+  or a plain page into a list of items. At most the first 20 items of a source are read.
 
 ## Edge Cases and Error Handling
 

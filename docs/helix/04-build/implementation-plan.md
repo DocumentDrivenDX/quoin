@@ -268,6 +268,15 @@ sources and the person's own research records, so it waits for neither gap 1 nor
 | The page: confirm a subject, read the brief | Built (`web/research.ts`, `tests/web/research.spec.ts`): the confirmation form, the sources, both versions of the brief with a download |
 | `read_attachment` | Not started; it needs uploads on the page |
 
+Topic watch (FEAT-014), on the same host and the same fabricated public web.
+
+| Slice | State |
+|---|---|
+| Define, confirm, change and pause a watch (`define`, `watch`) | Built (`watch.py`, `watch_agent.py`, `tests/watch`): the owner confirms the revision they read, any change is a draft again, withheld terms checked on every source address |
+| The collection job: items, findings, coverage, skips | Next |
+| Alerts, once per recipient and item version | Not started |
+| The page | Not started |
+
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
 1. **Resource entitlements.** Of CONTRACT-035 only rule 7 (deny by default) and the row backstop

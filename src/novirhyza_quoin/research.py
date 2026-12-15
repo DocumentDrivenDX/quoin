@@ -8,19 +8,18 @@ Records belong to the person who started the research; nobody else reads them.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 
 from batten.capabilities import Context, Hook, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome
 
 from . import brief, public_web
-from .records import Records, Refused, ident, line
-from .withheld import names, readings
+from .records import Records, Refused, choice, fields, ident, line
+from .withheld import names, parse_terms
 
 TRACKS = tuple(brief.TRACKS)
 KINDS = ("public", "private", "nonprofit")
-MAX_TERMS = 20
 MIN_SOURCES = 5  # archived before drafting starts, enough for one a track
 MAX_DRAFTS = 50  # as many as one read of them returns
 OPERATIONS = (
@@ -51,31 +50,6 @@ TABLE_COMMANDS = (
     "get_draft",
     "list_drafts",
 )
-
-
-def _choice(value: object, allowed: Sequence[str]) -> str:
-    if not isinstance(value, str) or value not in allowed:
-        raise Refused("invalid", "invalid")
-    return value
-
-
-def _terms(value: object) -> tuple[str, ...]:
-    if (
-        not isinstance(value, Sequence)
-        or isinstance(value, str)
-        or len(value) > MAX_TERMS
-    ):
-        raise Refused("invalid", "invalid")
-    terms = tuple(line(term) for term in value)
-    if not all(readings(term) for term in terms):  # nothing in it could be recognised
-        raise Refused("invalid", "invalid")
-    return terms
-
-
-def _fields(call: OperationCall, *names: str) -> tuple[object, ...]:
-    if set(call.inputs) != set(names):
-        raise Refused("invalid", "invalid")
-    return tuple(call.inputs[name] for name in names)
 
 
 def _source_id(subject: str, url: str) -> str:
@@ -139,7 +113,7 @@ class ResearchOperations:
         return OperationOutcome("succeeded", call.key or "", result)
 
     async def _propose(self, call: OperationCall) -> dict[str, object]:
-        name, website, kind = _fields(call, "name", "website", "kind")
+        name, website, kind = fields(call, "name", "website", "kind")
         # The host gives every change a key; the same key proposes the same subject.
         subject = "sub-" + hashlib.sha256((call.key or "").encode()).hexdigest()[:16]
         await self._records.change(
@@ -148,23 +122,23 @@ class ResearchOperations:
             sub_id=subject,
             sub_name=line(name),
             sub_website=public_web.site(website),
-            sub_kind=_choice(kind, KINDS),
+            sub_kind=choice(kind, KINDS),
             sub_session="",
             sub_withheld="",
         )
         return {"subject_id": subject}
 
     async def _read_subject(self, call: OperationCall) -> dict[str, object]:
-        (subject,) = _fields(call, "subject_id")
+        (subject,) = fields(call, "subject_id")
         return _subject(
             await self._records.one(call, "get_subject", sub_id=ident(subject))
         )
 
     async def _confirm(self, call: OperationCall) -> dict[str, object]:
-        session, subject, given = _fields(
+        session, subject, given = fields(
             call, "session_id", "subject_id", "withheld_terms"
         )
-        session, subject, terms = ident(session), ident(subject), _terms(given)
+        session, subject, terms = ident(session), ident(subject), parse_terms(given)
         if call.phase == "invoke":
             row = await self._records.one(call, "get_subject", sub_id=subject)
             if any(names(row[field], terms) for field in ("sub_name", "sub_website")):
@@ -186,13 +160,13 @@ class ResearchOperations:
         return {"subject_id": subject}
 
     async def _reopen(self, call: OperationCall) -> dict[str, object]:
-        (subject,) = _fields(call, "subject_id")
+        (subject,) = fields(call, "subject_id")
         await self._records.change(call, "reopen_subject", sub_id=ident(subject))
         return {"subject_id": subject}
 
     async def _progress(self, call: OperationCall) -> dict[str, object]:
         """The session's confirmed subject and its sources, for the page and the facts."""
-        (session,) = _fields(call, "session_id")
+        (session,) = fields(call, "session_id")
         found = await self._records.page(
             call, "list_session_subjects", sub_session=ident(session)
         )
@@ -214,7 +188,7 @@ class ResearchOperations:
 
     async def _archive(self, call: OperationCall) -> dict[str, object]:
         """Store the page the hook read. A person's own call never has `title` and `text`."""
-        subject, track, url, title, text = _fields(
+        subject, track, url, title, text = fields(
             call, "subject_id", "track", "url", "title", "text"
         )
         subject, url = ident(subject), str(url)
@@ -233,7 +207,7 @@ class ResearchOperations:
         return {"source_id": source, "title": title, "text": text}
 
     async def _read_source(self, call: OperationCall) -> dict[str, object]:
-        subject, source = _fields(call, "subject_id", "source_id")
+        subject, source = fields(call, "subject_id", "source_id")
         row = await self._records.one(call, "get_source", src_id=ident(source))
         if row["src_subject"] != subject:
             raise Refused("not_found", "not_found")
@@ -241,7 +215,7 @@ class ResearchOperations:
 
     async def _save_draft(self, call: OperationCall) -> dict[str, object]:
         """Add a draft. Earlier ones stay, and the newest is the one that counts."""
-        subject, given = _fields(call, "subject_id", "statements")
+        subject, given = fields(call, "subject_id", "statements")
         subject, statements = ident(subject), brief.parse(given)
         await _confirmed(self._records, call, subject)
         held = await self._records.page(call, "list_drafts", dr_subject=subject)
@@ -285,14 +259,14 @@ class ResearchOperations:
         return draft, statements, sources, brief.failures(statements, texts)
 
     async def _verify(self, call: OperationCall) -> dict[str, object]:
-        (subject,) = _fields(call, "subject_id")
+        (subject,) = fields(call, "subject_id")
         draft, statements, _sources, failed = await self._checked(call, ident(subject))
         return {"draft_id": draft, "checked": len(statements), "failures": failed}
 
     async def _render(self, call: OperationCall) -> dict[str, object]:
         """One version of the newest draft. A draft that fails the check is never rendered."""
-        subject, version = _fields(call, "subject_id", "version")
-        subject, version = ident(subject), _choice(version, brief.VERSIONS)
+        subject, version = fields(call, "subject_id", "version")
+        subject, version = ident(subject), choice(version, brief.VERSIONS)
         about = await _confirmed(self._records, call, subject)
         draft, statements, sources, failed = await self._checked(call, subject)
         if failed:
@@ -344,7 +318,7 @@ class WebHooks:
             raise Refused("denied", "withheld_term")
 
     async def _search(self, call: OperationCall, context: Context) -> dict[str, object]:
-        subject, query = _fields(call, "subject_id", "query")
+        subject, query = fields(call, "subject_id", "query")
         query = line(query)
         await self._clear(call, subject, query)
         return {"results": await public_web.search(context, query)}
@@ -352,7 +326,7 @@ class WebHooks:
     async def _filings(
         self, call: OperationCall, context: Context
     ) -> dict[str, object]:
-        subject, query = _fields(call, "subject_id", "query")
+        subject, query = fields(call, "subject_id", "query")
         query = line(query)
         await self._clear(call, subject, query)
         return {"results": await public_web.filings(context, query)}
@@ -360,7 +334,7 @@ class WebHooks:
     async def _site_map(
         self, call: OperationCall, context: Context
     ) -> dict[str, object]:
-        subject, website = _fields(call, "subject_id", "website")
+        subject, website = fields(call, "subject_id", "website")
         site = public_web.site(website)
         await self._clear(call, subject, site)
         return {"results": await public_web.site_map(context, site)}
@@ -369,8 +343,8 @@ class WebHooks:
         self, call: OperationCall, context: Context, proceed: Proceed
     ) -> OperationOutcome:
         try:
-            subject, track, url = _fields(call, "subject_id", "track", "url")
-            track, url = _choice(track, TRACKS), public_web.page_url(url)
+            subject, track, url = fields(call, "subject_id", "track", "url")
+            track, url = choice(track, TRACKS), public_web.page_url(url)
             await self._clear(call, subject, url)
             source = _source_id(ident(subject), url)
             held = await self.records.page(call, "get_source", src_id=source)

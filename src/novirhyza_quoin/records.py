@@ -50,6 +50,19 @@ def line(value: object, limit: int = 200) -> str:
     return value.strip()
 
 
+def choice(value: object, allowed: Sequence[str]) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise Refused("invalid", "invalid")
+    return value
+
+
+def fields(call: OperationCall, *names: str) -> tuple[object, ...]:
+    """The call's inputs, which are exactly these."""
+    if set(call.inputs) != set(names):
+        raise Refused("invalid", "invalid")
+    return tuple(call.inputs[name] for name in names)
+
+
 class Records:
     def __init__(self, tables: TablePort) -> None:
         self._tables = tables

@@ -48,6 +48,8 @@ jobs:
         run: uv run pytest -m integration tests/agent
       - name: Company research on PostgreSQL
         run: uv run pytest -m integration tests/research
+      - name: Topic watch on PostgreSQL
+        run: uv run pytest -m integration tests/watch
 
   web:
     runs-on: ubuntu-24.04
