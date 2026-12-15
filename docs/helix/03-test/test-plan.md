@@ -33,7 +33,7 @@ origin/main 9ac842eb.
 
 **Out of scope.**
 - Testing batten or Tether mechanisms themselves. Batten proves each mechanism against its
-  neutral acceptance app (`examples/doc-desk`, plan B.1) in batten's CI. Tether proves its loop
+  existing approval desk (`examples/approval-desk`, batten SD-010) in batten's CI. Tether proves its loop
   in Tether's CI. Quoin tests only its use of them and the policy and content it supplies.
 - Live-model runs in CI (plan B.1, out of scope). `needs_model` eval cases run by hand.
 - Databricks, Lakebase, OBO and AI Gateway until Stage 3
@@ -107,11 +107,13 @@ not once per feature.
 | Rule | Test | Source |
 |---|---|---|
 | Deny by default | An operation with no declared grant, under `grants: required`, is denied. A test fails if the host's open behaviour returns. | batten ROADMAP (deny by default, group admission); plan B.4 item 6 |
-| `not_entitled` | A person outside the engagement team reading an engagement document gets `not_entitled`. | batten resource authorization port (feature request BFR-01) with Quoin policy data |
+| `not_entitled` | A person outside the engagement team reading an engagement document gets `not_entitled`. | CONTRACT-035 (proposed, BFR-01) with Quoin entitlement rows |
 | `entitlement_unavailable` | A port whose policy source raises or times out gives `entitlement_unavailable`, and no table is queried. | BFR-01, fail closed |
-| `resource_required` | An operation that declares a `engagement` input and is invoked without one gives `resource_required`. | BFR-01 |
-| `outside_scope` | A session pinned to one engagement that reads another engagement gets `outside_scope`. | BFR-01; praxis engagement lock |
-| `exclusion` | An excluded person (fabricated person excluded from that engagement) reading an excluded engagement gets the Quoin-registered reason `exclusion`. | plan B.1; ADR-006 |
+| `resource_required` | A document operation invoked without its declared `document_id` gives `resource_required`. | CONTRACT-035 (proposed, BFR-01) |
+| `outside_scope` from data | A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a B document with arguments that name A: `before_call` resolves the document's engagement from the record and refuses `x.batten.outside_scope`; nothing is invoked. | CONTRACT-035 conformance 6; ADR-006 |
+| Child-only refusal | In a session pinned to A, a `deny` row on one A document refuses that call `x.batten.not_entitled`; other A documents still read. | CONTRACT-035 (round-1 mapping); ADR-006 |
+| Held scope revoked | The held engagement loses its allow row: the next action is refused Tether `policy_denied`, and the audit frame carries `not_entitled`. | CONTRACT-035 conformance 7 |
+| `excluded` | A person with a `deny` row on an engagement reading one of its documents through `Host.invoke` gets `excluded`. | CONTRACT-035; ADR-006 |
 | Exclusion backstop | With the entitlement check bypassed, a direct UMF read as the excluded person returns no rows. The `related` row rule over `EngagementAccess` enforces this. | plan B.1 two-layer enforcement; ADR-006 |
 | Typed tool denial | A denied tool call reaches the model as a typed denied tool result (`denied:` prefix kept), and the turn continues. | batten CONTRACT-032 (Proposed); praxis graders |
 | No document text in audit or denials | Seed documents carry a sentinel string. No audit span, log record, denial frame or error body contains it. A Playwright test checks the page as well. | OR-6; plan M3, M6 |
@@ -154,7 +156,7 @@ none exist yet. This table allocates each feature's criterion classes to one pri
 | FEAT-010 Organization context on UMF | Domain pack records load; grant-model pack queries return seeded facts | Native |
 | FEAT-011 Document corpus and retrieval | Chunks carry engagement; search returns only entitled chunks | Native (local); Stage 3 manual on Databricks |
 | FEAT-012 Workflow catalog | Each workflow's suite passes on doubles, including a state-gated refusal case | Parity acceptance |
-| FEAT-013 Company research workflow | Web tools refused before `subject_confirmed`; withheld-term refusal; drafting state offers no web tools; `verify_citations` fails a quotation not in its source; reopening the subject returns to `scope` | Unit (scripted model, recorded pages); Parity acceptance |
+| FEAT-013 Company research workflow | Web tools refused before `subject_confirmed`; withheld-term refusal on the validated query and URL with no egress request; drafting state offers no web tools; `verify_citations` fails a quotation not in its source; reopening the subject returns to `scope` | Unit (scripted model, recorded pages); Parity acceptance |
 | FEAT-014 Topic watch workflow | Finding tools refused before `watch_confirmed`; one alert per recipient per item version; failing source shown in coverage; scheduled run re-checks the owner at firing | Parity acceptance; Native (schedule) |
 | FEAT-015 Background jobs and schedules | Lease, retry, progress; person-acting job runs as that person; firing re-check | Native (Stage 4; batten feature request BFR-03) |
 | FEAT-016 Evaluation and grading | Grader semantics match praxis; `needs_model` skips recorded; cassette replay deterministic | Unit (graders); Native (runner) |

@@ -236,7 +236,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
 | CAP-027 | Tool execution with typed results through the harness gate pipeline | FEAT-007 | batten | batten CONTRACT-032 (Proposed); Tether CONTRACT-002 gate sequence | →B | prototype M4 | Tools are batten operations; validation, permission and audit come from `Host.invoke`. |
-| CAP-028 | Typed denials returned to the model, with a denial threshold | FEAT-007 | batten | batten feature request BFR-01; batten CONTRACT-032 (Proposed) | →B | prototype M4 | Reason vocabulary is a batten slot; `exclusion` and `outside_session_engagement` are Quoin values. Keep praxis's `denied:` prefix for graders (plan B.4 risk 4). |
+| CAP-028 | Typed denials returned to the model, with a denial threshold | FEAT-007 | batten | batten feature request BFR-01; batten CONTRACT-032 (Proposed) | →B | prototype M4 | Reason vocabulary is batten's (CONTRACT-035: `not_entitled`, `excluded`, `outside_scope`, mapped per surface in Quoin ADR-006); Quoin adds none. Keep praxis's `denied:` prefix for graders (plan B.4 risk 4). |
 | CAP-029 | A person approves a tool call before it runs, seeing what will be held; narrowed arguments | FEAT-007 | Tether | Tether CONTRACT-002 §9 (`ArgumentTransform`) | →T | Stage 4 | Confirmation wording is Quoin's. Plan gap Q8: per-call approval versus operator ledger. |
 | CAP-030 | Administrator tool policy for everyone | FEAT-007 | batten | batten CONTRACT-027 (exists, ledger) | →B | Stage 3 |  |
 | CAP-031 | Tool results scanned for prompt injection before the model sees them | FEAT-006 | Tether | Tether `ResultGuard` port (exists) | →T | Stage 3 | Rule list is Quoin content. |
@@ -291,7 +291,7 @@ means after Stage 4, or when the workflow is scheduled.
 |---|---|---|---|---|---|---|---|
 | CAP-061 | Engagement taken from the request when it names an entitled engagement | FEAT-002 | Quoin | none | keep | prototype M8 |  |
 | CAP-062 | Engagement entitlement: team minus exclusions, fail closed | FEAT-002 | batten | batten feature request BFR-01 (resource authorization port); BFR-02 `related` rule | →B | prototype M8 | The port is batten mechanism (owner direction 2026-12-14); Quoin supplies policy data (teams, exclusions) and fills the access table backstop (Quoin ADR-006). |
-| CAP-063 | Engagement lock: a session keeps its engagement once a model has worked under it | FEAT-002 | Quoin | Tether scope package (unbuilt) or batten kind registry | keep | prototype M8 | Mechanism generic; kind `engagement` and its rules Quoin (plan A.2 table 1). |
+| CAP-063 | Engagement lock: a session keeps its engagement once a model has worked under it | FEAT-002 | Quoin | Tether scope package (unbuilt) to pin the engagement; batten feature request BFR-01 (CONTRACT-035 held-scope check) | keep | prototype M8 | Pinning is Tether mechanism; the check that a call stays inside the held engagement is CONTRACT-035 (`x.batten.outside_scope`, `policy_denied`). Kind `engagement` and its rules are Quoin data. |
 | CAP-064 | Dataset rows governed by Unity Catalog policies on governed tags through one identity table | FEAT-002 | Quoin | batten CONTRACT-017 (exists; grants and policy report Proposed) | keep | Stage 3 | Administration is Quoin plus infrastructure; batten adds only a report. |
 | CAP-065 | Engagement close, retention and hold | FEAT-002 | Quoin | none | keep | later |  |
 
@@ -346,13 +346,13 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
 | CAP-092 | `assistant`: default workflow that answers, looks up public information and finds or requests a workflow | FEAT-001 | Quoin | batten CONTRACT-033 (Proposed) | keep | later | Conversation without a workflow is session behaviour. |
-| CAP-093 | Document-query workflow: answer a question from one engagement's documents | FEAT-012 | Quoin | batten CONTRACT-032, CONTRACT-033 (Proposed); Quoin `authorize` hook | keep | prototype M8 | Carried as `engagement-qa` with state-gated document tools. Acceptance: the ported cases pass on the double; the `needs_model` case is run by hand. |
+| CAP-093 | Document-query workflow: answer a question from one engagement's documents | FEAT-012 | Quoin | batten CONTRACT-032, CONTRACT-033 (Proposed); batten feature request BFR-01 (CONTRACT-035, proposed) | keep | prototype M8 | Carried as `engagement-qa` with state-gated document tools. Acceptance: the ported cases pass on the double; the `needs_model` case is run by hand. |
 | CAP-094 | Prior-work search workflow: find earlier documents like a described passage | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). Corpus search (FEAT-011) keeps the mechanism. |
 | CAP-095 | Document-review workflow: compare a document with a checklist of approved positions, with a risk-rating skill | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). |
 | CAP-096 | Time-entry review workflow: work a review queue of time entries before invoicing | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). |
 | CAP-097 | `public-research`: look up public information and read pages | FEAT-013 | Quoin | batten CONTRACT-029 (exists, egress) | keep | later | Becomes the `company-research` web tools. |
 | CAP-098 | Time-entry query workflow: time recorded on one engagement | FEAT-012 | dropped | none | drop | dropped | Industry-specific (OR-7). |
-| CAP-099 | `example`: SDK showcase task board | FEAT-006 | dropped | none | drop | dropped | Proposed drop: an SDK showcase. batten's neutral examples (doc-desk) prove the mechanism. |
+| CAP-099 | `example`: SDK showcase task board | FEAT-006 | dropped | none | drop | dropped | Proposed drop: an SDK showcase. batten's approval desk proves the mechanism. |
 | CAP-100 | `genie-ask`: ask a business question of a workspace Genie space through MCP | FEAT-012 | Quoin | batten feature request BFR-06; batten feature request BFR-05 | keep | later | Owner decision: in scope for parity or dropped (open question). |
 | CAP-101 | `trace-search`: read-only SQL over gateway traces and inference tables | FEAT-004 | Quoin | batten feature request BFR-06; batten feature request BFR-04 | keep | later | An operator workflow over the audit record. |
 | CAP-102 | Party-research workflow: confirm the parties found in documents, then research each on the public web into a sourced profile | FEAT-013 | Quoin | batten CONTRACT-033 (Proposed) states; Tether CONTRACT-002 approvals | keep | later | Generalized as `company-research`: confirm the subject, then state-gated web research. |
@@ -428,7 +428,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-142 | A plugin is one spec in one wheel with a manifest of components | FEAT-006 | batten | batten CONTRACT-003 (exists, composition) via an emitter | →B | Stage 4 | Quoin ADR-007. PluginSpec stays the only source until the emitter lands. |
 | CAP-143 | Plugin routes sit behind a gate the plugin cannot bypass | FEAT-006 | batten | batten CONTRACT-001 (exists) `Host.invoke` | →B | Stage 4 |  |
 | CAP-144 | A plugin holds no connection, token or credential; it reaches files, search and models only through ports | FEAT-006 | batten | batten ROADMAP (worker transport); batten ROADMAP (worker transport) | B← | Stage 4 |  |
-| CAP-145 | Plugin tables declared in UMF in a schema of their own, with NOLOGIN roles | FEAT-018 | batten | `umf_postgres` plus Weft upstream (gated on an open UMF issue: tables cannot install on Lakebase) | ↑U | Stage 4 | Disjoint schemas: no table migrated by both. Plan C10 owner of the lift open. |
+| CAP-145 | Plugin tables declared in UMF in a schema of their own, with NOLOGIN roles | FEAT-018 | batten | batten `umf_postgres` (exists) plus Weft upstream (gated on an open UMF issue: tables cannot install on Lakebase) | ↑U | Stage 4 | Disjoint schemas: no table migrated by both. Plan C10 owner of the lift open. |
 | CAP-146 | Plugin operations: one operation serves a route, a chat tool and a bundle step | FEAT-007 | batten | batten CONTRACT-032 (Proposed); batten CONTRACT-001 (exists) | →B | Stage 4 | No operation gets two handlers. |
 | CAP-147 | Plugin typed settings and secret references the operator sets | FEAT-018 | batten | batten CONTRACT-028 (exists, secrets); batten CONTRACT-027 (exists) | →B | Stage 4 |  |
 | CAP-148 | Plugin packaging: build, check, digest | FEAT-018 | batten | batten `batten.packaging` (ROADMAP) | B← | Stage 4 | batten's checker must accept praxis wheels unchanged. |
@@ -473,22 +473,35 @@ means after Stage 4, or when the workflow is scheduled.
 | later | 41 |
 | dropped | 8 |
 
-Batten dependency kind (a CAP can have several; see the architecture's Batten dependency register):
+**Batten dependency kind, by owner.** Counted from each row's Depends-on cell; a row can carry
+several kinds, so the kind totals exceed 156. Counting rules:
+- *none*: the cell starts with "none" (21 rows, matching the explicit "none" cells);
+- *adopted*: cites ADR-022, CONTRACT-032, CONTRACT-033, SD-010 or the CONTRACT-024 amendment;
+- *existing*: marked "(exists)" or cites a batten record that is on batten main (ADR-001..021,
+  CONTRACT-001..030);
+- *ROADMAP* and *feature request*: names a ROADMAP item or a BFR id;
+- *Tether*: names a Tether record or package.
 
-| Dependency | CAPs |
-|---|---|
-| adopted in batten PR 78 | 27 |
-| existing batten record | 56 |
-| batten ROADMAP item | 14 |
-| batten feature request | 56 |
-| Tether | 24 |
-| none | 26 |
+| Dependency | CAPs | Quoin | batten | Tether | tooling | dropped |
+|---|---|---|---|---|---|---|
+| adopted in batten PR 78 | 27 | 13 | 10 | 4 | 0 | 0 |
+| existing batten record or code | 61 | 23 | 27 | 9 | 1 | 1 |
+| batten ROADMAP item | 14 | 3 | 9 | 0 | 2 | 0 |
+| batten feature request | 58 | 28 | 30 | 0 | 0 | 0 |
+| Tether | 24 | 7 | 1 | 16 | 0 | 0 |
+| none | 21 | 10 | 0 | 0 | 4 | 7 |
+
+Exceptions, documented rather than forced into a kind:
+- 6 rows depend only on Tether (CAP-012, CAP-013, CAP-025, CAP-050, CAP-120, CAP-121); some name Tether work with no record yet.
+- CAP-145 also depends on an upstream UMF fix outside batten; it counts as *existing*
+  (`umf_postgres`).
+- CAP-063 counts both Tether (pinning) and BFR-01 (the held-scope check).
 
 CAPs waiting on each batten feature request:
 
 | Request | CAPs |
 |---|---|
-| BFR-01 | 6 |
+| BFR-01 | 8 |
 | BFR-02 | 12 |
 | BFR-03 | 8 |
 | BFR-04 | 7 |
@@ -546,7 +559,7 @@ schedules, alerts) are carried through the general workflows in FEAT-012 to FEAT
 | CAP | Capability | Reason |
 |---|---|---|
 | CAP-015 | Dictate a message instead of typing | Proposed drop: never built. |
-| CAP-099 | `example`: SDK showcase task board | Proposed drop: an SDK showcase. batten's neutral examples (doc-desk) prove the mechanism. |
+| CAP-099 | `example`: SDK showcase task board | Proposed drop: an SDK showcase. batten's approval desk proves the mechanism. |
 | CAP-125 | Component library and theme tokens from an organization design system | Proposed drop: organization-specific tokens conflict with OR-5. A neutral theme replaces them. |
 
 ### Scope decisions still open
@@ -570,11 +583,11 @@ were deferred.
 | OR-3 | Direction column | →B, B← and ↑U rows | Each such row closes when the batten record is accepted and the praxis mechanism is removed |
 | OR-4 | Direction column | →T rows | Prototype M5 and M7 acceptance (plan B.2) |
 | OR-5 | Drop list | Organization-specific CAPs dropped | Repository hygiene check: no organization names, fabricated fixtures only |
-| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `exclusion` from the port with an empty direct read, session isolation |
+| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `excluded` on `Host.invoke` with an empty direct read, `x.batten.outside_scope` for a document of another engagement in a pinned session, session isolation |
 
 ### Gaps
 
-- [ ] **Unadopted batten needs**: 56 rows wait on a batten feature request and 14 on a ROADMAP
+- [ ] **Unadopted batten needs**: 58 rows wait on a batten feature request and 14 on a ROADMAP
   item (Matrix totals). Mitigation: a row closes only when its batten record is accepted and
   built. Until then praxis keeps the capability in embedded mode
   (Approach 2 as the interim).

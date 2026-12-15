@@ -61,7 +61,7 @@ With five refinements:
    attribute, context-scope kind, event type).
 3. **The materialized access table is mechanism; the rule that fills it is policy.**
 4. **batten's examples and tests are domain-neutral.** batten proves mechanism with
-   `examples/doc-desk`; engagement-qa is Quoin.
+   its existing approval desk (`examples/approval-desk`, batten SD-010); engagement-qa is Quoin.
 5. **Operator and CI tooling is a fourth bucket** (preview branches, environment layers, bundle
    targets): scripts, not runtime.
 
@@ -84,7 +84,7 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Workflow states (praxis ADR-063) | mechanism Tether (`prompt_section`, `hidden_tools`); states and facts Quoin |
 | Skills | mechanism Tether provider; text Quoin |
 | Injection scan | Tether `ResultGuard` (exists); rule list Quoin |
-| Scope-context lock | mechanism Tether (`tether.scope`, unbuilt) or a batten kind registry; kind `engagement` and its rules Quoin |
+| Scope-context lock | pinning Tether (`tether.scope`, unbuilt); the held-scope check batten (CONTRACT-035, proposed, BFR-01); kind `engagement` and its rules Quoin |
 | Graders and eval runner | Tether testing; suites and fabricated engagements Quoin |
 | Suggestions, session naming | Tether auxiliary profiles; prompts Quoin |
 | Gateway inference-table join | Tether correlation ids; the UC read Quoin over governed data |
@@ -162,7 +162,7 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 
 - Engagement resolution and inference (praxis's engagement-resolution module).
 - The engagement entitlement provider: team members minus exclusions from the UMF domain pack, the access-table
-  fill rule, engagement reason values (`exclusion`, `outside_session_engagement`), the engagement lock as a
+  fill rule, the entitlement rows (teams as allow rows, exclusions as deny rows), the engagement lock as a
   scope kind.
 - Persona: tables, kinds, picker, identity map, staff-directory identifier, admin UI.
 - Workflow content: the three general agent workflows (OR-7) as batten CONTRACT-033

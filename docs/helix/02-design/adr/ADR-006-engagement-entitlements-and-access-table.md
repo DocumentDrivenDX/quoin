@@ -27,12 +27,15 @@ ddx:
 # ADR-006: Engagement entitlements use batten's resource authorization port with Quoin policy data, and a materialized access table as backstop
 
 **Status**: Proposed. Design only; nothing is built. Owner direction (2026-12-14): entitlements
-are a batten concept, not Quoin code. The port is batten feature request BFR-01 (a request is
-being drafted for batten); until batten adopts it, FEAT-002's enforcement is open.
+are a batten concept, not Quoin code. The port is batten feature request BFR-01, now proposed to
+batten as CONTRACT-035 (resource entitlements, batten PR 80, open). This record follows that
+proposal as amended in its first review round: typed subjects (kind and id), `policy_denied` for a
+revoked held scope, and `x.batten.not_entitled` for a refusal on a child record. Until batten
+adopts it, FEAT-002's enforcement is open.
 
-Depends on: batten feature request BFR-01 (resource authorization port) and BFR-02 (row-rule
-qualification); batten ROADMAP (deny by default, group admission); batten CONTRACT-033 (audit
-frames, policy composition).
+Depends on: batten CONTRACT-035 (proposed, batten PR 80; BFR-01) and BFR-02 (row-rule
+qualification); batten ROADMAP (deny by default, group admission); batten CONTRACT-033 (policy
+composition, `before_call`, audit frames).
 
 ## Problem
 
@@ -48,25 +51,50 @@ negate, so "team minus exclusions" cannot be a row rule alone.
 
 ## Decision
 
-We will enforce engagement access in two layers.
+We will enforce engagement access in two layers, both batten mechanism, with Quoin supplying
+only declarations and data.
 
-1. **Port first.** batten's resource authorization port (BFR-01) decides person × engagement
-   before every invoke and fails closed. Quoin consumes it: it registers resource kind
-   `engagement` (actions `read`, `write`), declares the `engagement` input on each engagement-scoped
-   operation, and supplies **policy data**: engagement teams and exclusions as records the port
-   reads. Quoin writes no decision code.
-   - Port reasons: `not_entitled`, `entitlement_unavailable`, `resource_required`,
-     `outside_scope`.
-   - Quoin-registered reasons: `exclusion` and any others the organization pack needs.
-2. **Row-rule backstop.** Quoin keeps `EngagementAccess(login, engagement_id)`, written only by the batch
-   role. A Quoin hook fills it from engagement grants minus exclusions. `Document` and other
-   engagement-scoped records use `related(EngagementAccess on engagement_id, owner(login))`, so a direct read
-   returns only permitted rows, exclusions included.
-3. The policy data, the fill rule, engagement resolution and inference, combinability and reason
-   values are Quoin's. The port, the record shape, the batch write and the `related` rule are
-   batten mechanism (ADR-003 refinement 3).
-4. Hosts deny by default (`grants: required`, batten ROADMAP (deny by default, group admission)).
-5. Denials are audited with their code and Quoin attributes, never with document text (ADR-010).
+1. **Declarations.** Quoin declares `batten.entitlements` with resource kinds `engagement` and
+   `document` (parent `engagement`), actions `read` and `write`, and a `resolve` query operation for
+   `document` that returns `{id, parent_id}` read from the record.
+2. **Operations name the record, not the scope.** Each document operation declares
+   `resource: {kind: document, input: document_id, action: read}`. No operation takes an
+   `engagement` input as its authority. batten reads the id, resolves the document's engagement
+   **from the record, as the caller**, and decides on that chain (CONTRACT-035 rule 4). A caller
+   entitled to engagements A and B therefore cannot read a B document through a session pinned to
+   A: `before_call` compares the resolved engagement with the held scope and refuses
+   `x.batten.outside_scope` before anything is invoked.
+3. **Policy data as CONTRACT-035 rows.** Quoin writes entitlement rows through its own operations:
+   - team membership: `allow` rows, subject `{kind: person, id}` or `{kind: group, id}`, action
+     `read` or `write`, resource `engagement:<id>`;
+   - an exclusion: a `deny` row, subject `{kind: person, id}`, action `*`, resource
+     `engagement:<id>` (or `document:<id>` for one record).
+   A deny row anywhere in the parent chain wins; no allow row means `not_entitled`.
+4. **Refusals by surface** (CONTRACT-035 error semantics and Tether binding):
+
+   | Surface | Condition | Refusal |
+   |---|---|---|
+   | `Host.invoke` (browser, scripts, GraphQL) | no allow row, or record unreadable or absent | `not_entitled` |
+   | `Host.invoke` | matching deny row | `excluded` |
+   | `Host.invoke` | `document_id` missing | `resource_required` |
+   | `Host.invoke` | resolve or row read fails | `entitlement_unavailable` |
+   | Agent `before_call` | resolved engagement differs from the held engagement | `x.batten.outside_scope` |
+   | Agent `before_call` | held engagement still entitled, but this document is refused | `x.batten.not_entitled` |
+   | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` |
+   | Agent session policy | no held engagement where one is required | Tether `scope_required` |
+   | Agent session policy | row read fails | Tether `policy_unavailable` |
+
+   The batten reason (`not_entitled`, `excluded`, `outside_scope`) is kept in every audit frame.
+   Quoin registers no reason of its own for engagements.
+5. **Row-rule backstop.** Quoin keeps `EngagementAccess(login, engagement_id)`, written only by the
+   batch role from allow rows minus deny rows (CONTRACT-035 rule 6). `Document` uses
+   `related(EngagementAccess on engagement_id, owner(login))`, so a direct read returns only
+   permitted rows, exclusions included.
+6. The data, its fill timing, engagement resolution and inference, and combinability are Quoin's.
+   The decision, resolution from data, refusal mapping, record shape, batch write and `related` rule
+   are batten's (ADR-003 refinement 3).
+7. Hosts deny by default (CONTRACT-035 rule 7; batten ROADMAP).
+8. Denials are audited with their code and Quoin attributes, never with document text (ADR-010).
 
 ## Why We Chose This
 
@@ -96,14 +124,15 @@ that does not depend on operation authors.
   access table is recomputed; recompute timing is a Quoin policy value.
 - `related` is untested in batten (plan B.4, risk 2). Fallback `via`, then an app-side guard.
 
-**Drift signals to watch**: an engagement-scoped operation without a resource declaration; a person
+**Drift signals to watch**: a document operation without a resource declaration, or one that
+takes an `engagement` input as its authority; a person
 role with write access to `EngagementAccess`; an exclusion honoured by the port but not the table.
 
 ## Validation
 
 **Result**: not tested.
-**Evidence**: plan M3 and M8 native tests (typed `exclusion` from the port while the direct
-read returns nothing); batten feature request BFR-02 rule matrix rows 1, 2, 7.
+**Evidence**: plan M3 and M8 native tests (`excluded` on `Host.invoke`, `x.batten.outside_scope`
+for a document of another engagement in a pinned session, and an empty direct read); batten feature request BFR-02 rule matrix rows 1, 2, 7.
 
 ## Open questions
 
@@ -111,7 +140,7 @@ read returns nothing); batten feature request BFR-02 rule matrix rows 1, 2, 7.
 - What policy-data shape does BFR-01 accept (records the port reads, or a provider the app
   registers)? Settled in the batten request.
 - Is the batch-written access table acceptable, or should UMF gain a negating rule (plan C.6)?
-- Does Quoin's `outside_session_engagement` duplicate the host's `outside_scope`?
+- Answered: `outside_scope` from CONTRACT-035 replaces praxis's `outside_session_engagement`.
 - per-module grant model: a second provider later, or out of parity scope?
 
 ## Sources

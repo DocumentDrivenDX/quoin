@@ -342,8 +342,8 @@ contiguous per feature.
 ### Subsystem: Company research
 
 - **FR-72** — Web tools are offered only after the person confirms the research subject.
-- **FR-73** — No outgoing query or fetched URL contains a withheld term; the check runs in the
-  application's `authorize` hook.
+- **FR-73** — No outgoing query or fetched URL contains a withheld term; each web operation
+  checks its validated query and URL before any egress call.
 - **FR-74** — Every statement in the brief cites an archived source with a verbatim excerpt
   that a deterministic check finds in that source.
 - **FR-75** — Drafting happens in a state with no web tools, so the draft quotes only archived
@@ -427,7 +427,7 @@ contiguous per feature.
 |-------------|----------|-------|-----------------|
 | P0-1 | Reload mid-turn | A scripted turn streaming on a session; the page reloads | Turn completes from follow; no duplicated text |
 | P0-1 | Concurrent turn | Two turns posted to one session | One proceeds; the other is refused |
-| P0-2 | Excluded engagement | A team member excluded from one engagement reads a document on it | Typed `exclusion` denial; direct read returns no rows |
+| P0-2 | Excluded engagement | A team member excluded from one engagement reads a document on it | `excluded` on `Host.invoke`; direct read returns no rows |
 | P0-2 | Source down | Entitlement provider raises | `entitlement_unavailable`; no table query runs |
 | P0-3 | Ungranted operation | Operation with no grant under required grants | Denied with a typed reason |
 | P0-4 | Audit content | A turn that reads a document | Record has tool, engagement, decision; no document text |
@@ -519,7 +519,8 @@ Erik LaBianca, answers each.
 
 - The prototype milestone M8 passes in Quoin's CI on batten wheels: the ported
   `engagement-qa` eval cases pass on the double (one `needs_model` case manual),
-  `exclusion` is typed from the port while the direct read returns nothing, a person
+  a document of another engagement is refused `x.batten.outside_scope` in a pinned session,
+  `excluded` is returned on `Host.invoke` while the direct read returns nothing, a person
   cannot read another person's session, and the Playwright flow streams an answer.
 - SD-001 assigns every praxis capability an owner and direction.
 - No Quoin module implements a mechanism listed as batten's or Tether's in ADR-003.

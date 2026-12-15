@@ -53,8 +53,9 @@ Tether `novirhiza-tether` 0.3.2; UMF 0.10.18.
 
 - Mechanism goes to batten, agent mechanism to Tether, and domain policy and content to Quoin
   (ADR-003). Quoin builds no loop, identity parser, queue or audit sink (OR-3, OR-4).
-- Batten's tree and CI carry no domain nouns. Batten proves each mechanism on the neutral
-  `examples/doc-desk`; engagement-qa lives only in this repository (plan A.1 refinement 4).
+- Batten's tree and CI carry no domain nouns. Batten proves each mechanism on its existing
+  approval desk (`examples/approval-desk`), as batten SD-010 does; engagement-qa lives only in
+  this repository (plan A.1 refinement 4). No new batten example app is built.
 - Fabricated data only; no client or organization names anywhere (OR-5).
 - Deny by default and typed denials on every governed operation (OR-6).
 - Every slice ends with a check CI can run (unit, native or Playwright; see
@@ -62,12 +63,14 @@ Tether `novirhiza-tether` 0.3.2; UMF 0.10.18.
 
 ## Prototype shape (plan B.1)
 
-Two apps run on the same mechanism.
+Two apps run on the same mechanism. Departure from plan B.1: the plan's new `doc-desk` example
+is replaced by batten's existing approval desk, which batten SD-010 already uses for M2-M7.
 
-- **batten `examples/doc-desk`.** A domain-neutral document desk: collections, collection membership,
-  a materialized access list with exclusions, documents, and one agent profile with two read
-  tools, `list_documents` and `read_document`. It is the acceptance app for every batten
-  mechanism the prototype adds.
+- **batten `examples/approval-desk`** (exists). The acceptance app for every batten mechanism the
+  prototype adds, as batten SD-010 and CONTRACT-035 conformance already use it: kind `request`,
+  action `decide`, allow rows for a reviewer group, a deny row for one reviewer on one request, and
+  one agent workflow whose `decide` tool is state-gated (CONTRACT-033 conformance 5). Scope
+  resolved from data is proved on CONTRACT-035's test kind with a parent (conformance 6).
 - **Quoin `engagement-qa`** (this repository, package `novirhyza-quoin`). The same structure with
   engagements, engagement teams, exclusions and personas. It carries praxis's `prompt.md` and
   praxis's document-query evaluation file (5 cases). It runs on released batten wheels on the
@@ -89,9 +92,9 @@ vector search, persona switching, plug-in admission, schedules, Cloudflare, and 
 runs in CI.
 
 **Data model.**
-- doc-desk (batten): `Collection`, `CollectionGrant`, `Exclusion`, `CollectionAccess`
-  (materialized), `Document`. Session, turn and message state lives in Tether's journal. App
-  records hold only what the UI lists.
+- approval desk (batten, exists): its request records plus CONTRACT-035 entitlement rows and
+  the access record used as the backstop. Session, turn and message state lives in Tether's
+  journal. App records hold only what the UI lists.
 - engagement-qa (Quoin):
   - `Person`: persona id, login, kind, staff-directory identifier.
   - `Engagement`, `EngagementGrant` and `Exclusion`.
@@ -103,9 +106,11 @@ runs in CI.
   engagement and a fabricated person excluded from that engagement.
 
 **Two-layer enforcement.**
-1. Batten BFR-01 checks the operation's declared resource (the `engagement` input)
-   before invoke. It returns typed reasons: `not_entitled`, `entitlement_unavailable`,
-   `resource_required`, `outside_scope`, and the Quoin-registered `exclusion`.
+1. batten CONTRACT-035 (proposed in batten PR 80; BFR-01) checks the operation's declared resource,
+   the document id, resolving its engagement from the record as the caller, before invoke. Refusals
+   follow ADR-006: `not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on
+   `Host.invoke`; `x.batten.outside_scope` and `x.batten.not_entitled` in an agent's `before_call`;
+   Tether `policy_denied` when the held engagement is revoked.
 2. The UMF `related` rule over `EngagementAccess` is the backstop. A direct read returns only
    permitted rows, with exclusions applied.
 
@@ -121,13 +126,13 @@ land in batten (and Tether). M8 lands here.
 |---|---|---|---|
 | M0 | Decisions and records | Owner answers C Q1-Q3 (Q1, Q2 answered). Batten ADR-022, CONTRACT-032, CONTRACT-033 (agent sessions and agent workflows, with workflow states), SD-010 and the CONTRACT-024 amendment are merged as Proposed (batten PR 78). The plan's other batten ids were not adopted; each need is now a batten ROADMAP item or a batten feature request (BFR-01 to BFR-11, architecture). Quoin files BFR-01 (resource authorization port) and BFR-02 (row-rule qualification) before M1. | — |
 | M1 | UMF rule matrix | native: a neutral fixture in batten `tests/umf_postgres` proves `related`, `via` and `jsonb` on local `umf_postgres` (a person sees only related rows; a `jsonb` round trip). On failure, file upstream and use an app-side guard as the interim. | BFR-02 test matrix |
-| M2 | doc-desk records and seed | native: init on pgserver; row counts; `list_documents` as a member works and as a non-member returns nothing | example wiring (`scripts/boundary_model.py`, `pyproject.toml` pythonpath, native CI list, `package.json` typecheck) |
-| M3 | Entitlements, deny by default, typed denials, audit | native: allowed read; `not_entitled`; app reason `exclusion`; provider failure gives `entitlement_unavailable` with no table query; missing input gives `resource_required`; an ungranted operation under `grants: required` is denied; denial frames carry the code and app attributes and no document text | BFR-01 resource authorization port with Quoin policy data; deny by default (ROADMAP, local); audit attributes and denial frames |
+| M2 | Approval-desk entitlement data and seed | native: init on pgserver; entitlement rows and access record seeded; a reviewer with an allow row lists requests and one with none sees nothing | approval-desk entitlement declaration and seed (no new example wiring) |
+| M3 | Entitlements, deny by default, typed denials, audit | native: allowed read; `not_entitled`; a deny row gives `excluded`; provider failure gives `entitlement_unavailable` with no table query; missing input gives `resource_required`; an ungranted operation under `grants: required` is denied; denial frames carry the code and app attributes and no document text | BFR-01 resource authorization port with Quoin policy data; deny by default (ROADMAP, local); audit attributes and denial frames |
 | M4 | Model v2 and tools | unit: the stream yields deltas then one completion; tool calls round-trip; a caller-mode alias with no credential is refused before the backend; audit has no text; v1 unchanged; tool spec matches the operation schema; invalid arguments mean no invoke; a denied invoke gives a typed denied tool result; idempotent replay | the CONTRACT-024 amendment, CONTRACT-032 |
-| M5 | Tether turn in doc-desk | native: a scripted turn lists, reads, answers (`final`); a tool the current state does not offer is refused `state_tool_not_offered` with no invoke, and the next step offers it once the fact holds; the step limit stops a looping double; a policy denial is recorded and shown to the model; a concurrent turn is refused; a killed turn is recovered as `interrupted`; follow replays a finished turn | ADR-022, CONTRACT-033 (binding, store under ADR-021, workflow states: CONTRACT-033 conformance 5) |
-| M6 | Turn transport and UI | Playwright: the answer grows in at least 3 steps; the tool row appears before the text; a cross-collection read ends `denied` with no sentinel text on the page; pre-stream 403; reload mid-turn completes from follow without duplicate text; a second tab follows; actor change gives 409; axe passes | CONTRACT-033 HTTP |
-| M7 | Eval runner | native: doc-desk JSONL cases pass on a `ReplayModel` cassette; `needs_model` cases are skipped and recorded | Tether testing graders |
-| M8 | Quoin engagement-qa | in this repository's CI on batten wheels: the ported evaluation cases pass on the double (the `needs_model` case is manual); in state `choose` a scripted `read_document` is refused `state_tool_not_offered` and nothing is invoked, and after `engagement_held` the same call succeeds; `exclusion` is typed from the port while the direct read returns nothing (backstop); a person cannot read another person's session; Playwright mirrors M6 | none new; proves the boundary |
+| M5 | Tether turn in the approval desk | native: a scripted turn lists, reads, answers (`final`); a tool the current state does not offer is refused `state_tool_not_offered` with no invoke, and the next step offers it once the fact holds; the step limit stops a looping double; a policy denial is recorded and shown to the model; a concurrent turn is refused; a killed turn is recovered as `interrupted`; follow replays a finished turn | ADR-022, CONTRACT-033 (binding, store under ADR-021, workflow states: CONTRACT-033 conformance 5) |
+| M6 | Turn transport and UI | Playwright: the answer grows in at least 3 steps; the tool row appears before the text; a `decide` on a request the reviewer is excluded from ends `denied` with no sentinel text on the page; pre-stream 403; reload mid-turn completes from follow without duplicate text; a second tab follows; actor change gives 409; axe passes | CONTRACT-033 HTTP |
+| M7 | Eval runner | native: approval-desk JSONL cases pass on a `ReplayModel` cassette; `needs_model` cases are skipped and recorded | Tether testing graders |
+| M8 | Quoin engagement-qa | in this repository's CI on batten wheels: the ported evaluation cases pass on the double (the `needs_model` case is manual); in state `choose` a scripted `read_document` is refused `state_tool_not_offered` and nothing is invoked, and after `engagement_held` the same call succeeds; a `read_document` on a document of another engagement the person is also entitled to is refused `x.batten.outside_scope` in a session pinned to the first; `excluded` is returned on `Host.invoke` while the direct read returns nothing (backstop); a person cannot read another person's session; Playwright mirrors M6 | none new; proves the boundary |
 
 **Dependencies.** M1, M4 and the M3 port start at once. M2 needs M1. M3 needs M2. M5 needs M3
 and M4. M6 and M7 need M5. M8 needs M6 and M7.
@@ -150,7 +155,7 @@ check as the validation gate.
 |---|---|---|---|---|
 | K1 Draft the prototype design records | B `easel/praxis-records` | owner answers | M0 | 4d |
 | K2 UMF rule matrix (`related`, `via`, `jsonb`) | B `easel/umf-rule-matrix` | — | M1 | 4d |
-| K3 doc-desk scaffold, model, seed, CLI, prepare script, CI wiring | B `easel/doc-desk` | K2 (rules) | M2 | 4d |
+| K3 Approval-desk entitlement declaration, rows, access record and seed | B `easel/desk-entitlements` | K2 (rules) | M2 | 2d |
 | K4 BFR-01 resource authorization port, policy-data binding, `Host.invoke` enforcement, typed reasons | B `easel/entitlements` | — (K3 for native tests) | M3 | 7d |
 | K5 Deny by default (ROADMAP follow-up): local `grants: required` | B `easel/grants-required` | — | M3 | 2d |
 | K6 Audit attributes and denial capture | B `easel/audit-attributes` | K4 | M3 | 3d |
@@ -158,7 +163,7 @@ check as the validation gate.
 | K8 Operation-to-tool binding | B `easel/operation-tools` | K7 types | M4 | 4d |
 | K9 `packages/batten-tether`: model port, policy, audit sink, tool provider, PostgreSQL store binding; boundary model | B `easel/batten-tether` | K7, K8 | M5 | 10d |
 | K10 Tether changes K9 needs (extension points, pin) | T `easel/batten-binding` | K9 findings | M5 | 0-3d |
-| K11 Turn SSE route, follow route, shared frame writer; doc-desk UI and Playwright | B `easel/agent-turn-ui` | K9 | M6 | 7d |
+| K11 Turn SSE route, follow route, shared frame writer; approval-desk UI and Playwright | B `easel/agent-turn-ui` | K9 | M6 | 7d |
 | K12 Eval runner over praxis's JSONL format (Tether testing) | T or B `easel/eval-runner` | K9 | M7 | 3d |
 | K13 Quoin engagement-qa: model, seed, access hook, provider, agent workflow with its state table and the `engagement_held` fact, prompts, evals, UI | Q `easel/engagement-qa` | K3-K12 released as wheels | M8 | 6d |
 
@@ -173,11 +178,11 @@ negative control, and the CI-wiring check. No feature code lands before that che
 | Area | Engineer-days |
 |---|---|
 | Records (K1) | 4 |
-| Data and entitlement (K2-K6) | 20 |
+| Data and entitlement (K2-K6) | 18 |
 | Model, tools, Tether binding (K7-K10) | 19-22 |
 | Transport, UI, evals (K11-K12) | 10 |
 | Quoin engagement-qa (K13) | 6 |
-| **Total** | **59-62**, plus 20 % contingency for Tether integration: about **70** |
+| **Total** | **57-60**, plus 20 % contingency for Tether integration: about **68** |
 
 The critical path is K7, K8, K9, K11, then K13. With four engineers in parallel, M8 is about
 5 weeks out. With two engineers it is about 8 weeks.
@@ -191,7 +196,7 @@ ported eval suite passing, retired into batten or Tether, or dropped with a reco
 
 | Stage | Content | FEATs advanced | Batten / Tether records needed (Proposed) | Size |
 |---|---|---|---|---|
-| Prototype (M0-M8) | engagement-qa on the local host | FEAT-001, FEAT-002, FEAT-003 (no persona switching), FEAT-004 (attributes, denials), FEAT-005 (double only), FEAT-007 (read tools), FEAT-012 (engagement-qa only), FEAT-016, FEAT-017 (authored page), FEAT-018 (local host) | batten ADR-022, CONTRACT-032, CONTRACT-033 and SD-010 (merged); the rest of the plan's ids are not batten records | ~70 engineer-days |
+| Prototype (M0-M8) | engagement-qa on the local host | FEAT-001, FEAT-002, FEAT-003 (no persona switching), FEAT-004 (attributes, denials), FEAT-005 (double only), FEAT-007 (read tools), FEAT-012 (engagement-qa only), FEAT-016, FEAT-017 (authored page), FEAT-018 (local host) | batten ADR-022, CONTRACT-032, CONTRACT-033 and SD-010 (merged); the rest of the plan's ids are not batten records | ~68 engineer-days |
 | Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission. OBO for the model, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (SPA, CSP, PDF viewer under `spa_route`) | ROADMAP: generic host profiles (`embedded`), readiness, deny by default and group admission, credential hold; the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 (OBO beyond the model), BFR-10 | about 4-5 weeks hosting, plus 25-30 days identity and audit |
 | Stage 4: convergence | One concern at a time: jobs and schedules on batten (first); workflow profiles; plug-in registry retired into composition and packaging; MCP and workers; frames; the UMF emitter moved upstream; remaining workflows carried | FEAT-015 (jobs, schedules, person-acting runs), FEAT-006 (profiles, registry, states, skills), FEAT-008 (MCP, workers), FEAT-017 (frames), FEAT-010 (UMF packs), FEAT-009 (artifacts as UMF records), FEAT-012 to FEAT-014 (catalog, company research, topic watch), FEAT-001 (praxis loop fully retired) | BFR-03, BFR-06, BFR-07, BFR-08, BFR-09; ROADMAP worker transport; `batten.packaging`; the upstream UMF Lakebase issue | several L items; the UMF emitter lift is external |
 | Stage 5: governance as batten concepts | Only if the owner chooses this over Quoin code: an entitlement provider backed by Truss, an OTLP audit sink with governance reporting (grants and policy report), and per-person Lakebase roles | FEAT-002 (grant-model provider), FEAT-004 (governance reporting), FEAT-003 (per-person Postgres authority), FEAT-010 (grant-model pack) | BFR-01 (a second policy source), BFR-11, BFR-05 (per-person Lakebase roles) | not sized |
@@ -267,7 +272,7 @@ milestone check as its acceptance.
 
 The prototype is complete when:
 - [ ] M8 passes in this repository's CI on released batten wheels: the ported engagement-qa
-      evals on the double, the state-gated refusal, typed `exclusion` with an empty direct read, session isolation, and the
+      evals on the double, the state-gated refusal, `excluded` with an empty direct read, `x.batten.outside_scope` from record-resolved scope, session isolation, and the
       Playwright scenarios with axe.
 - [ ] Every K task's milestone check passes in its repository.
 - [ ] The `needs_model` case has been run by hand once and its result recorded.

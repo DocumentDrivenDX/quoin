@@ -79,7 +79,7 @@ Refinements:
    context-scope kind, event type); Quoin registers values. batten never names an engagement.
 3. **Access table.** The materialized access table, its batch write and the `related` row rule
    are batten mechanism. The rule that fills it ("engagement team minus exclusions") is Quoin's.
-4. **Neutral proofs.** batten proves mechanism with a neutral example (`examples/doc-desk`).
+4. **Neutral proofs.** batten proves mechanism on its existing approval desk (`examples/approval-desk`, batten SD-010).
    The domain app, engagement-qa, is Quoin.
 5. **Tooling bucket.** Preview branches, environment layering and bundle targets are operator and
    CI tooling, not runtime.
@@ -155,8 +155,8 @@ graph TB
 | Domain operations | Engagement queries, document reads, artifact writes, admin; later company research and topic watch | batten operations (CONTRACT-001); as tools via CONTRACT-032 | FEAT-007, FEAT-012 | ADR-001 |
 | Agent workflows | `engagement-qa`, `company-research`, `topic-watch`: instructions, model alias, operation tools, ordered states with `when` facts, a tool subset and a prompt section per state, eval file | batten CONTRACT-033 agent workflow declaration (`batten.agent/1`) | FEAT-006, FEAT-012, FEAT-013, FEAT-014, FEAT-016 | ADR-002, ADR-007 |
 | Workflow facts | `engagement_held`, `subject_confirmed`, `sources_archived`, `draft_saved`, `watch_confirmed`: async booleans over Quoin records and the session's held scope | CONTRACT-033 registered facts | FEAT-012 | ADR-003 |
-| Engagement policy data | Engagement teams and exclusions the port reads; fills `EngagementAccess`; registers reason `exclusion` | batten resource authorization port (feature request BFR-01) and the `related` row rule (BFR-02) | FEAT-002 | ADR-006 |
-| Workflow tool rules | The withheld-term rule for `company-research` | CONTRACT-033 `authorize(request)` hook | FEAT-013 | ADR-003 |
+| Engagement entitlement data | `batten.entitlements` declaration (kinds `engagement`, `document` with parent `engagement` and a `resolve` operation); allow rows for teams and deny rows for exclusions; fills `EngagementAccess` | batten CONTRACT-035 (proposed in batten PR 80; BFR-01) and the `related` row rule (BFR-02) | FEAT-002 | ADR-006 |
+| Workflow tool rules | The withheld-term check for `company-research`: each web operation checks its validated query and URL before egress | Quoin operation code behind batten egress (CONTRACT-029), invoked as a CONTRACT-032 tool | FEAT-013 | ADR-003 |
 | Persona service | Persona id, kinds, picker, identity map, staff-directory identifier | batten roles, `groupRoles`, ROADMAP (deny by default, group admission) admission | FEAT-003 | ADR-009 |
 | Audit attribute declarations | `engagement`, `workflow`, `workflow_version`, `persona_kind` and event kinds | BFR-04 `attributes` slots | FEAT-004 | ADR-010 |
 | Policy values | Injection-scan rule list, step ceilings, skills text | Tether `ResultGuard` and provider hooks | FEAT-006 | ADR-003 |
@@ -213,7 +213,7 @@ Quoin does not build the mechanism itself.
 
 | ID | Request | Quoin need | Plan id it replaces |
 |---|---|---|---|
-| BFR-01 | **Resource authorization port.** Person × resource-instance decisions, fail closed, typed reasons (`not_entitled`, `entitlement_unavailable`, `resource_required`, `outside_scope`, plus app-registered reasons), driven by policy data the application supplies (teams, exclusions). A separate request is being drafted for batten. | Engagement entitlements (FEAT-002, ADR-006) | CONTRACT-035 |
+| BFR-01 | **Resource entitlements.** Now proposed to batten as CONTRACT-035 (batten PR 80, open): subject × action × resource rows with typed subjects, allow and deny effects, parent kinds resolved from the record as the caller, fail-closed decisions, and refusals mapped per surface (`not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on `Host.invoke`; `x.batten.outside_scope` and `x.batten.not_entitled` in `before_call`; Tether `policy_denied` for a revoked held scope). | Engagement entitlements (FEAT-002, ADR-006) | CONTRACT-035 |
 | BFR-02 | **Row-rule qualification.** `related`, `via` and `jsonb` proved on `umf_postgres`, as the backstop for BFR-01. | Exclusion backstop (ADR-006) | ADR-028 test matrix |
 | BFR-03 | **Leased runs and host-driven schedules.** A PostgreSQL run store with leases, retry and progress; a `host` schedule driver for person-acting work with a firing re-check (amends CONTRACT-020/021 and ADR-018). | Jobs and schedules (FEAT-015, ADR-011) | ADR-026, ADR-027 |
 | BFR-04 | **Audit export.** OTLP export, `traceparent` propagation, application attribute slots and denial capture on top of CONTRACT-033 audit frames. | Audit record (FEAT-004, ADR-010) | CONTRACT-036 |
@@ -293,24 +293,26 @@ sequenceDiagram
   participant H as batten host gate
   participant T as Tether engine (batten.tether)
   participant M as batten model alias (CONTRACT-024)
-  participant E as batten authorization port + Quoin policy data
+  participant E as batten entitlements (CONTRACT-035) over Quoin rows
   participant D as Application schema
   U->>H: POST turn (SSE), session, message
   H->>H: identity, admission, deny by default (ROADMAP (deny by default, group admission))
   H->>T: run turn under lease (Tether store)
   T->>T: resolve state from facts; hide tools the state does not offer
   T->>M: stream with tools (alias, budget, audit)
-  M-->>T: tool call read_document(engagement, doc)
+  M-->>T: tool call read_document(document_id)
   T->>T: before_call: recompute state; refuse state_tool_not_offered
-  T->>H: invoke operation as tool (CONTRACT-032)
-  H->>E: decide(person, engagement, read) (resource authorization port, BFR-01)
-  alt entitled
+  T->>E: before_call: resolve document's engagement as the caller; compare with held scope
+  alt resolved engagement differs from held
+    E-->>T: Refusal x.batten.outside_scope (nothing invoked)
+  else held engagement, document refused
+    E-->>T: Refusal x.batten.not_entitled (nothing invoked)
+  else entitled
+    T->>H: invoke operation as tool (CONTRACT-032)
+    H->>E: decide(person, read, document, id) (CONTRACT-035)
     H->>D: read with related(EngagementAccess) row rule
     D-->>H: row
     H-->>T: tool result
-  else exclusion or not entitled
-    E-->>H: denied: exclusion | not_entitled
-    H-->>T: typed denied tool result; audit frame with code
   end
   T-->>U: deltas, tool rows, final (journal, follow)
 ```
