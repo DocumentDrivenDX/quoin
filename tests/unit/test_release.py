@@ -14,7 +14,7 @@ from batten.notify.memory import Outbox
 from novirhyza_quoin import app, collect, release
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.host import demo_binding
-from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, PATH, RUNNERS
+from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, PATH
 from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.search import binding
 from novirhyza_quoin.seed import GROUPS
@@ -59,7 +59,9 @@ def test_all_three_workflows_are_the_local_application(tmp_path: Path) -> None:
 def test_people_and_scheduled_runs_share_no_operation(tmp_path: Path) -> None:
     release.write(tmp_path, EVERY, MAIL)
     manifest, _ = read(tmp_path)
-    scheduled = {o["id"] for o in manifest["operations"] if o["roles"] == [RUNNERS]}
+    scheduled = {
+        o["id"] for o in manifest["operations"] if o["roles"] == [release.RUNNERS]
+    }
     assert scheduled == {o.id for o in collect.OPERATIONS}
     assert scheduled == {o["id"] for o in manifest["operations"] if o.get("job")}
     people = [o for o in manifest["operations"] if o["id"] not in scheduled]

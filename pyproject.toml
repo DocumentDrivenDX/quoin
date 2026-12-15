@@ -24,13 +24,15 @@ dev = ["httpx2==2.18.1", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml
 [tool.hatch.build.targets.wheel]
 packages = ["src/novirhyza_quoin"]
 
-# Batten's wheels are not published, so all four come from one commit of batten main.
+# Batten's wheels are not published, so all four come from one commit of batten.
+# DRAFT: this is the head of batten PR 133, which is not merged. Before this merges, pin the
+# commit of batten main that holds PRs 114, 126, 128, 130 and 133 (ADR-004).
 # Move every rev together. Delete this table when the wheels are on PyPI.
 [tool.uv.sources]
-novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten" }
-novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten-local" }
-novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten-storage" }
-novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten-tether" }
+novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "8a6258448bf175cb04378cb560f676f70686bf0e", subdirectory = "packages/batten" }
+novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "8a6258448bf175cb04378cb560f676f70686bf0e", subdirectory = "packages/batten-local" }
+novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "8a6258448bf175cb04378cb560f676f70686bf0e", subdirectory = "packages/batten-storage" }
+novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "8a6258448bf175cb04378cb560f676f70686bf0e", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
 # The versions batten's own CI runs against at the pinned commit. PostgreSQL differs: batten uses

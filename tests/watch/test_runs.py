@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
+from batten.contracts import Actor
 from tether.client import ModelRequest, StreamItem
 from turns import ask, frames
 from watches import FEED, Verdict, revised, rows, running, started
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
 
 OPENED, PAINT = FEEDS[FEED]
+COLLECTED = ("add_run", "add_coverage", "add_item", "add_finding", "add_alert")
 GONE = "https://nowhere.example/feed"
 
 
@@ -228,6 +230,31 @@ async def test_a_run_is_the_application_and_never_a_person(quoin: Quoin) -> None
         for who in ("analyst", SERVICE):
             refused = await quoin.change(who, operation.id, **inputs)
             assert refused.status == "denied", (who, operation.id, refused)
+
+
+async def test_a_run_reaches_tables_only_as_the_batch_role(
+    quoin: Quoin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a job on Databricks the execution's table port refuses every call."""
+    _ident, watch = await running(quoin)
+
+    async def refuse(actor: Actor, command: str, *_: object, **__: object) -> object:
+        raise AssertionError(f"{actor.kind} used {command} through the table port")
+
+    mark = len(frames(quoin))
+    with monkeypatch.context() as job:
+        job.setattr(quoin.local.tables.provider, "execute", refuse)
+        assert await run_watches(quoin.host, "daily") == {"succeeded": 1}
+    assert len(await found(quoin, watch)) == 1
+    used = {str(f["operation"]) for f in frames(quoin)[mark:]}
+    assert {"tables:batch:get_watch", "tables:batch:add_finding"} <= used
+
+    # Nobody makes a run's writes, and a person's read keeps to their own rows.
+    for command in (*COLLECTED, "list_running_watches"):
+        refused = await quoin.change("analyst", f"tables.{command}")
+        assert refused.status == "denied", (command, refused)
+    other = await quoin.call("lead", "watch_coverage", watch_id=watch)
+    assert other.status == "not_found"
 
 
 async def test_a_run_for_an_owner_who_left_is_skipped(quoin: Quoin) -> None:
