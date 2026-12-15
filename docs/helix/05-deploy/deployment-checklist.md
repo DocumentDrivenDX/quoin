@@ -94,7 +94,7 @@ Each of these works on the local host and assumes it.
 | What changes | Waits for | Needed by |
 |---|---|---|
 | The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents and the page for it are ready (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
-| The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held | batten 6 | QA: a complete audit record |
+| The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written; a workspace still needs batten 6 to ask as the person | batten 6 | QA: a complete audit record |
 | The release declares its entitlements and the engagement each operation is about | batten 5 | QA: typed refusals |
 | The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read the ledger key from the secret scope | batten 1, 9 and 10 | Watch |
