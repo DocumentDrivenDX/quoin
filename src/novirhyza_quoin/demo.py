@@ -6,15 +6,19 @@ sentence with a citation. Nothing it does decides access: it can only ask for a 
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import re
 from collections.abc import AsyncIterator
 from typing import Any
 
 from tether.client import (
+    AttemptIdentity,
     Message,
     ModelRequest,
     ModelResponse,
+    ResponseReceipt,
     StreamItem,
     TextDelta,
     TokenUsage,
@@ -26,16 +30,45 @@ WORD = re.compile(r"[a-z0-9]{3,}")
 
 
 class DemoModel:
+    """`pause_seconds` between words makes the answer stream at a readable pace."""
+
     provider = "demo"
+
+    def __init__(self, pause_seconds: float = 0.0) -> None:
+        self._pause = pause_seconds
 
     def stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
         return self._stream(request)
 
     async def _stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
         response = answer(request)
+        identity = await _started(request)
         for piece in re.findall(r"\S+\s*", response.content):
-            yield TextDelta(text=piece)
+            yield TextDelta(text=piece, identity=identity)
+            await asyncio.sleep(self._pause)
+        if request.attempts is not None and identity is not None:
+            receipt = ResponseReceipt(
+                provider=self.provider,
+                endpoint="offline",
+                schema_profile="model-port-v1",
+                request_id_source="none",
+            )
+            await request.attempts.observe(identity, receipt, usage=response.usage)
         yield response
+
+
+async def _started(request: ModelRequest) -> AttemptIdentity | None:
+    """Record the attempt. Tether streams text to a page only for a recorded attempt."""
+    if request.attempts is None:
+        return None
+    identity = await request.attempts.reserve()
+    sent = b'{"provider":"demo"}'
+    await request.attempts.start(
+        identity,
+        request_digest=hashlib.sha256(sent).hexdigest(),
+        wire_request=json.loads(sent),
+    )
+    return identity
 
 
 def answer(request: ModelRequest) -> ModelResponse:

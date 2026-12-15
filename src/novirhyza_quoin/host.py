@@ -76,7 +76,8 @@ def _limits() -> AgentBindingConfig:
     return AgentBindingConfig(
         context=ContextConfig(limits={ALIAS: window}),
         estimator=Estimator(),
-        client_limits=ClientLimits(),
+        # A closed page keeps its place until Tether's next heartbeat, so leave room for reloads.
+        client_limits=ClientLimits(max_followers=64),
         model_limits=ModelExecutionLimits(
             max_response_bytes=65_536,
             max_tool_argument_bytes=4_096,
@@ -148,7 +149,7 @@ async def opened(
     application: LocalApplication,
     settings: LocalSettings,
     *,
-    lease_seconds: float = 30.0,
+    lease_seconds: float = 10.0,
 ) -> AsyncGenerator[Host]:
     """An installed Quoin, with the agent's web API mounted at `/api/agent`."""
     models = application.models

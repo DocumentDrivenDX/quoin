@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quoin</title>
+<link rel="stylesheet" href="./assets/style.css">
+<script type="module" src="./assets/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Quoin</h1>
+  <form id="sign-in">
+    <label for="person">Signed in as</label>
+    <select id="person">
+      <option value="">Choose a person</option>
+      <option value="lead">Engagement lead</option>
+      <option value="analyst">Analyst</option>
+      <option value="reviewer">Reviewer</option>
+      <option value="guest">Guest</option>
+    </select>
+  </form>
+</header>
+<main>
+  <p id="notice" role="status" hidden></p>
+  <section id="choose" aria-labelledby="choose-heading" hidden>
+    <h2 id="choose-heading">Choose an engagement</h2>
+    <p id="none" hidden>You have no engagements.</p>
+    <ul id="engagements"></ul>
+  </section>
+  <section id="talk" aria-labelledby="talk-heading" hidden>
+    <div class="heading">
+      <h2 id="talk-heading"></h2>
+      <button id="leave" type="button" class="secondary">Start another</button>
+    </div>
+    <ol id="log" aria-label="Conversation"></ol>
+    <p id="live" hidden></p>
+    <p id="working" role="status"></p>
+    <button id="resume" type="button" hidden>Continue the interrupted answer</button>
+    <form id="ask" autocomplete="off">
+      <label for="question">Your question</label>
+      <textarea id="question" rows="2" maxlength="2000" required></textarea>
+      <button id="send" type="submit">Ask</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

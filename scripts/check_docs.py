@@ -28,7 +28,7 @@ UNSAFE = {
     "local path": re.compile(r"/Users/[A-Za-z]"),
     "internal git host": re.compile(r"\b[\w-]+\.ghe\.com\b"),
     "workspace host": re.compile(r"\b[\w-]+\.(cloud\.databricks\.com|azuredatabricks\.net)\b"),
-    "email address": re.compile(r"\b[\w.+-]+@(?!example\.)[\w-]+\.[\w.]+\b"),
+    "email address": re.compile(r"\b[\w.+-]+@(?!example\.)[\w.-]+\.[A-Za-z]{2,}\b"),
     "access token": re.compile(r"\b(dapi[0-9a-f]{32}|gh[pousr]_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{20,})\b"),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 }

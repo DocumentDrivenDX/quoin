@@ -253,7 +253,7 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 | Engagement records, seed and row rules | Built (`tests/engagements`) |
 | Agent workflow with its states, audit attributes on model calls, evals, restart recovery | Built (`tests/agent`), on an offline demo model |
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
-| Page and browser checks | Next |
+| Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
 | Document search | Next |
 | Typed entitlement refusals and the engagement lock | **Stopped**: batten gaps 1 and 2 below |
 
@@ -287,6 +287,10 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
    interrupted turns; the local host does neither. `host.py` calls batten's public
    `provision_agent_store`, `agent_store` and Tether's `recover_owner` on a database of its own in
    the local server, and can drop that code when the local host does it.
+7. **Stopping the local host with a page open.** On shutdown the local host ends its own event
+   streams but not those of a mounted agent API, and it sets no limit on the wait. With one page open
+   Ctrl-C never ends the process, not even a second one. A `timeout_graceful_shutdown` on its
+   server would end it.
 
 **Found while building.** A model that names a tool its state does not offer ends the turn
 (`model_unavailable`, `invalid_response`) and invokes nothing. `state_tool_not_offered` is the
