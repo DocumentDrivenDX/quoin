@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from batten.vector import Item, parse_collections
+from batten.vector import Item, KeywordBackend, parse_collections
 
 from novirhyza_quoin import search
 from novirhyza_quoin.seed import PEOPLE
@@ -57,6 +57,43 @@ async def test_an_index_that_is_wrong_about_readers_shows_nothing(quoin: Quoin) 
     await vectors.backend.upsert(spec, [stale], "lead")
     assert await found(quoin, "reviewer", HARBOR, "overtime") == []
     assert await found(quoin, "lead", HARBOR, "overtime") != []
+
+
+async def test_hidden_matches_displace_no_readable_one(quoin: Quoin) -> None:
+    """Ten better matches that the reviewer may no longer read, as the index still lists them."""
+    (spec,) = parse_collections(search.SETTINGS)
+    vectors = quoin.local.application.vectors
+    assert vectors is not None
+    before = await found(quoin, "reviewer", HARBOR, "warehouses")
+    assert before == [{"id": "doc-harbor-plan", "title": "Review plan"}]
+    hidden = [
+        Item(
+            f"doc-hidden-{n}",
+            (1.0,),
+            ("reviewer",),
+            {"engagement": HARBOR},
+            "warehouses",
+        )
+        for n in range(10)
+    ]
+    await vectors.backend.upsert(spec, hidden, "lead")
+    assert isinstance(vectors.backend, KeywordBackend)
+    ranked = await vectors.backend.search(
+        spec, ("warehouses",), 100, {"engagement": HARBOR}, "reviewer"
+    )
+    assert [match.id for match in ranked].index("doc-harbor-plan") == 10
+    assert await found(quoin, "reviewer", HARBOR, "warehouses") == before
+
+
+async def test_an_index_larger_than_one_search_is_refused(
+    quoin: Quoin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vectors = quoin.local.application.vectors
+    assert vectors is not None
+    many = search.DOCUMENTS * (search.MAX_DOCUMENTS // len(search.DOCUMENTS) + 1)
+    monkeypatch.setattr(search, "DOCUMENTS", many)
+    with pytest.raises(ValueError, match="at most 100 documents"):
+        await search.index(vectors)
 
 
 @pytest.mark.parametrize(
