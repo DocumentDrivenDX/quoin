@@ -17,5 +17,7 @@ what exists. Read the records in authority order.
 - **Test:** [test plan](03-test/test-plan.md).
 - **Build:** [implementation plan](04-build/implementation-plan.md), with the prototype
   milestones M0-M8 and tasks K1-K13.
+- **Deploy:** [deployment checklist](05-deploy/deployment-checklist.md), with what the first
+  deployment still needs and the owner's decisions, and the [runbook](05-deploy/runbook.md).
 
 `python3 scripts/check_docs.py` checks links, ids, frontmatter and traceability.

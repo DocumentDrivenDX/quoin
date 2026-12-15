@@ -28,7 +28,9 @@ ddx:
 
 # ADR-005: Deploy embedded on Databricks; prototype on the local PostgreSQL host
 
-**Status**: Proposed. Design only; nothing is built.
+**Status**: Proposed. The prototype runs on the local host (decision 2). Batten's embedded Databricks
+host is built and cannot serve Quoin's own operations yet, so decision 1 is not built; the
+[deployment checklist](../../05-deploy/deployment-checklist.md) lists what is missing.
 
 Depends on: batten CONTRACT-004 (`embedded` mode named, not built), ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001),
 BFR-05, CONTRACT-035 rule 7, ROADMAP (group admission).
@@ -52,7 +54,9 @@ one UMF release on fixed routes and cannot host an app with its own SPA and stre
 3. Quoin serves its own UI (first the authored pages of FEAT-017, later an SPA), CSP, deep links, `/health` and `/ready`; readiness aggregates
    batten's probe registry (ROADMAP (readiness, CONTRACT-001)) with Quoin's model probes. MCP probes are added only
    if BFR-06 (deferred) is reopened.
-4. Environment layers, bundle targets and preview databases are operator and CI tooling, not
+4. The App never migrates. A provisioning identity installs Quoin's schema and batten's before a
+   deploy (this answers plan C.7).
+5. Environment layers, bundle targets and preview databases are operator and CI tooling, not
    runtime (ADR-003 refinement 5).
 
 ## Why We Chose This
@@ -89,8 +93,6 @@ batten reading environment variables in embedded mode; a production deploy on th
 
 - Admission and defaults (plan C.5): should the host admit any verified workspace person with a
   default role, and should `grants: required` be the default now or on a new profile version?
-- Migrations (plan C.7): does Quoin migrate its own interim schema at startup during Stage 3,
-  while batten schemas use the provisioning identity?
 - RTO, RPO and instance count for production are not set.
 
 ## Sources

@@ -74,7 +74,8 @@ model and database probes.
   enabled (BFR-06, deferred). (FR-102)
 - **DEP-04**: Settings must be typed and layered per environment; secrets must come
   from the vault. (FR-103)
-- **DEP-05**: Migrations must run before deploy under a provisioning identity. (FR-104)
+- **DEP-05**: Migrations must run before deploy under a provisioning identity, for Quoin's schema
+  and batten's alike. The App never migrates. (FR-104)
 - **DEP-06**: Each branch must be deployable to a preview environment. (FR-105)
 - **DEP-07**: Shutdown must drain running turns and jobs. (FR-106)
 
@@ -114,6 +115,4 @@ None yet.
 
 ## Open Questions
 
-- Does Quoin migrate its own schema at startup during the Databricks stage while
-  batten schemas use the provisioning identity (plan C7)? Owner.
 - Final distribution name (working `novirhyza-quoin`). Owner.
