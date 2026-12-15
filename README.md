@@ -36,6 +36,9 @@ uv run python -m novirhyza_quoin serve    # http://127.0.0.1:8300/apps/quoin/
 Close the page before you stop the server with Ctrl-C: while a page is open the server waits for
 it (batten gap 7 in the [implementation plan](docs/helix/04-build/implementation-plan.md)).
 
+To send a copy of the audit log and spans to an OpenTelemetry collector, set `BATTEN_OTLP_ENDPOINT`
+(https, or http on this machine) before `serve`.
+
 ## Checks
 
 With [uv](https://docs.astral.sh/uv/) installed:
