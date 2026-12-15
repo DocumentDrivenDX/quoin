@@ -213,6 +213,7 @@ async function attempt(work: () => Promise<void>): Promise<void> {
 // Remove everything that belongs to the session or the person shown, before anything is awaited.
 function clear(): void {
   view += 1;
+  queue = Promise.resolve(); // nothing new waits for what the old view still loads
   events?.close();
   events = null;
   session = engagement = turn = answered = null;
@@ -253,6 +254,7 @@ async function show(id: string | null, held: Engagement | null): Promise<void> {
   const snapshot: Snapshot = await response.json();
   if (mine !== view) return;
   await draw();
+  if (mine !== view) return;
   await status(snapshot.view.summary, Number(snapshot.seq));
   if (mine === view) follow(id, Number(snapshot.seq));
 }

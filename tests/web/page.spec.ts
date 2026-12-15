@@ -185,6 +185,40 @@ test('a status read while the answer ran does not outlast the answer', async ({p
   await expect(second.getByRole('button', {name: 'Ask'})).toBeEnabled();
 });
 
+test("one person's slow conversation does not touch the next person's", async ({page, host}) => {
+  await begin(page, host, 'analyst', 'Harbor warehouse review');
+  await ask(page, 'What does the cost summary say?');
+  await expect(page.locator('#live')).toBeVisible();
+  // Reload during the answer, and hold the analyst's history until the reviewer is at work.
+  let release = (): void => {};
+  const opened = new Promise<void>(done => { release = done; });
+  let read = (): void => {};
+  const loading = new Promise<void>(done => { read = done; });
+  let first = true;
+  await page.route('**/history?*', async route => {
+    if (!first) return await route.continue();
+    first = false;
+    const response = await route.fetch();
+    read();
+    await opened;
+    await route.fulfill({response});
+  });
+  await page.reload();
+  await loading;
+  await page.getByLabel('Signed in as').selectOption('reviewer');
+  await page.getByRole('button', {name: 'Harbor warehouse review'}).click();
+  await expect(page.getByRole('button', {name: 'Ask'})).toBeEnabled();
+  const late = page.waitForResponse(/\/history\?/);
+  release();
+  await (await late).finished();
+  await page.evaluate(() => new Promise(done => setTimeout(done, 200)));
+  await expect(page.locator('#working')).toHaveText('');
+  await expect(page.locator('#log li')).toHaveCount(0);
+  await ask(page, 'What does the review plan say?');
+  await expect(answers(page)).toHaveText(['The review covers three warehouses and ends in week twelve [doc-harbor-plan].']);
+  await expect(page.locator('#working')).toHaveText('The answer is complete.');
+});
+
 test('an answer whose host was killed can be continued', async ({page, host}) => {
   await begin(page, host, 'analyst', 'Harbor warehouse review');
   await ask(page, 'What does the cost summary say?');
