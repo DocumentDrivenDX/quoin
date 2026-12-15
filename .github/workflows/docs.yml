@@ -50,6 +50,8 @@ jobs:
         run: uv run pytest -m integration tests/research
       - name: Topic watch on PostgreSQL
         run: uv run pytest -m integration tests/watch
+      - name: Workspace smoke test against the local host
+        run: uv run pytest -m integration tests/deploy
 
   web:
     runs-on: ubuntu-24.04
