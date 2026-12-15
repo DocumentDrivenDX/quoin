@@ -100,7 +100,9 @@ runs in CI.
   - `Engagement`, `EngagementGrant` and `Exclusion`.
   - `EngagementAccess(login, engagement_id)`: written by the batch role. A Quoin hook computes its rows
     as grants minus exclusions.
-  - `Document`, with person select `related(EngagementAccess on engagement_id, owner(login))`.
+  - `DocumentAccess(login, document_id)`: written by the batch role from allow rows minus
+    engagement and document deny rows; it guards documents one by one.
+  - `Document`, with person select `related(DocumentAccess on id, owner(login))`.
   - `Session`: owner, workflow, and an engagement set once.
 - Seeds come from praxis's fabricated organization rows (praxis's fabricated organization-data plug-in), plus one excluded
   engagement and a fabricated person excluded from that engagement.
@@ -109,10 +111,12 @@ runs in CI.
 1. batten CONTRACT-035 (proposed in batten PR 80; BFR-01) checks the operation's declared resource,
    the document id, resolving its engagement from the record as the caller, before invoke. Refusals
    follow ADR-006: `not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on
-   `Host.invoke`; `x.batten.outside_scope` and `x.batten.not_entitled` in an agent's `before_call`;
+   `Host.invoke`; `x.batten.denied` at agent dispatch, with `outside_scope`, `excluded` or
+   `not_entitled` in audit;
    Tether `policy_denied` when the held engagement is revoked.
-2. The UMF `related` rule over `EngagementAccess` is the backstop. A direct read returns only
-   permitted rows, with exclusions applied.
+2. The UMF `related` rule over `DocumentAccess` is the backstop. A direct read returns only
+   permitted documents: an engagement exclusion hides them all, a document deny row hides only
+   that document.
 
 ## Implementation Slices
 
@@ -132,7 +136,7 @@ land in batten (and Tether). M8 lands here.
 | M5 | Tether turn in the approval desk | native: a scripted turn lists, reads, answers (`final`); a tool the current state does not offer is refused `state_tool_not_offered` with no invoke, and the next step offers it once the fact holds; the step limit stops a looping double; a policy denial is recorded and shown to the model; a concurrent turn is refused; a killed turn is recovered as `interrupted`; follow replays a finished turn | ADR-022, CONTRACT-033 (binding, store under ADR-021, workflow states: CONTRACT-033 conformance 5) |
 | M6 | Turn transport and UI | Playwright: the answer grows in at least 3 steps; the tool row appears before the text; a `decide` on a request the reviewer is excluded from ends `denied` with no sentinel text on the page; pre-stream 403; reload mid-turn completes from follow without duplicate text; a second tab follows; actor change gives 409; axe passes | CONTRACT-033 HTTP |
 | M7 | Eval runner | native: approval-desk JSONL cases pass on a `ReplayModel` cassette; `needs_model` cases are skipped and recorded | Tether testing graders |
-| M8 | Quoin engagement-qa | in this repository's CI on batten wheels: the ported evaluation cases pass on the double (the `needs_model` case is manual); in state `choose` a scripted `read_document` is refused `state_tool_not_offered` and nothing is invoked, and after `engagement_held` the same call succeeds; a `read_document` on a document of another engagement the person is also entitled to is refused `x.batten.outside_scope` in a session pinned to the first; `excluded` is returned on `Host.invoke` while the direct read returns nothing (backstop); a person cannot read another person's session; Playwright mirrors M6 | none new; proves the boundary |
+| M8 | Quoin engagement-qa | in this repository's CI on batten wheels: the ported evaluation cases pass on the double (the `needs_model` case is manual); in state `choose` a scripted `read_document` is refused `state_tool_not_offered` and nothing is invoked, and after `engagement_held` the same call succeeds; a `read_document` on a document of another engagement the person is also entitled to is refused `x.batten.denied` (audit `outside_scope`) in a session pinned to the first; a document with its own deny row is refused `x.batten.denied` (audit `excluded`) while the session goes on; `excluded` is returned on `Host.invoke` while the direct read returns nothing (backstop); a direct read hides only the individually denied sibling document; a person cannot read another person's session; Playwright mirrors M6 | none new; proves the boundary |
 
 **Dependencies.** M1, M4 and the M3 port start at once. M2 needs M1. M3 needs M2. M5 needs M3
 and M4. M6 and M7 need M5. M8 needs M6 and M7.
@@ -272,7 +276,7 @@ milestone check as its acceptance.
 
 The prototype is complete when:
 - [ ] M8 passes in this repository's CI on released batten wheels: the ported engagement-qa
-      evals on the double, the state-gated refusal, `excluded` with an empty direct read, `x.batten.outside_scope` from record-resolved scope, session isolation, and the
+      evals on the double, the state-gated refusal, `excluded` with an empty direct read, `x.batten.denied` from record-resolved scope, the sibling backstop, session isolation, and the
       Playwright scenarios with axe.
 - [ ] Every K task's milestone check passes in its repository.
 - [ ] The `needs_model` case has been run by hand once and its result recorded.

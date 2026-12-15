@@ -107,14 +107,15 @@ not once per feature.
 | Rule | Test | Source |
 |---|---|---|
 | Deny by default | An operation with no declared grant, under `grants: required`, is denied. A test fails if the host's open behaviour returns. | batten ROADMAP (deny by default, group admission); plan B.4 item 6 |
-| `not_entitled` | A person outside the engagement team reading an engagement document gets `not_entitled`. | CONTRACT-035 (proposed, BFR-01) with Quoin entitlement rows |
+| `not_entitled` | Through `Host.invoke`, a person outside the engagement team reading an engagement document gets `not_entitled`, and so does a caller reading a document id that is invisible to them or does not exist (indistinguishable). | CONTRACT-035 (proposed, BFR-01) with Quoin entitlement rows |
 | `entitlement_unavailable` | A port whose policy source raises or times out gives `entitlement_unavailable`, and no table is queried. | BFR-01, fail closed |
 | `resource_required` | A document operation invoked without its declared `document_id` gives `resource_required`. | CONTRACT-035 (proposed, BFR-01) |
-| `outside_scope` from data | A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a B document with arguments that name A: `before_call` resolves the document's engagement from the record and refuses `x.batten.outside_scope`; nothing is invoked. | CONTRACT-035 conformance 6; ADR-006 |
-| Child-only refusal | In a session pinned to A, a `deny` row on one A document refuses that call `x.batten.not_entitled`; other A documents still read. | CONTRACT-035 (round-1 mapping); ADR-006 |
+| `outside_scope` from data | A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a B document with arguments that name A: dispatch resolves the document's engagement from the record and refuses `x.batten.denied` with audit `outside_scope`; nothing is invoked. | CONTRACT-035 conformance 6; ADR-006 |
+| Child-only refusal | In a session pinned to A, a `deny` row on one A document refuses that call at dispatch with `x.batten.denied` and audit `excluded`; the session goes on and other A documents still read. | CONTRACT-035 conformance 6; ADR-006 |
 | Held scope revoked | The held engagement loses its allow row: the next action is refused Tether `policy_denied`, and the audit frame carries `not_entitled`. | CONTRACT-035 conformance 7 |
 | `excluded` | A person with a `deny` row on an engagement reading one of its documents through `Host.invoke` gets `excluded`. | CONTRACT-035; ADR-006 |
-| Exclusion backstop | With the entitlement check bypassed, a direct UMF read as the excluded person returns no rows. The `related` row rule over `EngagementAccess` enforces this. | plan B.1 two-layer enforcement; ADR-006 |
+| Exclusion backstop | With the entitlement check bypassed, a direct UMF read of `Document` as a person excluded from the whole engagement returns no rows. | CONTRACT-035 conformance 11; ADR-006 |
+| Sibling backstop | Engagement A has documents D1 and D2; a person on A's team has a `deny` row on D1 only. A direct UMF read of A's documents as that person returns D2 and not D1. The `related` rule over `DocumentAccess` enforces this. | CONTRACT-035 rules 2 and 6; ADR-006 |
 | Typed tool denial | A denied tool call reaches the model as a typed denied tool result (`denied:` prefix kept), and the turn continues. | batten CONTRACT-032 (Proposed); praxis graders |
 | No document text in audit or denials | Seed documents carry a sentinel string. No audit span, log record, denial frame or error body contains it. A Playwright test checks the page as well. | OR-6; plan M3, M6 |
 | Session isolation | A person cannot read or follow another person's session. | plan M8 |

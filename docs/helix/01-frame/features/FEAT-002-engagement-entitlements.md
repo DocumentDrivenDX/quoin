@@ -86,19 +86,19 @@ every engagement call is refused as unavailable rather than allowed.
   not query engagement data. (FR-11)
 - **MAT-06**: Refusals must carry one typed batten reason (`not_entitled`, `excluded`,
   `entitlement_unavailable`, `resource_required`, `outside_scope`), mapped per surface as
-  ADR-006 lists: on `Host.invoke` as is; in an agent's `before_call` as `x.batten.outside_scope`
-  or `x.batten.not_entitled`; in the agent session policy as Tether `policy_denied`. (FR-12)
+  ADR-006 lists: on `Host.invoke` as is; at agent dispatch as `x.batten.denied` with the reason in
+  audit; in the agent session policy as Tether `policy_denied`. (FR-12)
 - **MAT-06a**: Document operations must declare the document id as their resource; the
   engagement is resolved from the record as the caller, never taken from an input. (FR-10)
 
 #### Lock
 - **MAT-07**: After a model has seen the transcript under an engagement, a call on another
-  engagement must be refused as `x.batten.outside_scope`, including a document of another
-  engagement the person is also entitled to. (FR-13)
+  engagement must be refused at dispatch with `x.batten.denied` (audit `outside_scope`),
+  including a document of another engagement the person is also entitled to. (FR-13)
 
 #### Backstop
-- **MAT-08**: Direct reads of engagement-scoped records must return only rows in the
-  person's materialized access set, exclusions applied. (FR-14)
+- **MAT-08**: Direct reads of documents must return only rows in the person's document-level
+  access record, with engagement and document deny rows applied. (FR-14)
 
 ### Non-Functional Requirements
 
@@ -117,8 +117,14 @@ None yet.
 - A person excluded from an engagement: `excluded` on `Host.invoke`; a direct read returns no
   rows.
 - A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a
-  B document: refused `x.batten.outside_scope` in `before_call`, nothing invoked, even when the
-  arguments name A.
+  B document: refused at dispatch with `x.batten.denied` (audit `outside_scope`), nothing
+  invoked, even when the arguments name A.
+- In that session, a document of A with its own deny row: `x.batten.denied` (audit `excluded`);
+  the session goes on.
+- A caller reads a document id that is invisible to them through `Host.invoke`: `not_entitled`,
+  the same as an absent id.
+- Engagement A has documents D1 and D2 and a team member has a deny row on D1 only: a direct
+  read returns D2 and hides D1.
 - The held engagement loses its allow row mid-session: the next action is refused Tether
   `policy_denied`, and the audit frame carries `not_entitled`.
 - Missing document id on a document tool: `resource_required`.

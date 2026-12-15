@@ -291,7 +291,7 @@ means after Stage 4, or when the workflow is scheduled.
 |---|---|---|---|---|---|---|---|
 | CAP-061 | Engagement taken from the request when it names an entitled engagement | FEAT-002 | Quoin | none | keep | prototype M8 |  |
 | CAP-062 | Engagement entitlement: team minus exclusions, fail closed | FEAT-002 | batten | batten feature request BFR-01 (resource authorization port); BFR-02 `related` rule | →B | prototype M8 | The port is batten mechanism (owner direction 2026-12-14); Quoin supplies policy data (teams, exclusions) and fills the access table backstop (Quoin ADR-006). |
-| CAP-063 | Engagement lock: a session keeps its engagement once a model has worked under it | FEAT-002 | Quoin | Tether scope package (unbuilt) to pin the engagement; batten feature request BFR-01 (CONTRACT-035 held-scope check) | keep | prototype M8 | Pinning is Tether mechanism; the check that a call stays inside the held engagement is CONTRACT-035 (`x.batten.outside_scope`, `policy_denied`). Kind `engagement` and its rules are Quoin data. |
+| CAP-063 | Engagement lock: a session keeps its engagement once a model has worked under it | FEAT-002 | Quoin | Tether scope package (unbuilt) to pin the engagement; batten feature request BFR-01 (CONTRACT-035 held-scope check) | keep | prototype M8 | Pinning is Tether mechanism; the check that a call stays inside the held engagement is CONTRACT-035 (`x.batten.denied` with audit `outside_scope`, `policy_denied`). Kind `engagement` and its rules are Quoin data. |
 | CAP-064 | Dataset rows governed by Unity Catalog policies on governed tags through one identity table | FEAT-002 | Quoin | batten CONTRACT-017 (exists; grants and policy report Proposed) | keep | Stage 3 | Administration is Quoin plus infrastructure; batten adds only a report. |
 | CAP-065 | Engagement close, retention and hold | FEAT-002 | Quoin | none | keep | later |  |
 
@@ -474,25 +474,29 @@ means after Stage 4, or when the workflow is scheduled.
 | dropped | 8 |
 
 **Batten dependency kind, by owner.** Counted from each row's Depends-on cell; a row can carry
-several kinds, so the kind totals exceed 156. Counting rules:
+several kinds, so the kind totals exceed 156. Every id is qualified by its repository: an id
+counts for the repository named before it in the same `;`-separated clause ("batten" or
+"Tether"), and an unqualified id counts as batten. Counting rules:
 - *none*: the cell starts with "none" (21 rows, matching the explicit "none" cells);
-- *adopted*: cites ADR-022, CONTRACT-032, CONTRACT-033, SD-010 or the CONTRACT-024 amendment;
-- *existing*: marked "(exists)" or cites a batten record that is on batten main (ADR-001..021,
-  CONTRACT-001..030);
-- *ROADMAP* and *feature request*: names a ROADMAP item or a BFR id;
-- *Tether*: names a Tether record or package.
+- *adopted*: a batten ADR-022, CONTRACT-032, CONTRACT-033, SD-010 or the CONTRACT-024
+  amendment;
+- *existing*: a batten record on batten main (ADR-001..021, CONTRACT-001..030), a batten
+  package, or "(exists)" in a batten clause;
+- *ROADMAP* and *feature request*: a batten ROADMAP item or a BFR id;
+- *Tether*: any Tether-qualified record, package or "(exists)"; Tether CONTRACT-001..003 are not
+  batten records.
 
 | Dependency | CAPs | Quoin | batten | Tether | tooling | dropped |
 |---|---|---|---|---|---|---|
 | adopted in batten PR 78 | 27 | 13 | 10 | 4 | 0 | 0 |
-| existing batten record or code | 61 | 23 | 27 | 9 | 1 | 1 |
+| existing batten record or code | 52 | 19 | 29 | 0 | 3 | 1 |
 | batten ROADMAP item | 14 | 3 | 9 | 0 | 2 | 0 |
 | batten feature request | 58 | 28 | 30 | 0 | 0 | 0 |
 | Tether | 24 | 7 | 1 | 16 | 0 | 0 |
 | none | 21 | 10 | 0 | 0 | 4 | 7 |
 
 Exceptions, documented rather than forced into a kind:
-- 6 rows depend only on Tether (CAP-012, CAP-013, CAP-025, CAP-050, CAP-120, CAP-121); some name Tether work with no record yet.
+- 13 rows depend only on Tether (CAP-003, CAP-004, CAP-007, CAP-012, CAP-013, CAP-016, CAP-025, CAP-029, CAP-031, CAP-032, CAP-050, CAP-120, CAP-121); some name Tether work with no record yet.
 - CAP-145 also depends on an upstream UMF fix outside batten; it counts as *existing*
   (`umf_postgres`).
 - CAP-063 counts both Tether (pinning) and BFR-01 (the held-scope check).
@@ -583,7 +587,7 @@ were deferred.
 | OR-3 | Direction column | →B, B← and ↑U rows | Each such row closes when the batten record is accepted and the praxis mechanism is removed |
 | OR-4 | Direction column | →T rows | Prototype M5 and M7 acceptance (plan B.2) |
 | OR-5 | Drop list | Organization-specific CAPs dropped | Repository hygiene check: no organization names, fabricated fixtures only |
-| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `excluded` on `Host.invoke` with an empty direct read, `x.batten.outside_scope` for a document of another engagement in a pinned session, session isolation |
+| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `excluded` on `Host.invoke` with an empty direct read, `x.batten.denied` (audit `outside_scope`) for a document of another engagement in a pinned session, the sibling backstop, session isolation |
 
 ### Gaps
 

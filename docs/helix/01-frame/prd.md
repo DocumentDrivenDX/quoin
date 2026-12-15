@@ -519,7 +519,8 @@ Erik LaBianca, answers each.
 
 - The prototype milestone M8 passes in Quoin's CI on batten wheels: the ported
   `engagement-qa` eval cases pass on the double (one `needs_model` case manual),
-  a document of another engagement is refused `x.batten.outside_scope` in a pinned session,
+  a document of another engagement is refused `x.batten.denied` (audit `outside_scope`) in a
+  pinned session, a direct read hides only an individually denied document,
   `excluded` is returned on `Host.invoke` while the direct read returns nothing, a person
   cannot read another person's session, and the Playwright flow streams an answer.
 - SD-001 assigns every praxis capability an owner and direction.

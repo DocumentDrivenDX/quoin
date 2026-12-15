@@ -151,7 +151,7 @@ graph TB
 
 | Component | Purpose | Batten or Tether surface it fills | FEAT | ADR |
 |---|---|---|---|---|
-| Domain records | `Person`, `Engagement`, `EngagementGrant`, `Exclusion`, `EngagementAccess`, `Document`, `Session`, artifacts, annotations | UMF model; row rules `owner`, `via`, `related`, `jsonb` (batten feature request BFR-02) | FEAT-002, FEAT-009 | ADR-008 |
+| Domain records | `Person`, `Engagement`, `EngagementGrant`, `Exclusion`, `EngagementAccess`, `DocumentAccess`, `Document`, `Session`, artifacts, annotations | UMF model; row rules `owner`, `via`, `related`, `jsonb` (batten feature request BFR-02) | FEAT-002, FEAT-009 | ADR-008 |
 | Domain operations | Engagement queries, document reads, artifact writes, admin; later company research and topic watch | batten operations (CONTRACT-001); as tools via CONTRACT-032 | FEAT-007, FEAT-012 | ADR-001 |
 | Agent workflows | `engagement-qa`, `company-research`, `topic-watch`: instructions, model alias, operation tools, ordered states with `when` facts, a tool subset and a prompt section per state, eval file | batten CONTRACT-033 agent workflow declaration (`batten.agent/1`) | FEAT-006, FEAT-012, FEAT-013, FEAT-014, FEAT-016 | ADR-002, ADR-007 |
 | Workflow facts | `engagement_held`, `subject_confirmed`, `sources_archived`, `draft_saved`, `watch_confirmed`: async booleans over Quoin records and the session's held scope | CONTRACT-033 registered facts | FEAT-012 | ADR-003 |
@@ -213,7 +213,7 @@ Quoin does not build the mechanism itself.
 
 | ID | Request | Quoin need | Plan id it replaces |
 |---|---|---|---|
-| BFR-01 | **Resource entitlements.** Now proposed to batten as CONTRACT-035 (batten PR 80, open): subject × action × resource rows with typed subjects, allow and deny effects, parent kinds resolved from the record as the caller, fail-closed decisions, and refusals mapped per surface (`not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on `Host.invoke`; `x.batten.outside_scope` and `x.batten.not_entitled` in `before_call`; Tether `policy_denied` for a revoked held scope). | Engagement entitlements (FEAT-002, ADR-006) | CONTRACT-035 |
+| BFR-01 | **Resource entitlements.** Now proposed to batten as CONTRACT-035 (batten PR 80, open): subject × action × resource rows with typed subjects, allow and deny effects, parent kinds resolved from the record as the caller, fail-closed decisions, and refusals mapped per surface (`not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on `Host.invoke`; `x.batten.denied` at dispatch with the reason in audit; Tether `policy_denied` for a revoked held scope; a per-document access record as the row-level backstop). | Engagement entitlements (FEAT-002, ADR-006) | CONTRACT-035 |
 | BFR-02 | **Row-rule qualification.** `related`, `via` and `jsonb` proved on `umf_postgres`, as the backstop for BFR-01. | Exclusion backstop (ADR-006) | ADR-028 test matrix |
 | BFR-03 | **Leased runs and host-driven schedules.** A PostgreSQL run store with leases, retry and progress; a `host` schedule driver for person-acting work with a firing re-check (amends CONTRACT-020/021 and ADR-018). | Jobs and schedules (FEAT-015, ADR-011) | ADR-026, ADR-027 |
 | BFR-04 | **Audit export.** OTLP export, `traceparent` propagation, application attribute slots and denial capture on top of CONTRACT-033 audit frames. | Audit record (FEAT-004, ADR-010) | CONTRACT-036 |
@@ -304,13 +304,13 @@ sequenceDiagram
   T->>T: before_call: recompute state; refuse state_tool_not_offered
   T->>E: before_call: resolve document's engagement as the caller; compare with held scope
   alt resolved engagement differs from held
-    E-->>T: Refusal x.batten.outside_scope (nothing invoked)
+    E-->>T: Refusal x.batten.denied, audit outside_scope (nothing invoked)
   else held engagement, document refused
-    E-->>T: Refusal x.batten.not_entitled (nothing invoked)
+    E-->>T: Refusal x.batten.denied, audit excluded or not_entitled (nothing invoked)
   else entitled
     T->>H: invoke operation as tool (CONTRACT-032)
     H->>E: decide(person, read, document, id) (CONTRACT-035)
-    H->>D: read with related(EngagementAccess) row rule
+    H->>D: read with related(DocumentAccess) row rule
     D-->>H: row
     H-->>T: tool result
   end

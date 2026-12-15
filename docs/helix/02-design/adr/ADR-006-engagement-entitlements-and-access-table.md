@@ -29,8 +29,9 @@ ddx:
 **Status**: Proposed. Design only; nothing is built. Owner direction (2026-12-14): entitlements
 are a batten concept, not Quoin code. The port is batten feature request BFR-01, now proposed to
 batten as CONTRACT-035 (resource entitlements, batten PR 80, open). This record follows that
-proposal as amended in its first review round: typed subjects (kind and id), `policy_denied` for a
-revoked held scope, and `x.batten.not_entitled` for a refusal on a child record. Until batten
+proposal at batten PR 80 head `3d64c14`: typed subjects (kind and id), `policy_denied` for a
+revoked held scope, and `x.batten.denied` for a record refused at dispatch, with the batten reason
+in audit. Until batten
 adopts it, FEAT-002's enforcement is open.
 
 Depends on: batten CONTRACT-035 (proposed, batten PR 80; BFR-01) and BFR-02 (row-rule
@@ -62,8 +63,8 @@ only declarations and data.
    `engagement` input as its authority. batten reads the id, resolves the document's engagement
    **from the record, as the caller**, and decides on that chain (CONTRACT-035 rule 4). A caller
    entitled to engagements A and B therefore cannot read a B document through a session pinned to
-   A: `before_call` compares the resolved engagement with the held scope and refuses
-   `x.batten.outside_scope` before anything is invoked.
+   A: at dispatch batten compares the resolved engagement with the held scope and refuses
+   `x.batten.denied` (audit `outside_scope`) before anything is invoked.
 3. **Policy data as CONTRACT-035 rows.** Quoin writes entitlement rows through its own operations:
    - team membership: `allow` rows, subject `{kind: person, id}` or `{kind: group, id}`, action
      `read` or `write`, resource `engagement:<id>`;
@@ -74,22 +75,29 @@ only declarations and data.
 
    | Surface | Condition | Refusal |
    |---|---|---|
-   | `Host.invoke` (browser, scripts, GraphQL) | no allow row, or record unreadable or absent | `not_entitled` |
+   | `Host.invoke` (browser, scripts, GraphQL) | no allow row, or the document is invisible to the caller or absent (the answer does not reveal which) | `not_entitled` |
    | `Host.invoke` | matching deny row | `excluded` |
    | `Host.invoke` | `document_id` missing | `resource_required` |
    | `Host.invoke` | resolve or row read fails | `entitlement_unavailable` |
-   | Agent `before_call` | resolved engagement differs from the held engagement | `x.batten.outside_scope` |
-   | Agent `before_call` | held engagement still entitled, but this document is refused | `x.batten.not_entitled` |
+   | Agent dispatch | resolved engagement differs from the held engagement | `x.batten.denied` (audit `outside_scope`) |
+   | Agent dispatch | held engagement still entitled, but a deny row on this document | `x.batten.denied` (audit `excluded`); the session goes on |
+   | Agent dispatch | held engagement still entitled, but no allow reaches this document | `x.batten.denied` (audit `not_entitled`) |
    | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` |
    | Agent session policy | no held engagement where one is required | Tether `scope_required` |
    | Agent session policy | row read fails | Tether `policy_unavailable` |
 
-   The batten reason (`not_entitled`, `excluded`, `outside_scope`) is kept in every audit frame.
+   The batten reason (`not_entitled`, `excluded`, `outside_scope`) is kept in every audit frame;
+   at dispatch it is in audit only, because the hook is boolean (CONTRACT-035 open question 4).
    Quoin registers no reason of its own for engagements.
-5. **Row-rule backstop.** Quoin keeps `EngagementAccess(login, engagement_id)`, written only by the
-   batch role from allow rows minus deny rows (CONTRACT-035 rule 6). `Document` uses
-   `related(EngagementAccess on engagement_id, owner(login))`, so a direct read returns only
-   permitted rows, exclusions included.
+5. **Row-rule backstop at document level.** An engagement-level access record would leak a
+   document that has its own deny row, so the backstop is per document. Quoin keeps
+   `DocumentAccess(login, document_id)`, written only by the batch role from allow rows minus deny
+   rows evaluated on each document's chain (engagement and document rows; CONTRACT-035 rules 2
+   and 6), and recomputed when rows or documents change. `Document` uses
+   `related(DocumentAccess on id, owner(login))`, so a direct read returns only permitted
+   documents: an engagement-wide exclusion hides all of them, and a document deny row hides only
+   that document. `EngagementAccess(login, engagement_id)`, built the same way, guards the
+   `Engagement` records.
 6. The data, its fill timing, engagement resolution and inference, and combinability are Quoin's.
    The decision, resolution from data, refusal mapping, record shape, batch write and `related` rule
    are batten's (ADR-003 refinement 3).
@@ -121,18 +129,21 @@ that does not depend on operation authors.
 
 **Trade-offs**:
 - Two representations of access must agree. A grant or exclusion change is visible only after the
-  access table is recomputed; recompute timing is a Quoin policy value.
+  access records are recomputed; recompute timing is a Quoin policy value. The document-level
+  record grows with documents × people; that is the price of hiding a single denied document.
 - `related` is untested in batten (plan B.4, risk 2). Fallback `via`, then an app-side guard.
 
 **Drift signals to watch**: a document operation without a resource declaration, or one that
 takes an `engagement` input as its authority; a person
-role with write access to `EngagementAccess`; an exclusion honoured by the port but not the table.
+role with write access to `DocumentAccess` or `EngagementAccess`; a deny row honoured by the port
+but not by the access records.
 
 ## Validation
 
 **Result**: not tested.
-**Evidence**: plan M3 and M8 native tests (`excluded` on `Host.invoke`, `x.batten.outside_scope`
-for a document of another engagement in a pinned session, and an empty direct read); batten feature request BFR-02 rule matrix rows 1, 2, 7.
+**Evidence**: plan M3 and M8 native tests (`excluded` and `not_entitled` on `Host.invoke`;
+`x.batten.denied` with audit `outside_scope` or `excluded` at dispatch; a direct read that hides
+only the individually denied sibling document); batten feature request BFR-02 rule matrix rows 1, 2, 7.
 
 ## Open questions
 

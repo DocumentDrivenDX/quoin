@@ -45,7 +45,7 @@ tests only `owner`, `any` and `deny`.
 ## Decision
 
 1. **Domain state is UMF records in Quoin's application schema**: `Person`, `Engagement`,
-   `EngagementGrant`, `Exclusion`, `EngagementAccess`, `Document`, `Session` (owner, workflow, engagement
+   `EngagementGrant`, `Exclusion`, `EngagementAccess`, `DocumentAccess`, `Document`, `Session` (owner, workflow, engagement
    set once), artifacts, annotations, per-person rate windows. Open shapes use `jsonb`. Row rules:
    `owner`, `via` for child records, `related` for engagement-scoped records (ADR-006). Writes are
    declared operations with idempotent keys.
