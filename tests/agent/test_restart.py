@@ -47,7 +47,7 @@ async def test_a_killed_turn_is_interrupted_and_resumes(root: Path) -> None:
         child.wait()
     ident = session_file.read_text()
 
-    async with opened(app, settings, lease_seconds=1) as host:
+    async with opened(app, settings, lease_seconds=5) as host:
         await host.local.host.start()
         assert await host.local.host.admit(app.artifact)
         identities = host.local.identities
