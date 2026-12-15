@@ -1,0 +1,153 @@
+"""Quoin as a Databricks App: `python -m novirhyza_quoin.databricks`, in the App's source directory.
+
+The directory holds `quoin.bab`, `page/` and `deployment/` (docs/helix/05-deploy/runbook.md).
+Batten's embedded host does the sign-in checks, permissions, audit, database and agents; this
+gives it Quoin's code and serves the page.
+
+It binds what engagement-qa needs. The other workflows need a research provider, a mail channel
+and the jobs' entry point, and batten refuses to start a release that declares what is not bound.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from pathlib import Path
+from typing import Any, Protocol, cast
+
+from batten.capabilities import ModelBindingConfig
+from batten.contracts import OperationOutcome
+from batten.hosting.databricks.embedded import (
+    AgentOperator,
+    DatabricksBindings,
+    EmbeddedHost,
+    serving_alias,
+)
+from batten.model import Budget
+from batten.tables import TablePort
+from batten.tether import AgentCall, AgentRequest
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import FileResponse, Response
+from starlette.routing import Mount, Route
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from . import about, search
+from .app import QuoinOperations
+from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
+from .workflows import ALIAS
+
+ENDPOINT = "QUOIN_MODEL_ENDPOINT"
+MODEL_SECONDS = 120.0  # one model call; a long answer is streamed within it
+TOKENS = 500_000  # a day, for everyone together; batten then refuses more calls
+ASSETS = ("app.js", "style.css")
+HEADERS = {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self'; base-uri 'none'; form-action 'self';"
+    " frame-ancestors 'none'; object-src 'none'",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+}
+
+
+class _Reads(Protocol):
+    """What batten PR 131 adds to `AgentCall` and `AgentRequest`. Remove this when it is in."""
+
+    async def query(
+        self, operation: str, inputs: Mapping[str, object] | None = None
+    ) -> OperationOutcome: ...
+
+
+async def _ask(
+    of: AgentCall | AgentRequest, operation: str, inputs: Mapping[str, object]
+) -> OperationOutcome:
+    """As the session's person, through the host's own checks."""
+    return await cast(_Reads, of).query(operation, inputs)
+
+
+def _execution(tables: TablePort, _people: Mapping[str, str]) -> QuoinOperations:
+    return QuoinOperations(tables)
+
+
+def bindings(
+    workspace: str, endpoint: str, *, transport: Any = None
+) -> DatabricksBindings:
+    """Quoin's code and its model. `workspace` is the bare host name, and `transport` replaces
+    the network in a test."""
+    assistant = serving_alias(
+        endpoint,
+        Budget(TOKENS),
+        model_limits(MODEL_SECONDS),
+        workspace=workspace,
+        identity="caller",  # the person's own token, never the App's
+        transport=transport,
+    )
+    return DatabricksBindings(
+        execution=_execution,
+        hooks=search.HOOKS,
+        model=ModelBindingConfig({ALIAS: assistant}),
+        agents=AgentOperator(
+            agent_binding(
+                endpoint,
+                model_seconds=MODEL_SECONDS,
+                turn_entries=DEFAULT_TURN_ENTRIES,
+            ),
+            about.FACTS,
+            about.authorize(_ask),
+            about.attributes(_ask),
+        ),
+    )
+
+
+class Embedded(Protocol):
+    """The part of `EmbeddedHost` the App uses."""
+
+    async def api(self, scope: Scope, receive: Receive, send: Send) -> None: ...
+    def gate(self, app: ASGIApp) -> ASGIApp: ...
+    def open(self) -> AbstractAsyncContextManager[object]: ...
+
+
+def create_app(batten: Embedded, page: Path) -> Starlette:
+    """The page at `/`, batten's routes at `/api`. Nobody gets either without signing in."""
+
+    async def home(_request: Request) -> Response:
+        return FileResponse(page / "index.html", headers=HEADERS)
+
+    async def asset(request: Request) -> Response:
+        name = request.path_params["name"]
+        if name not in ASSETS:
+            return Response(status_code=404, headers=HEADERS)
+        return FileResponse(page / name, headers=HEADERS)
+
+    @asynccontextmanager
+    async def lifespan(_app: Starlette) -> AsyncGenerator[None]:
+        async with batten.open():
+            yield
+
+    app = Starlette(
+        lifespan=lifespan,
+        routes=[
+            Route("/", home),
+            Route("/assets/{name}", asset),
+            Mount("/api", app=batten.api),
+        ],
+    )
+    app.add_middleware(batten.gate)  # last, so that it runs first
+    return app
+
+
+def main() -> None:
+    source = Path.cwd()
+    # Apps sets DATABRICKS_HOST, with or without the scheme.
+    workspace = os.environ["DATABRICKS_HOST"].removeprefix("https://").rstrip("/")
+    batten = EmbeddedHost.from_environment(
+        source / "quoin.bab",
+        source / "deployment",
+        bindings=bindings(workspace, os.environ[ENDPOINT]),
+    )
+    batten.serve(create_app(batten, source / "page"))
+
+
+if __name__ == "__main__":
+    main()
