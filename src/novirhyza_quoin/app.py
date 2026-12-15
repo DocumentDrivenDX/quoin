@@ -131,6 +131,7 @@ def application(
         {**GROUPS, RUNNERS: [SERVICE]},
         DATABASE,
         execution,
+        entitlements=operations.ENTITLEMENTS,
         capability_settings={
             "model": MODEL_SETTINGS,
             "agents": AGENTS,

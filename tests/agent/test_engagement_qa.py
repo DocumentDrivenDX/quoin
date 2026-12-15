@@ -126,7 +126,7 @@ async def test_an_excluded_person_gets_no_document_text(
     ident = await session(quoin, person, HARBOR)
     script = Script(("read_document", {"document_id": document}))
     result = await ask(quoin, person, ident, "Read it", script)
-    assert results(result.messages) == ["not_found: not_found"]
+    assert results(result.messages) == ["denied: not_entitled"]
     result = await ask(quoin, person, ident, f"About {HARBOR}: what is in {document}?")
     assert result.messages[-1].content.startswith("I could not open that.")
 

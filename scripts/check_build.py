@@ -22,6 +22,7 @@ PUBLIC = TETHER | {
     "batten.asgi",
     "batten.capabilities",
     "batten.contracts",
+    "batten.entitlements",
     "batten.hosting",
     "batten.hosting.local",
     "batten.jobs",

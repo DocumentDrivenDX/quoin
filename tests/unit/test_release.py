@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from batten.contracts import Resource
 from batten.notify.memory import Outbox
 
 from novirhyza_quoin import app, collect, release
@@ -48,6 +49,12 @@ def test_all_three_workflows_are_the_local_application(tmp_path: Path) -> None:
         (o["id"], o["mutation"], tuple(o.get("attributes", {}).items()))
         for o in manifest["operations"]
     } == {(o.id, o.mutation, o.attributes) for o in local.operations}
+    assert {
+        o["id"]: Resource(**o["resource"])
+        for o in manifest["operations"]
+        if "resource" in o
+    } == {o.id: o.resource for o in local.operations if o.resource}
+    assert manifest["entitlements"] == local.entitlements
     assert len(manifest["operations"]) == len(local.operations)
     assert set(declared["hooks"]) == set(local.hooks)
     assert {
@@ -75,9 +82,41 @@ def test_one_workflow_carries_only_its_own(name: str, tmp_path: Path) -> None:
     assert agent["id"] == name
     assert {tool["operation"] for tool in agent["tools"]} <= operations
     assert set(declared["hooks"]) <= operations
+    assert ("entitlements" in manifest) == (name == "engagement-qa")
     assert (tmp_path / "jobs.json").exists() == (name == "topic-watch")
     assert ("channels" in declared) == (name == "topic-watch")
     assert ("connections" in declared) == (name != "engagement-qa")
+
+
+def seeded(model: bytes) -> list[dict[str, str]]:
+    tables = json.loads(model)["modules"][0]["extensions"]["umf.tables"]
+    return [
+        {v["field"]["element"]: v["value"]["string"] for v in row["values"]}
+        for row in tables["seedSets"][0]["rows"]
+        if row["table"] == "entitlements"
+    ]
+
+
+def test_the_people_to_install_get_the_entitlements_of_those_they_stand_in_for() -> (
+    None
+):
+    people = json.loads((DEPLOY / "people.example.json").read_text())["people"]
+    rows = seeded(release.for_people(PATH.read_bytes(), people))
+    assert {row["ent_subject_kind"] for row in rows} == {"person"}
+    assert len({row["ent_id"] for row in rows}) == len(rows)
+    robin, sam = "user:robin@example.org", "user:sam@example.org"
+    assert {
+        (row["ent_subject"], row["ent_resource_id"], row["ent_effect"]) for row in rows
+    } == {
+        (robin, "eng-harbor", "allow"),
+        (sam, "eng-harbor", "allow"),
+        (robin, "eng-meadow", "allow"),
+        (robin, "eng-meadow", "deny"),
+        (sam, "doc-harbor-costs", "deny"),
+    }
+    for wrong in ({"user:a@example.org": "other_role"}, {"a": "quoin_lead"}):
+        with pytest.raises(ValueError, match=r"people\.json"):
+            release.for_people(PATH.read_bytes(), wrong)
 
 
 def test_the_same_release_gives_the_same_bytes(tmp_path: Path) -> None:

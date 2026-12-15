@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from batten.contracts import Actor, OperationOutcome
+from batten.entitlements import EntitlementRow
 
 from novirhyza_quoin.seed import DOCUMENTS
 
@@ -49,15 +50,15 @@ async def test_a_person_reads_only_what_their_team_allows(
         if engagement in reads:
             assert ids(listed, "documents") == reads[engagement]
         else:
-            assert (listed.status, listed.code) == ("not_found", "not_found")
+            assert (listed.status, listed.code) == ("denied", "not_entitled")
     for document in DOCUMENTS:
         read = await quoin.call(person, "read_document", document_id=document.id)
         if document.id in reads.get(document.engagement, set()):
             assert read.result["text"] == document.body
         else:
             assert (read.status, read.code, read.result) == (
-                "not_found",
-                "not_found",
+                "denied",
+                "not_entitled",
                 {},
             )
 
@@ -67,11 +68,9 @@ async def test_a_hidden_document_looks_like_an_absent_one(quoin: Quoin) -> None:
         "analyst", "read_document", document_id="doc-meadow-notes"
     )
     absent = await quoin.call("analyst", "read_document", document_id="doc-none")
-    assert (hidden.status, hidden.code, hidden.result) == (
-        absent.status,
-        absent.code,
-        absent.result,
-    )
+    malformed = await quoin.call("analyst", "read_document", document_id="doc'; --")
+    for one in (hidden, absent, malformed):
+        assert (one.status, one.code, one.result) == ("denied", "not_entitled", {})
 
 
 async def test_the_database_hides_rows_when_the_operations_are_bypassed(
@@ -127,7 +126,7 @@ async def test_a_person_cannot_hold_an_engagement_they_cannot_read(
     refused = await quoin.change(
         "analyst", "hold_engagement", session_id=session, engagement_id=MEADOW
     )
-    assert (refused.status, refused.code) == ("not_found", "not_found")
+    assert (refused.status, refused.code) == ("denied", "not_entitled")
     direct = await quoin.local.tables.provider.execute(
         quoin.person("analyst"),
         "add_session",
@@ -144,7 +143,6 @@ async def test_a_person_cannot_hold_an_engagement_they_cannot_read(
     [
         ("read_document", {}),
         ("read_document", {"document_id": ""}),
-        ("read_document", {"document_id": "doc'; --"}),
         ("read_document", {"document_id": "doc-harbor-plan", "engagement_id": HARBOR}),
         ("list_engagements", {"engagement_id": HARBOR}),
     ],
@@ -153,6 +151,33 @@ async def test_undeclared_or_malformed_inputs_are_invalid(
     quoin: Quoin, operation: str, inputs: dict[str, str]
 ) -> None:
     assert (await quoin.call("lead", operation, **inputs)).status == "invalid"
+
+
+async def test_the_entitlement_rows_decide_before_the_operation_runs(
+    quoin: Quoin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The access records still allow the read, so only the rows can refuse it."""
+    tables, read = quoin.local.tables, {"document_id": "doc-harbor-plan"}
+    stored = tables.entitlement_rows
+
+    async def excluded(*args: Any) -> list[EntitlementRow]:
+        deny = ("person", "lead", "read", "document", "doc-harbor-plan", "deny")
+        return [*await stored(*args), EntitlementRow(*deny)]
+
+    async def broken(*_args: Any) -> list[EntitlementRow]:
+        raise RuntimeError("the rows cannot be read")
+
+    for rows, expected in (
+        (excluded, ("denied", "excluded")),
+        (broken, ("unavailable", "entitlement_unavailable")),
+    ):
+        monkeypatch.setattr(tables, "entitlement_rows", rows)
+        found = await quoin.call("lead", "read_document", **read)
+        assert (found.status, found.code, found.result) == (*expected, {})
+    monkeypatch.undo()
+    assert (await quoin.call("lead", "read_document", **read)).status == "succeeded"
+    missing = await quoin.call("lead", "read_document")
+    assert (missing.status, missing.code) == ("invalid", "resource_required")
 
 
 async def test_an_operation_that_is_not_granted_is_denied(quoin: Quoin) -> None:
@@ -171,8 +196,9 @@ async def test_the_audit_names_the_engagement_and_never_holds_document_text(
         await quoin.call("lead", "read_document", document_id=document.id)
         await quoin.call("guest", "read_document", document_id=document.id)
     recorded = quoin.recorded()
-    assert '"attributes":{"engagement":"eng-harbor"}' in recorded
-    assert '"code":"not_found"' in recorded
+    assert '"engagement":"eng-harbor"' in recorded
+    assert '"resource_id":"doc-harbor-plan"' in recorded
+    assert '"code":"not_entitled"' in recorded
     assert not [d.id for d in DOCUMENTS if d.marker in recorded]
 
 
