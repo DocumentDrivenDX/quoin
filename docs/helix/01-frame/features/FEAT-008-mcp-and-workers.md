@@ -16,7 +16,8 @@ ddx:
 
 # FEAT-008: MCP tool sources and sandboxed workers
 
-**Status**: Draft
+**Status**: Draft. Deferred: MCP waits for Tether (BFR-06, owner 2026-12-14). Until then every
+tool is a batten operation (FEAT-007).
 **Feature ID**: FEAT-008
 **Priority**: P1
 **Owner**: Erik LaBianca
@@ -55,10 +56,9 @@ credentials and reaches only the hosts it declared.
 
 ## Ownership
 
-- **batten mechanism**: MCP client (batten feature request BFR-06 "MCP tool sources", Proposed;
-  not praxis CONTRACT-034), worker transport and warm pools (batten ROADMAP (worker transport),
+- **batten mechanism**: MCP client binding (BFR-06, deferred until Tether has MCP), worker transport and warm pools (batten ROADMAP (worker transport),
   ROADMAP (worker transport)), egress and credentials.
-- **Tether mechanism**: tool provider interface (Tether has no MCP client).
+- **Tether mechanism**: tool provider interface (Tether has no MCP client yet).
 - **Quoin policy and content**: the server list, which tools are enabled, per-server
   identity mode.
 
@@ -100,7 +100,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-007, FEAT-015 (warm pools share job limits).
-- **External**: batten feature request BFR-06, ROADMAP (worker transport), ROADMAP (worker transport).
+- **External**: BFR-06 (deferred), batten ROADMAP (worker transport).
 
 ## Out of Scope
 

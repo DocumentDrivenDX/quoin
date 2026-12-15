@@ -31,7 +31,7 @@ ddx:
 **Status**: Proposed. Design only; nothing is built.
 
 Depends on: batten CONTRACT-004 (`embedded` mode named, not built), ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001),
-BFR-05, ROADMAP (deny by default, group admission) (Databricks half), BFR-10.
+BFR-05, CONTRACT-035 rule 7, ROADMAP (group admission).
 
 ## Problem
 
@@ -49,8 +49,9 @@ one UMF release on fixed routes and cannot host an app with its own SPA and stre
 2. **Development and prototype**: the batten local host on pgserver PostgreSQL 18, loopback
    only, with model doubles. The prototype scope is plan B.1 (no Databricks, OBO, MCP, workers,
    uploads, vector search, persona switching, schedules).
-3. Quoin serves its own SPA, CSP, deep links, `/health` and `/ready`; readiness aggregates
-   batten's probe registry (ROADMAP (readiness, CONTRACT-001)) with Quoin's model and MCP probes.
+3. Quoin serves its own UI (first the authored pages of FEAT-017, later an SPA), CSP, deep links, `/health` and `/ready`; readiness aggregates
+   batten's probe registry (ROADMAP (readiness, CONTRACT-001)) with Quoin's model probes. MCP probes are added only
+   if BFR-06 (deferred) is reopened.
 4. Environment layers, bundle targets and preview databases are operator and CI tooling, not
    runtime (ADR-003 refinement 5).
 
@@ -75,7 +76,7 @@ incrementally; the prototype runs in CI on batten's strongest tier.
 
 **Trade-offs**:
 - Stage 3 needs unbuilt batten work: ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001), group admission, BFR-05
-  hold and model OBO, a PostgreSQL jobs store.
+  and model OBO.
 - UMF `HostedTables` install is refused on Lakebase today (an open UMF issue). It does not block
   the prototype; it blocks the same model in Stage 3.
 - Provisional turn text is visible only in the owning process. Several App instances need sticky

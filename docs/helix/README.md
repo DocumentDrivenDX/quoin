@@ -11,7 +11,7 @@ this tree is built yet; every record describes intent. Read them in authority or
   [feature registry](01-frame/feature-registry.md) and [feature specs](01-frame/features/).
 - **Design:** [architecture](02-design/architecture.md) (including the
   [batten dependency register](02-design/architecture.md#batten-dependency-register): adopted
-  batten records, ROADMAP items and batten feature requests BFR-01 to BFR-11), [ADRs](02-design/adr/) and the
+  batten records, ROADMAP items and batten feature requests with their status), [ADRs](02-design/adr/) and the
   [praxis feature-parity matrix](02-design/solution-designs/SD-001-praxis-feature-parity.md).
 - **Test:** [test plan](03-test/test-plan.md).
 - **Build:** [implementation plan](04-build/implementation-plan.md), with the prototype

@@ -106,13 +106,13 @@ not once per feature.
 
 | Rule | Test | Source |
 |---|---|---|
-| Deny by default | An operation with no declared grant, under `grants: required`, is denied. A test fails if the host's open behaviour returns. | batten ROADMAP (deny by default, group admission); plan B.4 item 6 |
-| `not_entitled` | Through `Host.invoke`, a person outside the engagement team reading an engagement document gets `not_entitled`, and so does a caller reading a document id that is invisible to them or does not exist (indistinguishable). | CONTRACT-035 (proposed, BFR-01) with Quoin entitlement rows |
-| `entitlement_unavailable` | A port whose policy source raises or times out gives `entitlement_unavailable`, and no table is queried. | BFR-01, fail closed |
-| `resource_required` | A document operation invoked without its declared `document_id` gives `resource_required`. | CONTRACT-035 (proposed, BFR-01) |
+| Deny by default | An operation with no declared grant, under `grants: required`, is denied. A test fails if the host's open behaviour returns. | batten CONTRACT-035 rule 7; plan B.4 item 6 |
+| `not_entitled` | Through `Host.invoke`, a person outside the engagement team reading an engagement document gets `not_entitled`, and so does a caller reading a document id that is invisible to them or does not exist (indistinguishable). | CONTRACT-035 (Proposed) with Quoin entitlement rows |
+| `entitlement_unavailable` | A port whose policy source raises or times out gives `entitlement_unavailable`, and no table is queried. | CONTRACT-035 (Proposed), fail closed |
+| `resource_required` | A document operation invoked without its declared `document_id` gives `resource_required`. | CONTRACT-035 (Proposed) |
 | `outside_scope` from data | A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a B document with arguments that name A: dispatch resolves the document's engagement from the record and refuses `x.batten.denied` with audit `outside_scope`; nothing is invoked. | CONTRACT-035 conformance 6; ADR-006 |
 | Child-only refusal | In a session pinned to A, a `read` deny row on one A document hides it, so that call is refused at dispatch with `x.batten.denied` and audit `not_entitled`; the session goes on and other A documents still read. | CONTRACT-035 conformance 6; ADR-006 |
-| Held scope revoked | The held engagement loses its allow row: the next action is refused Tether `policy_denied`, and the audit frame carries `not_entitled`. | CONTRACT-035 conformance 7 |
+| Held scope revoked | The held engagement loses its allow row: the next policy gate is refused Tether `policy_denied`; a revocation first seen at dispatch is refused `x.batten.denied` with nothing invoked. Both audit frames carry `not_entitled`. | CONTRACT-035 conformance 7 |
 | Hidden by exclusion | A person with a `deny` row on an engagement reads one of its documents through `Host.invoke`: `DocumentAccess` hides it, caller-side resolution fails, and the outcome is `not_entitled` (as for an absent id). | CONTRACT-035 enforcement step 2; ADR-006 |
 | `excluded` | A person with a `write`-only deny row on a document they can read: `read_document` (action `read`) succeeds and the document stays in `DocumentAccess`; `annotate_document` (action `write`) is refused through `Host.invoke` with `excluded`. | CONTRACT-035 conformance 3; ADR-006 |
 | Declared actions | Each entitlement-bearing operation in ADR-006's table declares the action it performs: a check fails if any mutation (`annotate_document`, artifact writes, entitlement-row writes) declares `read`, and a team member with `read` and `write` allow rows is refused `not_entitled` on an entitlement-row write (`manage`). | ADR-006 decision 2 |
@@ -154,14 +154,14 @@ none exist yet. This table allocates each feature's criterion classes to one pri
 | FEAT-005 Model access through batten | Calls go through a batten alias; caller-mode alias with no credential refused before the backend; tier mapping | Unit (contract); Native |
 | FEAT-006 Workflow plug-ins and registry | Profiles validate; routing; workflow states hide tools; skills load; injection-scan rules flag fixtures | Unit |
 | FEAT-007 Tools as operations and confirmations | Tool spec equals operation schema; invalid arguments do not invoke; confirmation pends and resumes; narrowed arguments applied; idempotent replay | Native |
-| FEAT-008 MCP tool sources and sandboxed workers | MCP tools pass the same gate and audit as operations; workers hold no credentials | Native (Stage 4; batten feature request BFR-06, ROADMAP (worker transport) unwritten) |
+| FEAT-008 MCP tool sources and sandboxed workers | MCP tools pass the same gate and audit as operations; workers hold no credentials | Native (deferred with BFR-06; batten ROADMAP (worker transport) unwritten) |
 | FEAT-009 Artifacts | Create, list, read scoped to session owner and engagement | Native |
 | FEAT-010 Organization context on UMF | Domain pack records load; grant-model pack queries return seeded facts | Native |
 | FEAT-011 Document corpus and retrieval | Chunks carry engagement; search returns only entitled chunks | Native (local); Stage 3 manual on Databricks |
 | FEAT-012 Workflow catalog | Each workflow's suite passes on doubles, including a state-gated refusal case | Parity acceptance |
 | FEAT-013 Company research workflow | Web tools refused before `subject_confirmed`; withheld-term refusal on the validated query and URL with no egress request; drafting state offers no web tools; `verify_citations` fails a quotation not in its source; reopening the subject returns to `scope` | Unit (scripted model, recorded pages); Parity acceptance |
-| FEAT-014 Topic watch workflow | Finding tools refused before `watch_confirmed`; one alert per recipient per item version; failing source shown in coverage; scheduled run re-checks the owner at firing | Parity acceptance; Native (schedule) |
-| FEAT-015 Background jobs and schedules | Lease, retry, progress; person-acting job runs as that person; firing re-check | Native (Stage 4; batten feature request BFR-03) |
+| FEAT-014 Topic watch workflow | Finding tools refused before `watch_confirmed`; one alert per recipient per item version; failing source shown in coverage; scheduled run uses the batch identity and skips when the owner is inactive | Parity acceptance; Native (schedule) |
+| FEAT-015 Background jobs and schedules | A repeated run repeats no effect; a deactivated owner gives a recorded skip; no job runs as a person: egress, model and data calls carry the batch identity, and a caller-mode alias is refused in a job | Native (Stage 4; batten CONTRACT-020, CONTRACT-021) |
 | FEAT-016 Evaluation and grading | Grader semantics match praxis; `needs_model` skips recorded; cassette replay deterministic | Unit (graders); Native (runner) |
 | FEAT-017 Web application and frames | Streamed answer, tool row before text, denial display with no sentinel, pre-stream 403, axe | E2E |
 | FEAT-018 Deployment on batten hosts | Local host starts and `/ready` reports probes; embedded host on Databricks (Stage 3) | Native (local); Stage 3 deploy check |

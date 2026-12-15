@@ -139,4 +139,4 @@ None yet.
 
 - Is the agent profile a batten contract, and do states stay separate from
   `umf.workflow` (plan C8)? Owner.
-- Does runtime admission without redeploy survive (plan C9)? Owner.
+- None on admission: plug-ins ship as reviewed releases (BFR-09 dropped, owner 2026-12-14).

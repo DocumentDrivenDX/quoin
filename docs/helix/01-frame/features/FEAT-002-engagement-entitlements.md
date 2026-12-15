@@ -59,12 +59,12 @@ every engagement call is refused as unavailable rather than allowed.
 ## Ownership
 
 - **batten mechanism**: the resource authorization port, fail-closed behavior and typed
-  reason slots (batten feature request BFR-01; owner direction: a batten concept, not Quoin
+  reason slots (batten CONTRACT-035, Proposed; owner direction: a batten concept, not Quoin
   code); materialized access table writes and
   the UMF `related` row rule.
 - **Tether mechanism**: pinning a scope value after first use (`tether.scope`,
   unbuilt); the check that each call stays inside the held engagement is batten CONTRACT-035
-  (proposed, BFR-01).
+  (Proposed).
 - **Quoin policy and content**: policy data the port reads (engagement teams, exclusions), the
   teams-minus-exclusions fill rule,
   the `engagement` and `document` kind declarations, the `engagement` scope kind
@@ -132,7 +132,8 @@ None yet.
 - Engagement A has documents D1 and D2 and a team member has a deny row on D1 only: a direct
   read returns D2 and hides D1.
 - The held engagement loses its allow row mid-session: the next action is refused Tether
-  `policy_denied`, and the audit frame carries `not_entitled`.
+  `policy_denied` (or `x.batten.denied` if the revocation is first seen at dispatch), and the
+  audit frame carries `not_entitled`.
 - Missing document id on a document tool: `resource_required`.
 - Provider raises: `entitlement_unavailable`, and no engagement table query runs.
 - A session locked to one engagement refuses a tool call on another.
@@ -153,7 +154,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-003, FEAT-004, FEAT-010.
-- **External**: batten feature request BFR-01; UMF 0.10.18 row rules.
+- **External**: batten CONTRACT-035 (Proposed), BFR-02; UMF row rules.
 
 ## Out of Scope
 

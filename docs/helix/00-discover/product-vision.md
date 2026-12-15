@@ -85,7 +85,7 @@ every statement, and a shareable version leaves out the internal notes.
 | Analyst | Consultant, analyst or other professional doing engagement work | Ask in plain language; get cited answers on entitled engagements; never see excluded material. |
 | Engagement lead | Manager responsible for an engagement team | Trust that only the team uses AI on the engagement and that the work is reviewable. |
 | Workflow author | Engineer or technical specialist building workflows | Declare a workflow, run its evals locally and publish it without host changes. |
-| Platform operator | Organization administrator for the deployment | Admit people, map identities to personas, set tool policy, approve plug-ins, watch readiness. |
+| Platform operator | Organization administrator for the deployment | Admit people, map identities to personas, set tool policy, deploy reviewed plug-in releases, watch readiness. |
 | Risk reviewer | Risk, compliance or information-security reviewer | Query the audit record by session, person, engagement and refusal. |
 | Access administrator | Staff who set up engagements, teams and exclusions | Maintain engagement teams and exclusions that Quoin enforces at the next call. |
 

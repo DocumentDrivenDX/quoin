@@ -28,7 +28,7 @@ ddx:
 
 The organization context Quoin reads on every call (clients, engagements, teams, exclusions, documents,
 personas and grants) is defined once as UMF records. The same definitions generate the
-local and deployed stores, and Quoin reads them as the signed-in person.
+local and deployed stores, and interactive operations read them as the signed-in person.
 
 ## Ideal Future State
 
@@ -67,7 +67,8 @@ records without Quoin's reads changing.
 - **FCX-01**: Each organization-context entity must be defined once as a UMF record. (FR-55)
 - **FCX-02**: Local and deployed stores must be generated from the same definitions; a
   check must fail on drift. (FR-56)
-- **FCX-03**: Reads must run as the signed-in person; Quoin must keep no copy in its
+- **FCX-03**: Interactive reads must run as the signed-in person, and no job may read organization
+  context through governed data; Quoin must keep no copy in its
   own state. (FR-57)
 - **FCX-04**: Named, engagement-bound statements must be offered as tools bound to the
   session's engagement. (FR-58)

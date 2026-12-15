@@ -108,7 +108,7 @@ runs in CI.
   engagement and a fabricated person excluded from that engagement.
 
 **Two-layer enforcement.**
-1. batten CONTRACT-035 (proposed in batten PR 80; BFR-01) checks the operation's declared resource,
+1. batten CONTRACT-035 (Proposed, merged in batten PR 80) checks the operation's declared resource,
    the document id, resolving its engagement from the record as the caller, before invoke. Refusals
    follow ADR-006: `not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on
    `Host.invoke`; `x.batten.denied` at agent dispatch, with `outside_scope`, `excluded` or
@@ -128,10 +128,10 @@ land in batten (and Tether). M8 lands here.
 
 | # | Milestone | Acceptance | Batten gap forced |
 |---|---|---|---|
-| M0 | Decisions and records | Owner answers C Q1-Q3 (Q1, Q2 answered). Batten ADR-022, CONTRACT-032, CONTRACT-033 (agent sessions and agent workflows, with workflow states), SD-010 and the CONTRACT-024 amendment are merged as Proposed (batten PR 78). The plan's other batten ids were not adopted; each need is now a batten ROADMAP item or a batten feature request (BFR-01 to BFR-11, architecture). Quoin files BFR-01 (resource authorization port) and BFR-02 (row-rule qualification) before M1. | — |
+| M0 | Decisions and records | Owner answers C Q1-Q3 (Q1, Q2 answered). Batten ADR-022, CONTRACT-032, CONTRACT-033 (agent sessions and agent workflows, with workflow states), SD-010 and the CONTRACT-024 amendment are merged as Proposed (batten PR 78). The plan's other batten ids were not adopted; CONTRACT-035 (resource entitlements) is merged as Proposed (batten PR 80), and the status of every other need is in the architecture's dependency register; BFR-02 (row-rule qualification) is sent. | — |
 | M1 | UMF rule matrix | native: a neutral fixture in batten `tests/umf_postgres` proves `related`, `via` and `jsonb` on local `umf_postgres` (a person sees only related rows; a `jsonb` round trip). On failure, file upstream and use an app-side guard as the interim. | BFR-02 test matrix |
 | M2 | Approval-desk entitlement data and seed | native: init on pgserver; entitlement rows and access record seeded; a reviewer with an allow row lists requests and one with none sees nothing | approval-desk entitlement declaration and seed (no new example wiring) |
-| M3 | Entitlements, deny by default, typed denials, audit | native: allowed read; `not_entitled`; a `decide` deny on a readable request gives `excluded` (the desk's `decide` declares action `decide`, its reads `read`); a record hidden by a deny row gives `not_entitled`; provider failure gives `entitlement_unavailable` with no table query; missing input gives `resource_required`; an ungranted operation under `grants: required` is denied; denial frames carry the code and app attributes and no document text | BFR-01 resource authorization port with Quoin policy data; deny by default (ROADMAP, local); audit attributes and denial frames |
+| M3 | Entitlements, deny by default, typed denials, audit | native: allowed read; `not_entitled`; a `decide` deny on a readable request gives `excluded` (the desk's `decide` declares action `decide`, its reads `read`); a record hidden by a deny row gives `not_entitled`; provider failure gives `entitlement_unavailable` with no table query; missing input gives `resource_required`; an ungranted operation under `grants: required` is denied; denial frames carry the code and app attributes and no document text | CONTRACT-035 resource entitlements with Quoin policy data; deny by default (CONTRACT-035 rule 7, local); audit attributes and denial frames |
 | M4 | Model v2 and tools | unit: the stream yields deltas then one completion; tool calls round-trip; a caller-mode alias with no credential is refused before the backend; audit has no text; v1 unchanged; tool spec matches the operation schema; invalid arguments mean no invoke; a denied invoke gives a typed denied tool result; idempotent replay | the CONTRACT-024 amendment, CONTRACT-032 |
 | M5 | Tether turn in the approval desk | native: a scripted turn lists, reads, answers (`final`); a tool the current state does not offer is refused `state_tool_not_offered` with no invoke, and the next step offers it once the fact holds; the step limit stops a looping double; a policy denial is recorded and shown to the model; a concurrent turn is refused; a killed turn is recovered as `interrupted`; follow replays a finished turn | ADR-022, CONTRACT-033 (binding, store under ADR-021, workflow states: CONTRACT-033 conformance 5) |
 | M6 | Turn transport and UI | Playwright: the answer grows in at least 3 steps; the tool row appears before the text; a `decide` on a request the reviewer is excluded from ends `denied` with no sentinel text on the page; pre-stream 403; reload mid-turn completes from follow without duplicate text; a second tab follows; actor change gives 409; axe passes | CONTRACT-033 HTTP |
@@ -160,8 +160,8 @@ check as the validation gate.
 | K1 Draft the prototype design records | B `easel/praxis-records` | owner answers | M0 | 4d |
 | K2 UMF rule matrix (`related`, `via`, `jsonb`) | B `easel/umf-rule-matrix` | — | M1 | 4d |
 | K3 Approval-desk entitlement declaration, rows, access record and seed | B `easel/desk-entitlements` | K2 (rules) | M2 | 2d |
-| K4 BFR-01 resource authorization port, policy-data binding, `Host.invoke` enforcement, typed reasons | B `easel/entitlements` | — (K3 for native tests) | M3 | 7d |
-| K5 Deny by default (ROADMAP follow-up): local `grants: required` | B `easel/grants-required` | — | M3 | 2d |
+| K4 CONTRACT-035 resource entitlements, policy-data binding, `Host.invoke` enforcement, typed reasons | B `easel/entitlements` | — (K3 for native tests) | M3 | 7d |
+| K5 Deny by default (CONTRACT-035 rule 7): local `grants: required` | B `easel/grants-required` | — | M3 | 2d |
 | K6 Audit attributes and denial capture | B `easel/audit-attributes` | K4 | M3 | 3d |
 | K7 CONTRACT-024 amendment: streamed tool calls through an alias, and a scripted backend | B `easel/model-v2` | — | M4 | 5d |
 | K8 Operation-to-tool binding | B `easel/operation-tools` | K7 types | M4 | 4d |
@@ -201,13 +201,15 @@ ported eval suite passing, retired into batten or Tether, or dropped with a reco
 | Stage | Content | FEATs advanced | Batten / Tether records needed (Proposed) | Size |
 |---|---|---|---|---|
 | Prototype (M0-M8) | engagement-qa on the local host | FEAT-001, FEAT-002, FEAT-003 (no persona switching), FEAT-004 (attributes, denials), FEAT-005 (double only), FEAT-007 (read tools), FEAT-012 (engagement-qa only), FEAT-016, FEAT-017 (authored page), FEAT-018 (local host) | batten ADR-022, CONTRACT-032, CONTRACT-033 and SD-010 (merged); the rest of the plan's ids are not batten records | ~68 engineer-days |
-| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission. OBO for the model, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (SPA, CSP, PDF viewer under `spa_route`) | ROADMAP: generic host profiles (`embedded`), readiness, deny by default and group admission, credential hold; the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 (OBO beyond the model), BFR-10 | about 4-5 weeks hosting, plus 25-30 days identity and audit |
-| Stage 4: convergence | One concern at a time: jobs and schedules on batten (first); workflow profiles; plug-in registry retired into composition and packaging; MCP and workers; frames; the UMF emitter moved upstream; remaining workflows carried | FEAT-015 (jobs, schedules, person-acting runs), FEAT-006 (profiles, registry, states, skills), FEAT-008 (MCP, workers), FEAT-017 (frames), FEAT-010 (UMF packs), FEAT-009 (artifacts as UMF records), FEAT-012 to FEAT-014 (catalog, company research, topic watch), FEAT-001 (praxis loop fully retired) | BFR-03, BFR-06, BFR-07, BFR-08, BFR-09; ROADMAP worker transport; `batten.packaging`; the upstream UMF Lakebase issue | several L items; the UMF emitter lift is external |
-| Stage 5: governance as batten concepts | Only if the owner chooses this over Quoin code: an entitlement provider backed by Truss, an OTLP audit sink with governance reporting (grants and policy report), and per-person Lakebase roles | FEAT-002 (grant-model provider), FEAT-004 (governance reporting), FEAT-003 (per-person Postgres authority), FEAT-010 (grant-model pack) | BFR-01 (a second policy source), BFR-11, BFR-05 (per-person Lakebase roles) | not sized |
+| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission. OBO for interactive model calls, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (authored pages with Tether's browser packages, CSP, PDF viewer) | ROADMAP: generic host profiles (`embedded`), readiness, group admission, credential hold; CONTRACT-035 rule 7 (deny by default); the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 with BFR-11 (one CONTRACT-017 pass) | about 4-5 weeks hosting, plus 25-30 days identity and audit |
+| Stage 4: convergence | One concern at a time: jobs and schedules on batten (first); workflow profiles; plug-in registry retired into composition and packaging; workers; the UMF emitter moved upstream; remaining workflows carried | FEAT-015 (jobs and schedules on the platform scheduler), FEAT-006 (profiles, registry, states, skills), FEAT-008 (workers), FEAT-010 (UMF packs), FEAT-009 (artifacts as UMF records), FEAT-012 to FEAT-014 (catalog, company research, topic watch), FEAT-001 (praxis loop fully retired) | BFR-07, BFR-08; CONTRACT-020, CONTRACT-021; ROADMAP worker transport; `batten.packaging`; the upstream UMF Lakebase issue | several L items; the UMF emitter lift is external |
+| Stage 5: governance as batten concepts | Only if the owner chooses this over Quoin code: an entitlement provider backed by Truss, an OTLP audit sink with governance reporting (grants and policy report), and per-person Lakebase roles | FEAT-002 (grant-model provider), FEAT-004 (governance reporting), FEAT-003 (per-person Postgres authority), FEAT-010 (grant-model pack) | CONTRACT-035 (a second source of rows), BFR-11, BFR-05 (per-person Lakebase roles) | not sized |
 
 The prototype already moves several gap-analysis Stage 5 items forward: deny by default, the
 entitlement port and audit attributes. Stage 5 keeps only what still needs an owner choice.
-Stage 6 (portability to a Workers/Postgres host) is out of this plan.
+Stage 6 (portability to a Workers/Postgres host) is out of this plan. Unscheduled, waiting on a
+deferred request: person-acting jobs and leases (BFR-03), MCP (BFR-06), the SPA shell and frames
+(BFR-10).
 
 ## Owner decisions gating each stage (plan C)
 
@@ -215,16 +217,16 @@ Stage 6 (portability to a Workers/Postgres host) is out of this plan.
 |---|---|---|
 | Prototype | Q1 Tether as agent loop | Answered: yes (ADR-002) |
 | Prototype | Q2 Where Quoin lives | Answered: new repository DocumentDrivenDX/quoin (ADR-004) |
-| Prototype | Q3 Is a generic resource-entitlement port (BFR-01) the right altitude? | Open |
+| Prototype | Q3 Is a generic resource-entitlement port the right altitude? | Answered: a batten concept, CONTRACT-035 |
 | Prototype (not blocking) | Final package name (`novirhyza-quoin` is a working name) | Open |
-| Stage 3 | Q4 Clock ownership: may a batten host run a leased `host` schedule driver on Databricks (superseding batten ADR-018 decision 2)? | Open; Stage 3 keeps a Quoin-side scheduler until answered |
+| Stage 3 | Q4 Clock ownership: may a batten host run a leased `host` schedule driver on Databricks (superseding batten ADR-018 decision 2)? | Answered: no; platform scheduler (ADR-011) |
 | Stage 3 | Q5 Admission and defaults: admit any verified workspace person with a default role? `grants: required` as default now or on a new profile version? | Open |
 | Stage 3 | Q6 Exclusions in storage: batch-written access table, or a negating UMF row rule upstream? | Open |
 | Stage 3 | Q7 Migrations: Quoin migrates its own schema at startup while batten schemas use the provisioning identity? | Open |
-| Stage 4 | Q8 Agent profile as a batten contract (CONTRACT-033); ADR-063 states inside it? | Open |
-| Stage 4 | Q9 Runtime code admission (BFR-09); personal wheel tier; ledger as approval record? | Open |
+| Stage 4 | Q8 Agent profile as a batten contract (CONTRACT-033); ADR-063 states inside it? | Answered: yes (batten PR 78) |
+| Stage 4 | Q9 Runtime code admission; personal wheel tier; ledger as approval record? | Answered: dropped (BFR-09); reviewed releases |
 | Stage 4 | Q10 UMF emitter moves to UMF/Weft; who owns the lift? | Open |
-| Stage 4 | Q11 Frame envelope: rename and keep version 1, or a new version? | Open |
+| Later | Q11 Frame envelope: rename and keep version 1, or a new version? | Waits with BFR-10 |
 | Stage 4 | Q12 no batten record (not requested): realtime sibling or a log mode of `batten.messaging.channels/1`? | Open |
 | Stage 4 | Q13 Document parsing, then Delta plus Vector Search: batten Databricks provider or Quoin corpus code? | Open |
 | Stage 4 | Which praxis workflows are in scope for parity and which are dropped | Open |

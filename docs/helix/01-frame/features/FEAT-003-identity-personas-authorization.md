@@ -58,7 +58,7 @@ operation nobody granted is refused with a typed reason.
 ## Ownership
 
 - **batten mechanism**: request gate, token verification, token vault, group admission
-  and default role, deny by default (batten ROADMAP (deny by default, group admission)), delegated person
+  and default role, deny by default (batten CONTRACT-035 rule 7), group admission (batten ROADMAP), delegated person
   credentials (batten feature request BFR-05), ledger and secrets (exist).
 - **Tether mechanism**: none.
 - **Quoin policy and content**: persona tables, kinds, picker, identity map, staff-directory
@@ -115,7 +115,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-004, FEAT-017 (admin UI).
-- **External**: batten ROADMAP (deny by default, group admission), BFR-05; batten identity (exists).
+- **External**: batten CONTRACT-035 rule 7, batten ROADMAP (group admission), BFR-05; batten identity (exists).
 
 ## Out of Scope
 

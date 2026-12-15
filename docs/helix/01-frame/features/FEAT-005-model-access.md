@@ -56,7 +56,7 @@ replayed model.
 ## Ownership
 
 - **batten mechanism**: model aliases under the CONTRACT-024 amendment: streaming and tool calls through `batten.tether`, effort, timeout,
-  identity mode and `traceparent` (the batten CONTRACT-024 amendment, the CONTRACT-024 amendment; Proposed); alias
+  identity mode and `traceparent` (the batten CONTRACT-024 amendment; Proposed); alias
   budgets and per-person charging.
 - **Tether mechanism**: `ModelPort`, Databricks AI Gateway profile, `ScriptedModel`
   and `ReplayModel` (Tether CONTRACT-001, ADR-011, ADR-013).
@@ -71,6 +71,8 @@ replayed model.
   (FR-28)
 - **MOD-03**: A caller-mode alias with no person credential must be refused before
   the backend is called. (FR-29)
+- **MOD-03a**: Scheduled and background work must use an application-mode alias; a caller-mode
+  alias called from a job is refused. (FR-29, ADR-011)
 - **MOD-04**: App-identity calls from plug-ins must be charged to the person's budget
   and refused when it is exhausted. (FR-30)
 - **MOD-05**: CI must use scripted or replayed models only. (FR-31)
@@ -86,7 +88,7 @@ None yet.
 ## Acceptance Criteria
 
 - Stream yields deltas then one completion; tool calls round-trip.
-- Caller-mode alias with no credential is refused pre-backend.
+- Caller-mode alias with no credential is refused pre-backend, including a call from a job.
 - A replay cassette reproduces a recorded turn byte for byte.
 
 ## Edge Cases and Error Handling
@@ -101,7 +103,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-004, FEAT-018.
-- **External**: the batten CONTRACT-024 amendment, the CONTRACT-024 amendment; Tether CONTRACT-001.
+- **External**: the batten CONTRACT-024 amendment; Tether CONTRACT-001.
 
 ## Out of Scope
 

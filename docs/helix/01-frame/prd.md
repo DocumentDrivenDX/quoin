@@ -85,7 +85,7 @@ documents carry client-specific text.
 - No industry-specific workflows, vocabulary or examples in Quoin itself; a deployment adds
   its own (OR-7).
 - No general-purpose chat product; batten examples serve that.
-- No runtime plug-in admission until batten feature request BFR-09 is decided (open question).
+- No runtime plug-in admission; plug-ins ship as reviewed releases (owner, 2026-12-14).
 
 ## Users and Scope
 
@@ -156,7 +156,7 @@ Owner: Erik LaBianca, 2026-12-14. Every other document may cite these.
 
 ### Should Have (P1)
 
-1. Production on Databricks in the `embedded` profile with OBO model calls (FR-29,
+1. Production on Databricks in the `embedded` profile with OBO for interactive model calls (FR-29,
    FR-101–106).
 2. MCP tool sources and sandboxed workers (FR-46–50).
 3. Artifacts, document retrieval, the workflow catalog,
@@ -241,7 +241,7 @@ contiguous per feature.
 - **FR-27** — Every model call goes through a batten model alias mapped to a tier;
   a person chooses tier and effort within the workflow's limits.
 - **FR-28** — Model calls stream and carry tool calls and results.
-- **FR-29** — A caller-mode alias calls as the person and never falls back to the app
+- **FR-29** — A caller-mode alias, used only by interactive operations, calls as the person and never falls back to the app
   credential.
 - **FR-30** — Plug-in model calls made as the app are charged to a per-person budget.
 - **FR-31** — Tests use deterministic scripted and replayed models; no live model in
@@ -282,6 +282,8 @@ contiguous per feature.
 
 ### Subsystem: MCP tool sources and sandboxed workers
 
+Deferred: MCP waits for Tether (BFR-06). Until then every tool is a batten operation.
+
 - **FR-46** — An operator lists tool servers in reviewed configuration; their tools
   take the same gates as built-in tools.
 - **FR-47** — A workspace-hosted tool server is called as the person.
@@ -306,7 +308,8 @@ contiguous per feature.
   defined once as UMF records.
 - **FR-56** — The same definitions generate the local and deployed stores; a check
   fails when they drift.
-- **FR-57** — Quoin reads organization context as the signed-in person and keeps no copy in its
+- **FR-57** — Interactive operations read organization context as the signed-in person; no job
+  reads it through governed data. Quoin keeps no copy in its
   own state.
 - **FR-58** — Named, engagement-bound read statements are offered as tools bound to the
   session's engagement.
@@ -361,16 +364,17 @@ contiguous per feature.
   offered only once the watch is confirmed.
 - **FR-80** — Each recipient gets at most one alert per item version.
 - **FR-81** — Coverage per source and time window is visible, including failures.
-- **FR-82** — A scheduled run acts as the watch owner and re-checks access at firing.
+- **FR-82** — A scheduled run uses the application's batch identity, first checks that the watch
+  is confirmed and its owner still active, and otherwise ends with no collection or alert.
 
 ### Subsystem: Background jobs and schedules
 
-- **FR-83** — Background runs are leased, retried and report progress, and survive
-  restart.
-- **FR-84** — A schedule declares its principal; a person-owned schedule needs the
-  owner's confirmation.
-- **FR-85** — A job acting for a person re-checks that person's authority when it
-  fires.
+- **FR-83** — Background work runs through the platform scheduler; each run's outcome is recorded
+  and repeating a run repeats no effect.
+- **FR-84** — A schedule names its owner and needs the owner's confirmation; it runs as the
+  application's batch identity.
+- **FR-85** — No job acts as a person or returns engagement content to one; a person-owned job
+  checks its owner is still active before any effect.
 - **FR-86** — Operator ceilings limit concurrency and spend per workflow.
 - **FR-87** — Job and schedule history is visible to the owner and operators.
 - **FR-88** — Jobs are audited like interactive calls.
@@ -388,10 +392,10 @@ contiguous per feature.
 - **FR-93** — A single-page application gives deep links to sessions and keeps the
   session list one action away.
 - **FR-94** — The turn view shows streamed text, tool rows and approval prompts.
-- **FR-95** — Plug-in screens run in frames whose calls take the gated path and whose
+- **FR-95** — (Deferred, BFR-10) Plug-in screens run in frames whose calls take the gated path and whose
   confirmations the host draws.
 - **FR-96** — Cited PDFs open at the cited page.
-- **FR-97** — Admin screens cover identities, tool policy and plug-in approvals.
+- **FR-97** — Admin screens cover identities and tool policy.
 - **FR-98** — Core flows meet WCAG 2.1 AA.
 - **FR-99** — A content security policy blocks inline script and model-chosen
   requests.
@@ -401,7 +405,8 @@ contiguous per feature.
 - **FR-100** — Quoin runs on batten's local PostgreSQL host with fabricated identity
   and data.
 - **FR-101** — Quoin runs in production in batten's `embedded` profile on Databricks.
-- **FR-102** — Health and readiness report model, tool-server and database probes.
+- **FR-102** — Health and readiness report model and database probes, and tool-server probes once MCP
+  is enabled (BFR-06).
 - **FR-103** — Settings are typed and layered per environment; secrets come from the
   vault, never files.
 - **FR-104** — Schema migrations run before deploy under a provisioning identity.
@@ -459,8 +464,9 @@ These record the plan; ADR-001, ADR-002 and ADR-005 carry the rationale.
 ### Assumptions
 
 - batten accepts the records merged in batten PR 78 (ADR-022, CONTRACT-032, CONTRACT-033, the
-  CONTRACT-024 amendment) substantially as proposed, and adopts the batten feature requests
-  BFR-01 to BFR-11 that Quoin files (architecture, Batten dependency register).
+  CONTRACT-024 amendment) substantially as proposed, and CONTRACT-035 (batten PR 80),
+  and adopts the feature requests sent to it: BFR-02, BFR-04, BFR-05, BFR-07, BFR-08 and BFR-11
+  (architecture, Batten dependency register).
 - UMF's `related` row rule works on batten's PostgreSQL binding (prototype M1).
 - Tether 0.3.2 integrates through `batten.tether` with small or no Tether changes.
 
@@ -489,10 +495,9 @@ Owner decisions from the plan, section C, items 3–13, plus two more. The owner
 Erik LaBianca, answers each.
 
 - [x] Entitlement altitude: a batten concept (owner, 2026-12-14). Quoin consumes batten's
-  resource authorization port (feature request BFR-01) and supplies policy data. — FEAT-002
-  enforcement waits on BFR-01.
-- [ ] Clock ownership on Databricks: may a batten host run a leased `host` schedule
-  driver, superseding batten ADR-018 decision 2? — blocks FEAT-015 on Databricks.
+  resource authorization port (CONTRACT-035, Proposed) and supplies policy data. — FEAT-002
+  enforcement waits until batten builds it.
+- [x] Clock ownership on Databricks: the platform scheduler; BFR-03 is deferred (ADR-011).
 - [ ] Should the host admit any verified workspace person with a default role, and
   should required grants become the default now? — blocks FEAT-003.
 - [ ] Is the batch-written access table acceptable for exclusions, or should UMF gain a
@@ -501,12 +506,11 @@ Erik LaBianca, answers each.
   batten schemas use the provisioning identity? — blocks FEAT-018.
 - [x] Agent workflow declaration: batten CONTRACT-033 (Proposed, merged in batten PR 78)
   declares agents with workflow states, separate from UMF record workflows (ADR-020).
-- [ ] Does runtime code admission (batten feature request BFR-09) survive; does the personal wheel
-  tier belong in batten? — blocks FEAT-006 and FEAT-008 runtime install.
+- [x] Runtime code admission: dropped (BFR-09). Plug-ins ship as reviewed releases.
 - [ ] Does the UMF emitter move upstream, and who owns the lift? — blocks FEAT-010
   convergence.
-- [ ] Frame envelope: rename and keep praxis's version 1, or start a new version? —
-  blocks FEAT-017 frames.
+- [ ] Frame envelope: rename and keep praxis's version 1, or start a new version? — waits with
+  BFR-10 (deferred).
 - [ ] Is no batten record (not requested; Tether follow covers turns) a realtime sibling or a log mode of messaging channels?
   — blocks non-agent follow in FEAT-017.
 - [ ] Does document parsing (and later Delta plus Vector Search) become a batten
