@@ -35,11 +35,12 @@ workspace for Quoin.
 
 ## Owner decisions
 
-The first one settles how much of the rest is needed.
+D1 is settled. It takes D3, D4 and D8 off the path to the first deployment; they are still needed
+for the other two workflows.
 
 | # | Decision | Recommendation | Until it is made |
 |---|---|---|---|
-| D1 | Which workflows does the first deployment carry? | **engagement-qa only.** It needs no scheduled job, no research provider and no mail, so D3, D4, D8 and several batten PRs stop blocking it. Company research comes next, then the topic watch | Packaging has to assume all three |
+| D1 | Which workflows does the first deployment carry? | **Settled 2026-12-15: engagement-qa only, as a milestone.** The goal stays all three workflows. The packaging is the same for one or three, so the others are added by configuration and the scheduled-job path | Nothing waits |
 | D2 | Which model serving endpoint? | One Databricks chat endpoint that supports tool calls and streaming. Each person needs `CAN QUERY` on it, because interactive calls use the person's own token. The topic watch also needs it for the application's identity | No deployment |
 | D3 | Which research provider? | One service that offers search, filings, a site map and page text from **one host name**, with a key in a header and terms that allow keeping the text. Batten reaches only hosts approved by exact name, so a provider that returns links alone is not enough. Quoin then writes the adapter behind `public_web.py` | No company research, no topic watch |
 | D4 | Which mail provider, and from which sender address? | The organization's SMTP relay if the App can reach it, else a mail service with an HTTPS API. For the first run, send only to the two test people | No alerts; findings still show on the page |
