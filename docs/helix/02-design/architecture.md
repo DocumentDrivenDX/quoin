@@ -97,7 +97,7 @@ ADR-007.
 | Identity provider | External | SSO; Databricks Apps forwards the person and an OBO token | Apps proxy headers |
 | Model gateway | External | Model calls with tools and streaming; attribution per person | OpenAI-compatible HTTPS (Databricks AI Gateway in production) |
 | Organization data platform | External | UC tables, volumes, Vector Search over the organization corpus | Databricks SQL, Volumes, Vector Search |
-| MCP tool servers | External | Party research, public research tools | MCP (hosted, remote) |
+| MCP tool servers | External | Later tool sources (BFR-06 deferred) | MCP (hosted, remote) |
 | OTel collector | External | Receives audit spans and events | OTLP/HTTP |
 
 ```mermaid
@@ -109,7 +109,7 @@ graph TB
   idp[Identity provider / Apps proxy] -->|person, OBO token| q
   q -->|model calls as the person| gw[Model gateway]
   q -->|governed reads as the person| dp[Organization data platform]
-  q -->|tool calls| mcp[MCP tool servers]
+  q -.->|later, BFR-06| mcp[MCP tool servers]
   q -->|OTLP spans and audit events| otel[OTel collector]
 ```
 
@@ -120,7 +120,7 @@ graph TB
 | Quoin app process | Python 3, Starlette ASGI root, batten host (local, or ROADMAP (generic host profiles, `embedded`) embedded), Tether via `batten.tether` | Domain operations, entitlement provider, agent profiles, routes for SPA, health, readiness | HTTPS JSON (`POST /api/operations/{op}`), SSE turn route (CONTRACT-033) |
 | Quoin SPA | TypeScript, React, `@ux-builder/ui` (prototype: authored TS page, no React) | Session UI, streamed answers, confirmations, artifacts, PDF viewer, admin | HTTPS, SSE |
 | Application schema | PostgreSQL 18 (local pgserver; Lakebase in production) | Quoin UMF records: persons, engagements, grants, exclusions, access table, documents, sessions | SQL with UMF row rules (native RLS) |
-| batten capability schema | PostgreSQL 18, schema `batten_store` (ADR-021) | Ledger, messaging, jobs store (BFR-03) | SQL, owned by batten |
+| batten capability schema | PostgreSQL 18, schema `batten_store` (ADR-021) | Ledger, messaging | SQL, owned by batten |
 | Tether store | PostgreSQL 18, schema `batten_agent` (CONTRACT-033) | Turn lease, turn journal, pending approvals | SQL, owned by Tether under batten ADR-021 rules |
 | Worker pool (Stage 4) | `batten.workers` (ROADMAP (worker transport)) | Sandboxed tool servers and admitted plug-in code | JSON-RPC over a broker |
 | Corpus pipeline | Databricks jobs, Delta, Vector Search (production); pgvector (local) | Document parse, chunk, embed, index | Databricks Jobs; SQL |
@@ -155,14 +155,14 @@ graph TB
 | Domain operations | Engagement queries, document reads, artifact writes, admin; later company research and topic watch | batten operations (CONTRACT-001); as tools via CONTRACT-032 | FEAT-007, FEAT-012 | ADR-001 |
 | Agent workflows | `engagement-qa`, `company-research`, `topic-watch`: instructions, model alias, operation tools, ordered states with `when` facts, a tool subset and a prompt section per state, eval file | batten CONTRACT-033 agent workflow declaration (`batten.agent/1`) | FEAT-006, FEAT-012, FEAT-013, FEAT-014, FEAT-016 | ADR-002, ADR-007 |
 | Workflow facts | `engagement_held`, `subject_confirmed`, `sources_archived`, `draft_saved`, `watch_confirmed`: async booleans over Quoin records and the session's held scope | CONTRACT-033 registered facts | FEAT-012 | ADR-003 |
-| Engagement entitlement data | `batten.entitlements` declaration (kinds `engagement`, `document` with parent `engagement` and a `resolve` operation; actions `read`, `write`, `manage`, each operation declaring the action it performs); allow rows for teams and deny rows for exclusions; fills `EngagementAccess` and `DocumentAccess` from effective `read` permission | batten CONTRACT-035 (proposed in batten PR 80; BFR-01) and the `related` row rule (BFR-02) | FEAT-002 | ADR-006 |
+| Engagement entitlement data | `batten.entitlements` declaration (kinds `engagement`, `document` with parent `engagement` and a `resolve` operation; actions `read`, `write`, `manage`, each operation declaring the action it performs); allow rows for teams and deny rows for exclusions; fills `EngagementAccess` and `DocumentAccess` from effective `read` permission | batten CONTRACT-035 (Proposed, merged in batten PR 80) and the `related` row rule (BFR-02) | FEAT-002 | ADR-006 |
 | Workflow tool rules | The withheld-term check for `company-research`: each web operation checks its validated query and URL before egress | Quoin operation code behind batten egress (CONTRACT-029), invoked as a CONTRACT-032 tool | FEAT-013 | ADR-003 |
 | Persona service | Persona id, kinds, picker, identity map, staff-directory identifier | batten roles, `groupRoles`, ROADMAP (deny by default, group admission) admission | FEAT-003 | ADR-009 |
 | Audit attribute declarations | `engagement`, `workflow`, `workflow_version`, `persona_kind` and event kinds | BFR-04 `attributes` slots | FEAT-004 | ADR-010 |
 | Policy values | Injection-scan rule list, step ceilings, skills text | Tether `ResultGuard` and provider hooks | FEAT-006 | ADR-003 |
-| UI | SPA, CSP, deep links, PDF viewer, admin | CONTRACT-033 turn route; BFR-10 `spa_route`, frames | FEAT-017 | ADR-005, ADR-007 |
+| UI | SPA, CSP, deep links, PDF viewer, admin | First UI: authored pages on the approval-desk pattern with Tether's browser packages over the CONTRACT-033 routes; SPA and frames later (BFR-10 deferred) | FEAT-017 | ADR-005, ADR-007 |
 | Deployment | Bundle targets, settings layers, `/health`, `/ready`, model and MCP probes | ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001) | FEAT-018 | ADR-005 |
-| Schedules | Topic watch, person-acting jobs | batten jobs, BFR-03, BFR-03 | FEAT-014, FEAT-015 | ADR-011 |
+| Schedules | Topic-watch collection, run as the application's batch identity | batten CONTRACT-020, CONTRACT-021 on the platform scheduler (ADR-018) | FEAT-014, FEAT-015 | ADR-011 |
 
 ## Batten dependency register
 
@@ -173,7 +173,8 @@ workflow states), SD-010 (their build plan) and an amendment to CONTRACT-024 (ag
 stream calls through an alias with a per-alias identity mode). It also restated ADR-020 as
 covering UMF record workflows only and added three ROADMAP follow-ups. Nothing in these records is
 built. Every other Quoin need is one of: an existing batten record, a batten ROADMAP item, a
-**batten feature request** (BFR, below) that Quoin will file, or Quoin code. Nothing is both.
+**batten feature request** (BFR, below) or Quoin code. Nothing is both. batten PR 80 later merged
+CONTRACT-035 (resource entitlements), also Proposed and not built.
 
 ### Adopted and existing records Quoin consumes
 
@@ -189,6 +190,7 @@ built. Every other Quoin need is one of: an existing batten record, a batten ROA
 | Agent loop binding | ADR-022 | Proposed (PR 78) |
 | Operations as model tools | CONTRACT-032 | Proposed (PR 78) |
 | Agent sessions, agent workflows with states, the `authorize` hook, audit frames | CONTRACT-033 | Proposed (PR 78) |
+| Resource entitlements | CONTRACT-035 | Proposed (PR 80) |
 | Streamed tool-calling model calls; per-alias caller or application identity | CONTRACT-024 amendment | Proposed (PR 78) |
 | UMF record workflows (not agent workflows) | ADR-020 | Proposed |
 | Tether model port, engine, journal | Tether CONTRACT-001..003 | Built (0.3.2) |
@@ -208,22 +210,23 @@ built. Every other Quoin need is one of: an existing batten record, a batten ROA
 
 ### batten feature requests (BFR)
 
-Quoin files each of these with batten. Until batten adopts one, the Quoin need it serves is open;
-Quoin does not build the mechanism itself.
+Owner decisions of 2026-12-14. *Adopted*: merged in batten as a Proposed record, not built. *Sent*:
+with batten; the Quoin need is open until batten adopts it, and Quoin does not build the mechanism
+itself. *Deferred*: not sent; Quoin designs without it. *Dropped*: Quoin no longer needs it.
 
-| ID | Request | Quoin need | Plan id it replaces |
-|---|---|---|---|
-| BFR-01 | **Resource entitlements.** Now proposed to batten as CONTRACT-035 (batten PR 80, open): subject × action × resource rows with typed subjects, allow and deny effects, parent kinds resolved from the record as the caller, fail-closed decisions, and refusals mapped per surface (`not_entitled`, `excluded`, `resource_required`, `entitlement_unavailable` on `Host.invoke`; `x.batten.denied` at dispatch with the reason in audit; Tether `policy_denied` for a revoked held scope; a per-document access record as the row-level backstop). | Engagement entitlements (FEAT-002, ADR-006) | CONTRACT-035 |
-| BFR-02 | **Row-rule qualification.** `related`, `via` and `jsonb` proved on `umf_postgres`, as the backstop for BFR-01. | Exclusion backstop (ADR-006) | ADR-028 test matrix |
-| BFR-03 | **Leased runs and host-driven schedules.** A PostgreSQL run store with leases, retry and progress; a `host` schedule driver for person-acting work with a firing re-check (amends CONTRACT-020/021 and ADR-018). | Jobs and schedules (FEAT-015, ADR-011) | ADR-026, ADR-027 |
-| BFR-04 | **Audit export.** OTLP export, `traceparent` propagation, application attribute slots and denial capture on top of CONTRACT-033 audit frames. | Audit record (FEAT-004, ADR-010) | CONTRACT-036 |
-| BFR-05 | **Delegated person credentials beyond the hold.** On-behalf-of tokens for egress and MCP, and per-person Lakebase roles. | FEAT-003, FEAT-005, FEAT-008 | CONTRACT-037 |
-| BFR-06 | **MCP client tool sources.** Operator-listed MCP servers as tools behind the same gate (the ROADMAP `batten.mcp` is a server). | FEAT-008 | CONTRACT-034 |
-| BFR-07 | **Document retrieval.** Keyword and approximate search and an extractor port over CONTRACT-026 vectors. | FEAT-011 | CONTRACT-042 |
-| BFR-08 | **File and stream transport.** Upload tokens, single-use downloads, streamed outcomes and per-operation time limits for non-agent operations. | FEAT-009, FEAT-011, FEAT-017 | CONTRACT-043 |
-| BFR-09 | **Runtime artifact admission.** Digest-approved artifacts admitted at run time and run only in workers. Filed only if the owner keeps runtime plug-in installs. | FEAT-006, FEAT-008 | ADR-025, CONTRACT-038, ADR-030 |
-| BFR-10 | **Embedded UI delivery.** SPA routes and CSP in an `embedded` host, and the frame transport in the browser client. | FEAT-017 | ADR-029 |
-| BFR-11 | **Governed-data named statements and a grants report** (CONTRACT-017 v2). | FEAT-010, FEAT-002 | CONTRACT-017 v2 |
+| ID | Status | Request | Quoin need | Plan id it replaces |
+|---|---|---|---|---|
+| BFR-01 | Adopted: CONTRACT-035 (batten PR 80) | **Resource entitlements.** Allow and deny rows with typed subjects, parents resolved from the record as the caller, fail-closed decisions, refusals mapped per surface (ADR-006). | FEAT-002, ADR-006 | CONTRACT-035 |
+| BFR-02 | Sent | **Row-rule qualification.** `related`, `via` and `jsonb` proved on `umf_postgres`, as the backstop for CONTRACT-035. | Exclusion backstop (ADR-006) | ADR-028 test matrix |
+| BFR-03 | Deferred | **Leased runs and host-driven schedules.** Quoin uses the platform scheduler through batten CONTRACT-020/021 and ADR-018; no job acts as a person. | FEAT-014, FEAT-015, ADR-011 | ADR-026, ADR-027 |
+| BFR-04 | Sent | **Audit export.** OTLP export, `traceparent` propagation, application attribute slots and denial capture on top of CONTRACT-033 audit frames. | FEAT-004, ADR-010 | CONTRACT-036 |
+| BFR-05 | Sent, with BFR-11 as one CONTRACT-017 pass | **Delegated person credentials beyond the hold.** On-behalf-of tokens for egress, and per-person Lakebase roles. The MCP half waits with BFR-06. | FEAT-003, FEAT-005 | CONTRACT-037 |
+| BFR-06 | Deferred | **MCP client tool sources.** MCP waits for Tether. Until then every tool is a batten operation. | FEAT-008 | CONTRACT-034 |
+| BFR-07 | Sent | **Document retrieval.** Keyword and approximate search and an extractor port over CONTRACT-026 vectors. | FEAT-011 | CONTRACT-042 |
+| BFR-08 | Sent | **File and stream transport.** Upload tokens, single-use downloads, streamed outcomes and per-operation time limits for non-agent operations. | FEAT-009, FEAT-011, FEAT-017 | CONTRACT-043 |
+| BFR-09 | Dropped | **Runtime artifact admission.** Plug-ins ship as reviewed releases. | None | ADR-025, CONTRACT-038, ADR-030 |
+| BFR-10 | Deferred | **Embedded UI delivery.** The first UI follows the approval-desk pattern and uses Tether's browser packages (`@tether/client`, `@tether/react`, `@tether/ui`); no SPA route helper or frames. | FEAT-017 | ADR-029 |
+| BFR-11 | Sent, with BFR-05 as one CONTRACT-017 pass | **Governed-data named statements and a grants report** (CONTRACT-017 v2). | FEAT-010, FEAT-002 | CONTRACT-017 v2 |
 
 ### Quoin code
 
@@ -324,10 +327,10 @@ journal without duplicate text (plan B.2, M3, M5, M6).
 ## Cross-cutting concerns
 
 - **Security (OR-6).** Deny by default with typed denials. Two enforcement layers for engagements:
-  the BFR-01 port before invoke, and the `related` row rule as backstop (ADR-006). Model,
-  MCP and data calls run as the person (OBO) in production (batten feature request BFR-05, the CONTRACT-024 amendment). Tool
-  results pass Tether's `ResultGuard` with Quoin's injection-scan rules. Admitted plug-in code
-  runs only in workers (batten ROADMAP (worker transport)).
+  batten CONTRACT-035 before invoke, and the `related` row rule as backstop (ADR-006). Model,
+  egress and data calls run as the person (OBO) in production (batten feature request BFR-05, the CONTRACT-024 amendment). Tool
+  results pass Tether's `ResultGuard` with Quoin's injection-scan rules. Plug-ins ship as
+  reviewed releases; nothing is admitted at run time.
 - **Audit (OR-6).** Every model and tool call yields a frame or span with Quoin attributes
   declared into BFR-04 slots; the OTel trace joined by `traceparent` is the record
   (ADR-010). Audit carries no document text.
@@ -357,12 +360,12 @@ journal without duplicate text (plan B.2, M3, M5, M6).
 | ADR-003 three owners | Accepted | Keeps domain nouns out of batten and Tether | per-row records |
 | ADR-004 own repository | Accepted (name Proposed) | Public, domain vocabulary isolated | final package name |
 | ADR-005 embedded on Databricks, prototype local | Proposed | Keeps Databricks identity and governance | Stage 3 |
-| ADR-006 engagement entitlements | Proposed | Fail closed plus backstop | BFR-01, UMF `related` proof |
+| ADR-006 engagement entitlements | Proposed | Fail closed plus backstop | CONTRACT-035 built, UMF `related` proof (BFR-02) |
 | ADR-007 retire praxis plug-in platform | Proposed | One platform per concern | Stage 4 |
 | ADR-008 UMF records and Tether journal | Proposed | One migration path, row rules cover state | message ownership question |
 | ADR-009 personas | Proposed | Kinds are organization content | role-narrowing request |
 | ADR-010 audit semantics | Proposed | Joined trace is the record | OTLP sink |
-| ADR-011 scheduled work | Proposed | Person-acting schedules need a host driver | owner decision on batten feature request BFR-03 |
+| ADR-011 scheduled work | Accepted | Platform scheduler; no job acts as a person | BFR-03 deferred |
 
 ## Risks
 
@@ -393,7 +396,7 @@ From plan B.4:
 - Plan: batten docs/helix/plan-praxis-on-batten.md (draft), sections A.1-A.6, B.1-B.4.
 - Gap analysis: batten docs/helix/gap-analysis-praxis-on-batten.md (draft).
 - batten main after PR 78: ADR-018..022, CONTRACT-001..030, CONTRACT-032, CONTRACT-033, SD-010 and
-  ROADMAP.md.
+  ROADMAP.md; CONTRACT-035 from PR 80.
 - Tether 0.3.2 (`8547d8b`): CONTRACT-001..003, ADR-017, ADR-018.
 - praxis-harness origin/main 9ac842eb: `praxis/harness.py`, `praxis/authz.py`,
   `praxis/entitlements.py`, `praxis/audit.py`, `praxis/tracing.py`, praxis's document-query plug-in.

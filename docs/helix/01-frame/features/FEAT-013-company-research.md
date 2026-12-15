@@ -152,5 +152,5 @@ None yet.
 
 ## Open Questions
 
-- Which search providers does the first release support, and are they operations or MCP tool
-  sources (FEAT-008)?
+- Which search providers does the first release support? They are operations over batten egress,
+  because MCP is deferred (FEAT-008).

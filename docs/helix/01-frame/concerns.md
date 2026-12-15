@@ -72,6 +72,6 @@ servers and exposes none.
 
 | Conflict | Resolution |
 |----------|------------|
-| react-vite vs prototype authored pages | Prototype pages follow batten's authored TypeScript pattern; the production SPA uses React and Vite. Revisit when batten's browser client lands (BFR-10). |
+| react-vite vs prototype authored pages | Prototype pages follow batten's authored TypeScript pattern; the production SPA uses React and Vite. Revisit when BFR-10 (deferred) is reopened. |
 | databricks-apps vs local host | Local PostgreSQL host is development only; production obligations apply to the `embedded` profile. |
 | python-uv + databricks-apps | No exported requirements file in the app directory; the bundle installs from `uv.lock` (HELIX composed-concern friction). |

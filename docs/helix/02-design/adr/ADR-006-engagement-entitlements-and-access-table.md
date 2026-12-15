@@ -27,14 +27,12 @@ ddx:
 # ADR-006: Engagement entitlements use batten's resource authorization port with Quoin policy data, and a materialized access table as backstop
 
 **Status**: Proposed. Design only; nothing is built. Owner direction (2026-12-14): entitlements
-are a batten concept, not Quoin code. The port is batten feature request BFR-01, now proposed to
-batten as CONTRACT-035 (resource entitlements, batten PR 80, open). This record follows that
-proposal at batten PR 80 head `3d64c14`: typed subjects (kind and id), `policy_denied` for a
+are a batten concept, not Quoin code. The port is batten
+CONTRACT-035 (resource entitlements, Proposed, merged in batten PR 80): typed subjects (kind and id), `policy_denied` for a
 revoked held scope, and `x.batten.denied` for a record refused at dispatch, with the batten reason
-in audit. Until batten
-adopts it, FEAT-002's enforcement is open.
+in audit. FEAT-002's enforcement waits until batten builds it.
 
-Depends on: batten CONTRACT-035 (proposed, batten PR 80; BFR-01) and BFR-02 (row-rule
+Depends on: batten CONTRACT-035 (Proposed, merged in batten PR 80) and BFR-02 (row-rule
 qualification); batten ROADMAP (deny by default, group admission); batten CONTRACT-033 (policy
 composition, `before_call`, audit frames).
 
@@ -102,7 +100,8 @@ only declarations and data.
    | Agent dispatch | resolved engagement differs from the held engagement | `x.batten.denied` (audit `outside_scope`) |
    | Agent dispatch | held engagement still entitled, but the document is hidden from the caller (a `read` deny row, or no allow reaches it) | `x.batten.denied` (audit `not_entitled`); the session goes on |
    | Agent dispatch | a tool declaring action `write` on a readable document that has a `write`-only deny row | `x.batten.denied` (audit `excluded`) |
-   | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` |
+   | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` at the next policy gate |
+   | Agent dispatch | the same revocation, first seen after the `call_tool` gate passed | `x.batten.denied` (audit `not_entitled`); nothing invoked |
    | Agent session policy | no held engagement where one is required | Tether `scope_required` |
    | Agent session policy | row read fails | Tether `policy_unavailable` |
 
@@ -176,9 +175,8 @@ only the individually denied sibling document); batten feature request BFR-02 ru
 
 ## Open questions
 
-- Answered (owner, 2026-12-14): entitlements are a batten concept (BFR-01).
-- What policy-data shape does BFR-01 accept (records the port reads, or a provider the app
-  registers)? Settled in the batten request.
+- Answered (owner, 2026-12-14): entitlements are a batten concept; CONTRACT-035 reads
+  them as UMF rows the application writes.
 - Is the batch-written access table acceptable, or should UMF gain a negating rule (plan C.6)?
 - Answered: `outside_scope` from CONTRACT-035 replaces praxis's `outside_session_engagement`.
 - per-module grant model: a second provider later, or out of parity scope?
@@ -186,4 +184,4 @@ only the individually denied sibling document); batten feature request BFR-02 ru
 ## Sources
 
 - batten docs/helix/plan-praxis-on-batten.md (draft): A.2 table 2, B.1 "Enforcement", B.4.
-- batten feature request BFR-01, BFR-02.
+- batten CONTRACT-035 (Proposed); batten feature request BFR-02.

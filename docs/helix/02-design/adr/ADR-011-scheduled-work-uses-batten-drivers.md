@@ -18,64 +18,62 @@ ddx:
       kind: informed_by
 ---
 
-# ADR-011: Scheduled work uses batten's schedule drivers; Quoin runs no clock of its own
+# ADR-011: Scheduled work uses the platform scheduler through batten; no job acts as a person
 
-**Status**: Proposed. Design only; nothing is built. Depends on an owner decision (see Open
-questions).
+**Status**: Accepted. Owner decision 2026-12-14: BFR-03 (leased runs and host-driven schedules) is
+deferred and Quoin uses the platform scheduler. Design only; nothing is built.
 
-Depends on: batten feature request BFR-03, BFR-03, BFR-05.
+Depends on: batten CONTRACT-020 and CONTRACT-021 (exist), ADR-018.
 
 ## Problem
 
-praxis owns its clock (praxis ADR-087): a `databricks` driver for job-compute work and a `praxis`
-driver, an in-app tick over the Lakebase queue. Person-acting schedules must use the in-app
-driver, because Databricks cannot re-check the subject before a run; the run uses `SET ROLE` to
-the person's role (praxis ADR-083 key point 15; praxis-harness origin/main 9ac842eb,
-`praxis/plugin_job_identity.py`). Topic watch (FEAT-014) and person-acting jobs
-(FEAT-015) depend on this.
+praxis owns its clock (praxis ADR-087): a `databricks` driver for job-compute work and an in-app
+tick over its own queue. Person-acting schedules need the in-app tick, because Databricks does not
+re-check the person before a run (praxis ADR-083 key point 15; praxis-harness origin/main 9ac842eb,
+`praxis/plugin_job_identity.py`).
 
-batten ADR-018 decision 2 says batten runs no clock on Databricks Apps. batten feature request BFR-03 proposes
-one schedule record with `driver: platform | host`, where `acting_for(person)` and firing
-re-checks require `host`.
+batten runs no clock on Databricks Apps (ADR-018 decision 2). A batten run executes as the
+application's batch service identity and cannot impersonate a person (CONTRACT-021).
 
 ## Decision
 
-1. Quoin declares schedules and jobs through batten (`batten.jobs`, BFR-03 run semantics,
-   BFR-03 drivers). Quoin keeps no scheduler or queue after Stage 4 (ADR-007).
-2. Quoin supplies policy: who may be acted for, the firing re-check rule, the confirmation
-   wording.
-3. Interim: the prototype needs no clock; Stage 3 keeps praxis's scheduler unchanged.
+1. Quoin declares schedules and jobs through batten: Databricks Jobs in production, batten's local
+   supervisor in development. Quoin has no scheduler, queue or tick of its own.
+2. Every job runs as the application's batch identity. No job acts as a person, and no job returns
+   engagement content to a person. Person-acting jobs are deferred with BFR-03.
+3. A job that serves a person, such as a topic watch, first checks in Quoin code that its owner is
+   still active in the identity map and that the record is still confirmed. If not, it records
+   the skip and ends with no effect.
+4. Quoin makes each job's effects idempotent, because leases, heartbeat and progress are deferred
+   with BFR-03.
 
 ## Why We Chose This
 
-### Over Quoin keeping praxis's scheduler
-A second queue and clock in one database, against ADR-001 and the interim rule "one queue per
-database".
+### Over a host-driven schedule in batten (BFR-03)
+It reverses batten ADR-018 for a need only person-acting jobs have. Topic watch reads public
+sources and does not need a person's authority.
 
-### Over Databricks Jobs only
-Gives up `acting_for` schedules and the firing re-check, which FEAT-014 and FEAT-015 need.
+### Over Quoin keeping praxis's scheduler
+A second queue and clock in one deployment, against ADR-001.
 
 ## Consequences
 
-**Good**: one run history and one set of operator ceilings for every scheduled run.
+**Good**: no clock to run or lease; the schedule rows no longer wait on a batten change.
 
-**Trade-offs**: blocked on an owner decision that reverses a batten ADR. If the owner keeps
-batten ADR-018 decision 2, Quoin drops person-acting schedules or runs them as the service
-identity with an app-side check, and FEAT-014 and FEAT-015 must say so.
+**Trade-offs**: praxis's person-acting schedules, job fairness and live job progress are not
+carried until BFR-03 is reopened. The owner check runs inside the job, after the platform has
+started it.
 
-**Drift signals to watch**: a Quoin tick loop; a platform job that runs as a person.
+**Drift signals to watch**: a Quoin tick loop; a job that reads engagement content for a person;
+a job whose second run repeats an effect.
 
 ## Open questions
 
-1. Owner decision (plan C.4): "On Databricks, may a batten host run its own leased schedule tick
-   (the `host` driver) for light and person-acting work, with Databricks Jobs remaining the
-   driver for job-compute work, superseding ADR-018 decision 2? Or must all scheduled work on
-   Databricks be Databricks jobs, which means praxis gives up `acting_for` schedules and the
-   firing re-check?"
+None. Reopen BFR-03 when a workflow needs a job to act as a person.
 
 ## Sources
 
-- batten docs/helix/plan-praxis-on-batten.md (draft): A.5, C.4.
-- batten ADR-018, BFR-03, BFR-03.
+- Owner decision, 2026-12-14; batten docs/helix/plan-praxis-on-batten.md (draft): A.5, C.4.
+- batten ADR-018, CONTRACT-020, CONTRACT-021.
 - praxis-harness origin/main 9ac842eb,
   `docs/helix/02-design/adr/ADR-087-scheduled-work-runs-from-one-scheduler-under-a-declared-principal-and-per-app-limits.md`.

@@ -79,12 +79,12 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Plug-in model calls as the app with per-person budget | batten |
 | Tool gate, validation, audit | batten operation-to-tool binding (CONTRACT-032) inside Tether's gate sequence |
 | Pending confirmation, resume, narrowed arguments | Tether (CONTRACT-002, `ArgumentTransform`) |
-| MCP client | batten (`batten.mcp` client half, BFR-06) |
+| MCP client | batten binding once Tether has MCP (BFR-06, deferred) |
 | Sandboxed tool servers, plug-in workers | batten (`batten.workers`, ROADMAP (worker transport)) |
 | Workflow states (praxis ADR-063) | mechanism Tether (`prompt_section`, `hidden_tools`); states and facts Quoin |
 | Skills | mechanism Tether provider; text Quoin |
 | Injection scan | Tether `ResultGuard` (exists); rule list Quoin |
-| Scope-context lock | pinning Tether (`tether.scope`, unbuilt); the held-scope check batten (CONTRACT-035, proposed, BFR-01); kind `engagement` and its rules Quoin |
+| Scope-context lock | pinning Tether (`tether.scope`, unbuilt); the held-scope check batten (CONTRACT-035, Proposed); kind `engagement` and its rules Quoin |
 | Graders and eval runner | Tether testing; suites and fabricated engagements Quoin |
 | Suggestions, session naming | Tether auxiliary profiles; prompts Quoin |
 | Gateway inference-table join | Tether correlation ids; the UC read Quoin over governed data |
@@ -95,11 +95,11 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 |---|---|
 | Proxy-header principal, token verification | batten (exists) |
 | Group admission, default role, deny by default | batten (ROADMAP (deny by default, group admission)) |
-| OBO held for the stream; OBO for model, MCP, egress; per-person Postgres authority | batten (BFR-05, the CONTRACT-024 amendment) |
+| OBO held for the stream; OBO for model and egress; per-person Postgres authority | batten (BFR-05, the CONTRACT-024 amendment) |
 | Persona: id, organization kinds, picker, identity map, staff-directory identifier | Quoin (ADR-009) |
-| Resource authorization port: fail closed, typed reasons, driven by application policy data | batten (feature request BFR-01; owner direction 2026-12-14) |
+| Resource authorization port: fail closed, typed reasons, driven by application policy data | batten (CONTRACT-035, Proposed; owner direction 2026-12-14) |
 | Engagement and exclusion semantics, combinability, reason values | Quoin (ADR-006) |
-| per-module grant model | Quoin; possibly a second BFR-01 provider later |
+| per-module grant model | Quoin; possibly a second source of CONTRACT-035 rows later |
 | Audit sink: OTLP, `traceparent`, app attributes, denial capture | batten (BFR-04) |
 | Audit semantics: which events, which attributes | Quoin (ADR-010) |
 | Ledger, secrets | batten (exists) |
@@ -110,8 +110,8 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 |---|---|
 | Agent workflow declaration | batten (CONTRACT-033 agent workflow declaration), consumed by Tether; values Quoin |
 | Plug-in as an installable unit | batten composition (CONTRACT-003), staged (ADR-007) |
-| Runtime digest admission | batten (BFR-09, BFR-09), shared tier only |
-| Job semantics: lease, retry, progress | batten (BFR-03) |
+| Runtime digest admission | Dropped (BFR-09): plug-ins ship as reviewed releases |
+| Jobs and schedules | batten (CONTRACT-020, CONTRACT-021) on the platform scheduler; lease, heartbeat and progress deferred (BFR-03) |
 | Clock | open; see ADR-011 |
 
 **Persistence and data**
@@ -139,8 +139,8 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Uploads, single-use downloads, streamed non-agent outcomes | batten (BFR-08) |
 | Streamed agent turn and follow | batten (CONTRACT-033 over Tether's journal) |
 | Per-key logs for non-agent entities | batten (no batten record (not requested)), deferred |
-| SPA, deep links, CSP | Quoin; batten adds `spa_route` (BFR-10) |
-| Frame protocol | batten browser client, ported from praxis (BFR-10) |
+| SPA, deep links, CSP | Quoin; batten route helper deferred (BFR-10) |
+| Frame protocol | batten browser client, ported from praxis (BFR-10, deferred) |
 | React, `@ux-builder/ui` | Quoin |
 | Browser OTLP relay | batten (with BFR-04) |
 
@@ -154,7 +154,7 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Readiness probe registry | batten (ROADMAP (readiness, CONTRACT-001)) |
 | `stores-migrate` | batten command; Quoin CI step |
 | Preview branches, environment layers | operator and CI tooling |
-| Job queue, fairness, breaker, `acting_for` mechanism | batten (BFR-03, BFR-03) |
+| Job fairness, breaker, `acting_for` mechanism | batten (BFR-03, deferred) |
 | Who may be acted for | Quoin |
 | Graceful drain | Quoin process, batten `drain()` |
 

@@ -127,7 +127,7 @@ table.
 |------|----------------|-------|
 | Clock ownership on Databricks | batten ADR-018 (no in-app clock) versus praxis ADR-087 (in-app `host` driver) | Owner decision (plan A.5, C4) |
 | Service-identity reads | batten CONTRACT-017 forbids them; praxis reads chunks and volumes as the app | Plan A.2.4 resolves by app-owned stores; owner to confirm |
-| Person-acting jobs | batten jobs never act as a person; praxis ADR-083 uses `SET ROLE` | Plan proposes batten feature request BFR-03 `acting_for` |
+| Person-acting jobs | batten jobs never act as a person; praxis ADR-083 uses `SET ROLE` | Quoin runs no job as a person (ADR-011) |
 | Host default | batten host allows every operation when no grants are declared; praxis requires deny by default | Plan proposes batten ROADMAP (deny by default, group admission) |
 | `related` and `via` rules | Present in UMF 0.10.18, untested in batten | Prototype milestone M1 |
 | Cross-process streaming | Tether streams provisional text only in the owning process | Sticky routing or relay before Databricks (plan B.4 risk 5) |

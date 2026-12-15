@@ -91,8 +91,9 @@ confirmation and returns the session to `define`.
 - **WAT-04**: Each recipient must get at most one alert per item version. (FR-80)
 - **WAT-05**: Coverage per source and window must show success, failure and unattempted.
   (FR-81)
-- **WAT-06**: A scheduled run must act as the watch owner and re-check the owner's access at
-  firing; a run whose owner lost access does not collect or alert. (FR-82)
+- **WAT-06**: A scheduled run must use the application's batch identity, never the owner's. It
+  must first check that the watch is confirmed and its owner still active in the identity map;
+  otherwise it records the skip and does not collect or alert. (FR-82)
 
 ### Non-Functional Requirements
 
@@ -108,6 +109,7 @@ None yet.
 - Re-running collection on the same item creates no new item version.
 - Two watches matching one item for the same recipient send one alert.
 - A failing source shows as failed in coverage.
+- A run whose owner was deactivated records a skip, with no egress request and no alert.
 
 ## Edge Cases and Error Handling
 
@@ -129,4 +131,3 @@ None yet.
 
 - Does the first release ship any built-in source adapters beyond RSS/Atom feeds and plain web
   pages? Owner.
-- Scheduled runs that act as a person need batten ADR-018 amended (ADR-011).

@@ -30,6 +30,10 @@ Quoin's web application is a single-page app: session list, turn view with strea
 text, tool rows and approval prompts, PDF viewer, admin screens, and plug-in screens
 hosted in frames whose calls take the gated path.
 
+The first UI is smaller (owner, 2026-12-14): authored pages on batten's approval-desk pattern,
+using Tether's browser packages (`@tether/client`, `@tether/react`, `@tether/ui`). The
+single-page app shell, SPA route helper and frames wait with BFR-10.
+
 ## Ideal Future State
 
 An analyst deep-links to a session, watches a turn stream, approves a tool call,
@@ -55,10 +59,10 @@ by the host.
 
 ## Ownership
 
-- **batten mechanism**: turn SSE route (batten CONTRACT-033, Proposed), browser client
-  and frame transport ported from praxis, `spa_route` helper (batten feature request BFR-10,
-  Proposed), file bodies (batten feature request BFR-08), browser OTLP relay.
-- **Tether mechanism**: follow and replay behind the turn route.
+- **batten mechanism**: agent session routes (batten CONTRACT-033, Proposed); SPA route helper and
+  frame transport (BFR-10, deferred); file bodies (batten feature request BFR-08), browser OTLP relay.
+- **Tether mechanism**: follow and replay behind the session routes; browser client and
+  components.
 - **Quoin policy and content**: the SPA, its CSP, the PDF viewer, admin screens,
   domain screens.
 
@@ -68,11 +72,10 @@ by the host.
   on every screen. (FR-93)
 - **WEB-02**: The turn view must show streamed text, tool rows before text, and
   approval prompts. (FR-94)
-- **WEB-03**: Frame-hosted screens' calls must take the gated path; confirmations must
+- **WEB-03** (deferred, BFR-10): Frame-hosted screens' calls must take the gated path; confirmations must
   be drawn by the host. (FR-95)
 - **WEB-04**: A cited PDF must open at the cited page. (FR-96)
-- **WEB-05**: Admin screens must cover identities, tool policy and plug-in approvals.
-  (FR-97)
+- **WEB-05**: Admin screens must cover identities and tool policy. (FR-97)
 - **WEB-06**: Core flows must meet WCAG 2.1 AA. (FR-98)
 - **WEB-07**: The CSP must block inline script and requests to model-chosen addresses.
   (FR-99)
@@ -98,13 +101,13 @@ None yet.
 
 ## Constraints and Assumptions
 
-- The prototype page is authored TypeScript without React (plan B.1); new UI libraries
-  need owner approval.
+- The first UI is authored TypeScript on the approval-desk pattern with Tether's browser packages;
+  other new UI libraries need owner approval.
 
 ## Dependencies
 
 - **Other features**: FEAT-001, FEAT-003, FEAT-007, FEAT-009.
-- **External**: batten CONTRACT-033, BFR-10, BFR-08.
+- **External**: batten CONTRACT-033, BFR-08, BFR-10 (deferred).
 - **Entitlements**: `annotate_document` (highlights and notes) declares resource `document`
   with action `write`; viewing a document declares action `read` (ADR-006 decision 2).
 
