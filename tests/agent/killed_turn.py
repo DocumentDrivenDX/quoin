@@ -31,7 +31,7 @@ class Hanging:
 async def main(root: Path, session_file: Path) -> None:
     reached = asyncio.Event()
     app, settings = installation(root, Hanging(reached))
-    async with opened(app, settings, lease_seconds=1) as host:
+    async with opened(app, settings, lease_seconds=5) as host:
         await host.local.host.start()
         assert await host.local.host.admit(app.artifact)
         identities = host.local.identities
@@ -40,9 +40,13 @@ async def main(root: Path, session_file: Path) -> None:
         client = host.agents.client(actor)
         session = await client.create(spec=AGENT_ID)
         turn = await client.send(session.id, "Which engagements can I ask about?")
-        await reached.wait()
+        ended = asyncio.create_task(turn.result())
+        waiting = asyncio.create_task(reached.wait())
+        await asyncio.wait({ended, waiting}, return_when=asyncio.FIRST_COMPLETED)
+        if ended.done():
+            raise RuntimeError(f"the turn ended before its model answered: {ended}")
         session_file.write_text(session.id)
-        await turn.result()
+        await ended
 
 
 if __name__ == "__main__":
