@@ -156,7 +156,7 @@ Owner: Erik LaBianca, 2026-12-14. Every other document may cite these.
 
 ### Should Have (P1)
 
-1. Production on Databricks in the `embedded` profile with OBO model calls (FR-29,
+1. Production on Databricks in the `embedded` profile with OBO for interactive model calls (FR-29,
    FR-101–106).
 2. MCP tool sources and sandboxed workers (FR-46–50).
 3. Artifacts, document retrieval, the workflow catalog,
@@ -241,7 +241,7 @@ contiguous per feature.
 - **FR-27** — Every model call goes through a batten model alias mapped to a tier;
   a person chooses tier and effort within the workflow's limits.
 - **FR-28** — Model calls stream and carry tool calls and results.
-- **FR-29** — A caller-mode alias calls as the person and never falls back to the app
+- **FR-29** — A caller-mode alias, used only by interactive operations, calls as the person and never falls back to the app
   credential.
 - **FR-30** — Plug-in model calls made as the app are charged to a per-person budget.
 - **FR-31** — Tests use deterministic scripted and replayed models; no live model in
@@ -308,7 +308,8 @@ Deferred: MCP waits for Tether (BFR-06). Until then every tool is a batten opera
   defined once as UMF records.
 - **FR-56** — The same definitions generate the local and deployed stores; a check
   fails when they drift.
-- **FR-57** — Quoin reads organization context as the signed-in person and keeps no copy in its
+- **FR-57** — Interactive operations read organization context as the signed-in person; no job
+  reads it through governed data. Quoin keeps no copy in its
   own state.
 - **FR-58** — Named, engagement-bound read statements are offered as tools bound to the
   session's engagement.
@@ -404,7 +405,8 @@ Deferred: MCP waits for Tether (BFR-06). Until then every tool is a batten opera
 - **FR-100** — Quoin runs on batten's local PostgreSQL host with fabricated identity
   and data.
 - **FR-101** — Quoin runs in production in batten's `embedded` profile on Databricks.
-- **FR-102** — Health and readiness report model, tool-server and database probes.
+- **FR-102** — Health and readiness report model and database probes, and tool-server probes once MCP
+  is enabled (BFR-06).
 - **FR-103** — Settings are typed and layered per environment; secrets come from the
   vault, never files.
 - **FR-104** — Schema migrations run before deploy under a provisioning identity.

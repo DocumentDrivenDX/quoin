@@ -107,8 +107,8 @@ graph TB
   adm[Organization administrator] --> q
   op[Operator] -->|deploy, ledger grants| q
   idp[Identity provider / Apps proxy] -->|person, OBO token| q
-  q -->|model calls as the person| gw[Model gateway]
-  q -->|governed reads as the person| dp[Organization data platform]
+  q -->|interactive model calls as the person| gw[Model gateway]
+  q -->|interactive governed reads as the person| dp[Organization data platform]
   q -.->|later, BFR-06| mcp[MCP tool servers]
   q -->|OTLP spans and audit events| otel[OTel collector]
 ```
@@ -141,7 +141,7 @@ graph TB
   bh --> bstore[(batten_store)]
   bt --> tstore[(batten_agent: Tether store)]
   bt --> bh
-  bh -->|OBO| gw[Model gateway]
+  bh -->|OBO when interactive, batch identity for jobs| gw[Model gateway]
   bh -->|OTLP| otel[OTel collector]
   bh -.Stage 4.-> wk[Worker pool]
   pipe[Corpus pipeline] --> appdb
@@ -157,11 +157,11 @@ graph TB
 | Workflow facts | `engagement_held`, `subject_confirmed`, `sources_archived`, `draft_saved`, `watch_confirmed`: async booleans over Quoin records and the session's held scope | CONTRACT-033 registered facts | FEAT-012 | ADR-003 |
 | Engagement entitlement data | `batten.entitlements` declaration (kinds `engagement`, `document` with parent `engagement` and a `resolve` operation; actions `read`, `write`, `manage`, each operation declaring the action it performs); allow rows for teams and deny rows for exclusions; fills `EngagementAccess` and `DocumentAccess` from effective `read` permission | batten CONTRACT-035 (Proposed, merged in batten PR 80) and the `related` row rule (BFR-02) | FEAT-002 | ADR-006 |
 | Workflow tool rules | The withheld-term check for `company-research`: each web operation checks its validated query and URL before egress | Quoin operation code behind batten egress (CONTRACT-029), invoked as a CONTRACT-032 tool | FEAT-013 | ADR-003 |
-| Persona service | Persona id, kinds, picker, identity map, staff-directory identifier | batten roles, `groupRoles`, ROADMAP (deny by default, group admission) admission | FEAT-003 | ADR-009 |
+| Persona service | Persona id, kinds, picker, identity map, staff-directory identifier | batten roles, `groupRoles`, ROADMAP (group admission) | FEAT-003 | ADR-009 |
 | Audit attribute declarations | `engagement`, `workflow`, `workflow_version`, `persona_kind` and event kinds | BFR-04 `attributes` slots | FEAT-004 | ADR-010 |
 | Policy values | Injection-scan rule list, step ceilings, skills text | Tether `ResultGuard` and provider hooks | FEAT-006 | ADR-003 |
 | UI | SPA, CSP, deep links, PDF viewer, admin | First UI: authored pages on the approval-desk pattern with Tether's browser packages over the CONTRACT-033 routes; SPA and frames later (BFR-10 deferred) | FEAT-017 | ADR-005, ADR-007 |
-| Deployment | Bundle targets, settings layers, `/health`, `/ready`, model and MCP probes | ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001) | FEAT-018 | ADR-005 |
+| Deployment | Bundle targets, settings layers, `/health`, `/ready`, model probes; MCP probes once BFR-06 is reopened | ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001) | FEAT-018 | ADR-005 |
 | Schedules | Topic-watch collection, run as the application's batch identity | batten CONTRACT-020, CONTRACT-021 on the platform scheduler (ADR-018) | FEAT-014, FEAT-015 | ADR-011 |
 
 ## Batten dependency register
@@ -190,7 +190,7 @@ CONTRACT-035 (resource entitlements), also Proposed and not built.
 | Agent loop binding | ADR-022 | Proposed (PR 78) |
 | Operations as model tools | CONTRACT-032 | Proposed (PR 78) |
 | Agent sessions, agent workflows with states, the `authorize` hook, audit frames | CONTRACT-033 | Proposed (PR 78) |
-| Resource entitlements | CONTRACT-035 | Proposed (PR 80) |
+| Resource entitlements; deny by default when no grants are declared (rule 7) | CONTRACT-035 | Proposed (PR 80) |
 | Streamed tool-calling model calls; per-alias caller or application identity | CONTRACT-024 amendment | Proposed (PR 78) |
 | UMF record workflows (not agent workflows) | ADR-020 | Proposed |
 | Tether model port, engine, journal | Tether CONTRACT-001..003 | Built (0.3.2) |
@@ -199,7 +199,7 @@ CONTRACT-035 (resource entitlements), also Proposed and not built.
 
 | Need | ROADMAP item |
 |---|---|
-| Deny by default when no grants are declared; group admission with a default role | "Default-allow grants on the Databricks host" follow-up and "Production identity" |
+| Group admission with a default role | "Production identity" |
 | Readiness report and probes; an observations exporter | "Readiness and observations (CONTRACT-001)" follow-up |
 | A person's token held for a whole streamed turn | "Credential hold (CONTRACT-017)" follow-up |
 | `embedded` host profile | "Generic host profiles" (CONTRACT-004) |
@@ -266,9 +266,10 @@ graph TB
     uc[UC tables, volumes, Vector Search]
     jobs[Databricks Jobs]
     app --> lb
-    app -->|OBO| gw
-    app -->|as the person| uc
-    jobs --> uc
+    app -->|interactive: OBO| gw
+    app -->|interactive: as the person| uc
+    jobs -->|batch identity| gw
+    jobs -->|batch identity, Quoin's own corpus| uc
   end
   app -->|OTLP| otel[OTel collector]
 ```
@@ -299,7 +300,7 @@ sequenceDiagram
   participant E as batten entitlements (CONTRACT-035) over Quoin rows
   participant D as Application schema
   U->>H: POST turn (SSE), session, message
-  H->>H: identity, admission, deny by default (ROADMAP (deny by default, group admission))
+  H->>H: identity, admission, deny by default (CONTRACT-035 rule 7)
   H->>T: run turn under lease (Tether store)
   T->>T: resolve state from facts; hide tools the state does not offer
   T->>M: stream with tools (alias, budget, audit)
@@ -327,8 +328,7 @@ journal without duplicate text (plan B.2, M3, M5, M6).
 ## Cross-cutting concerns
 
 - **Security (OR-6).** Deny by default with typed denials. Two enforcement layers for engagements:
-  batten CONTRACT-035 before invoke, and the `related` row rule as backstop (ADR-006). Model,
-  egress and data calls run as the person (OBO) in production (batten feature request BFR-05, the CONTRACT-024 amendment). Tool
+  batten CONTRACT-035 before invoke, and the `related` row rule as backstop (ADR-006). Tool
   results pass Tether's `ResultGuard` with Quoin's injection-scan rules. Plug-ins ship as
   reviewed releases; nothing is admitted at run time.
 - **Audit (OR-6).** Every model and tool call yields a frame or span with Quoin attributes
@@ -336,6 +336,12 @@ journal without duplicate text (plan B.2, M3, M5, M6).
   (ADR-010). Audit carries no document text.
 - **Data (OR-5).** Fabricated fixtures only. Domain state is UMF records; turn coordination is
   Tether's store (ADR-008). Engagement close, retention and hold are Quoin's.
+- **Whose identity a call uses.** In production, an interactive operation calls models, governed
+  data and egress as the person (OBO) when its alias or binding is in caller mode (the CONTRACT-024
+  amendment, CONTRACT-017, BFR-05), and never falls back to the application. Scheduled and
+  background work never uses OBO: its egress, its model calls (application-mode aliases) and its
+  data access run as the application's batch identity (ADR-011). Batch work reads public sources
+  and Quoin's own records; it makes no CONTRACT-017 governed read, which is person-only.
 - **Identity.** Persona is Quoin data over batten roles and groups (ADR-009).
 
 ## Quality attributes
@@ -343,7 +349,7 @@ journal without duplicate text (plan B.2, M3, M5, M6).
 | Attribute | Target | Strategy | Verification |
 |---|---|---|---|
 | Authorization | 0 rows of a non-entitled or excluded engagement reach a tool result or the page | Port plus row-rule backstop | Plan M3 and M8 native tests; Playwright "no sentinel text" check |
-| Deny by default | 100% of operations without a declared grant are refused | batten ROADMAP (deny by default, group admission) `grants: required` | A test that fails if open behaviour returns (plan B.4, risk 6) |
+| Deny by default | 100% of operations without a declared grant are refused | batten CONTRACT-035 rule 7 | A test that fails if open behaviour returns (plan B.4, risk 6) |
 | Audit completeness | 1 audit frame per model call and per tool call, including denials, with `engagement` and `workflow` attributes | BFR-04 | Native test counting frames per scripted turn |
 | Streaming | Answer visible in ≥ 3 increments; tool row before text | CONTRACT-033 SSE | Plan M6 Playwright |
 | Turn durability | Reload mid-turn completes with 0 duplicated text; killed turn ends `interrupted` | Tether journal and lease | Plan M5, M6 |

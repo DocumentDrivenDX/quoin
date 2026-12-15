@@ -65,7 +65,7 @@ ddx:
 
 | NFR | Requirement | Architectural Impact | Design Decision |
 |-----|------------|---------------------|-----------------|
-| Security | Deny by default, typed denials, exclusions fail closed (OR-6) | Entitlement and decision-point CAPs depend on batten's resource authorization port (CONTRACT-035, Proposed) and on deny by default (batten ROADMAP). Quoin supplies policy data and reason values. | BR-3 |
+| Security | Deny by default, typed denials, exclusions fail closed (OR-6) | Entitlement and decision-point CAPs depend on batten's resource authorization port (CONTRACT-035, Proposed) and its rule 7 (deny by default). Quoin supplies policy data and reason values. | BR-3 |
 | Auditability | A complete record of every model and tool call (OR-6) | Audit CAPs depend on batten feature request BFR-04 slots. Quoin declares the events and attributes (Quoin ADR-010). | Quoin keeps audit semantics |
 | Maintainability | No second copy of a platform (OR-3) | A capability that batten or Tether will own has no Quoin implementation beyond an interim. | BR-2 |
 | Portability | Public repository (OR-5) | No CAP keeps organization-specific content. | BR-4 |
@@ -226,7 +226,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-019 | Model tiers are gateway services; a tier must accept function tools | FEAT-005 | batten | the batten CONTRACT-024 amendment; batten CONTRACT-024 (exists, v1) | →B | prototype M4 | Tiers become batten model aliases; tier names are Quoin values. |
 | CAP-020 | Reasoning effort chosen per session | FEAT-005 | batten | the batten CONTRACT-024 amendment | →B | prototype M4 |  |
 | CAP-021 | Gateway client: wire format, streaming, transport, error mapping | FEAT-005 | Tether | Tether CONTRACT-001, Tether ADR-013 (Databricks AI Gateway profile); the batten CONTRACT-024 amendment | →T | Stage 3 | No third copy. Check request tags and policy-block mapping against Tether ADR-013. |
-| CAP-022 | Model calls run on behalf of the person, with `traceparent` and request tags | FEAT-005 | batten | the batten CONTRACT-024 amendment; batten feature request BFR-05 | →B | Stage 3 | Out of prototype scope (no OBO locally). |
+| CAP-022 | Model calls run on behalf of the person, with `traceparent` and request tags | FEAT-005 | batten | the batten CONTRACT-024 amendment; batten feature request BFR-05 | →B | Stage 3 | Interactive calls only; jobs use application-mode aliases (Quoin ADR-011). Out of prototype scope (no OBO locally). |
 | CAP-023 | Model gate: authorize a tier call, record it, lock the engagement once sent to a model | FEAT-002 | Quoin | batten CONTRACT-035 (Proposed); Tether scope package (unbuilt) | keep | prototype M5 | The lock rule is Quoin's engagement policy; the gate runs inside Tether's policy sequence. |
 | CAP-024 | Plugin model port: calls as the app with a per-person budget | FEAT-005 | batten | the batten CONTRACT-024 amendment; the batten CONTRACT-024 amendment | →B | Stage 4 |  |
 | CAP-025 | Deterministic demo model for offline runs | FEAT-016 | Tether | Tether `ScriptedModel`, `ReplayModel` | →T | prototype M7 | Port the demo model's rules into scripted doubles and cassettes (plan B.4 risk 3). |
@@ -280,10 +280,10 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-053 | Per-request person token and token-scope diagnostics | FEAT-003 | batten | batten feature request BFR-05; batten `TokenVault` (exists) | →B | Stage 3 |  |
 | CAP-054 | Workspace directory lookup for details the proxy headers lack | FEAT-003 | batten | batten Databricks identity provider (exists, SCIM) | →B | Stage 3 |  |
 | CAP-055 | Persona separate from the login, with kinds and a picker | FEAT-003 | Quoin | batten roles and groups (exist) | keep | Stage 3 | Quoin ADR-009. Persona switching is out of prototype scope. |
-| CAP-056 | Groups mapped to persona kinds | FEAT-003 | Quoin | batten ROADMAP (deny by default, group admission) group admission | keep | Stage 3 |  |
+| CAP-056 | Groups mapped to persona kinds | FEAT-003 | Quoin | batten ROADMAP (group admission) | keep | Stage 3 |  |
 | CAP-057 | Administrator-editable identity map with staff-directory identifier | FEAT-003 | Quoin | batten feature request BFR-02 | keep | Stage 3 |  |
 | CAP-058 | A person sees who praxis thinks they are | FEAT-003 | Quoin | batten `RequestGate` (exists) | keep | Stage 3 |  |
-| CAP-059 | One deny-by-default decision point with typed reasons | FEAT-003 | batten | batten ROADMAP (deny by default, group admission); batten CONTRACT-035 (Proposed) | →B | prototype M3 | batten host allows every operation when no grants are declared today; K5 test must fail if that returns. |
+| CAP-059 | One deny-by-default decision point with typed reasons | FEAT-003 | batten | batten CONTRACT-035 (Proposed; rule 7 for the default) | →B | prototype M3 | batten host allows every operation when no grants are declared today; K5 test must fail if that returns. |
 | CAP-060 | Per-module grant model in its own database, reached as the person | FEAT-010 | Quoin | batten CONTRACT-018 (exists, graph data); batten CONTRACT-035 (Proposed) | keep | later | Possibly a second source of CONTRACT-035 rows (plan A.2 table 2). |
 
 ### Engagements and entitlements
@@ -415,7 +415,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-133 | Lakebase password handling and read grants | FEAT-018 | batten | batten `batten.lakebase`, `stores-migrate --grant-read` (exist) | →B | Stage 3 |  |
 | CAP-134 | A release tag deploys the stable app on the Lakebase root; dev and previews on branches | FEAT-018 | tooling | none | keep | Stage 3 | Operator and CI tooling (plan A.1 refinement 5). |
 | CAP-135 | One typed settings model over layered files; the bundle declares command and settings | FEAT-018 | Quoin | batten ADR-006 (typed files) | keep | Stage 3 |  |
-| CAP-136 | Health and readiness routes with model, MCP and database probes | FEAT-018 | Quoin | batten ROADMAP (readiness, CONTRACT-001) probe registry | keep | Stage 3 | Routes and probes Quoin; registry batten. |
+| CAP-136 | Health and readiness routes with model, MCP and database probes | FEAT-018 | Quoin | batten ROADMAP (readiness, CONTRACT-001) probe registry | keep | Stage 3 | Routes and probes Quoin; registry batten. MCP probes only once BFR-06 is reopened. |
 | CAP-137 | Build information badge | FEAT-018 | Quoin | none | keep | Stage 3 |  |
 | CAP-138 | uv runs from the committed lock; CI builds the SPA and the platform runs no npm | FEAT-018 | tooling | none | keep | Stage 3 |  |
 | CAP-139 | Infrastructure grants on what exists before a deploy; the deploy grants on what it creates | FEAT-018 | tooling | batten CONTRACT-017 grants report (Proposed) | keep | Stage 3 |  |
@@ -492,7 +492,7 @@ counts for the repository named before it in the same `;`-separated clause ("bat
 |---|---|---|---|---|---|---|
 | adopted in batten PR 78 or PR 80 | 33 | 17 | 12 | 4 | 0 | 0 |
 | existing batten record or code | 54 | 20 | 30 | 0 | 3 | 1 |
-| batten ROADMAP item | 14 | 3 | 9 | 0 | 2 | 0 |
+| batten ROADMAP item | 13 | 3 | 8 | 0 | 2 | 0 |
 | batten feature request, sent | 32 | 17 | 15 | 0 | 0 | 0 |
 | batten feature request, deferred | 12 | 4 | 8 | 0 | 0 | 0 |
 | Tether | 24 | 7 | 1 | 16 | 0 | 0 |
@@ -601,7 +601,7 @@ were deferred.
 ### Gaps
 
 - [ ] **Unadopted batten needs**: 32 rows wait on a sent batten feature request, 12 on a
-  deferred one and 14 on a ROADMAP item (Matrix totals). Mitigation: a row closes only when its batten record is accepted and
+  deferred one and 13 on a ROADMAP item (Matrix totals). Mitigation: a row closes only when its batten record is accepted and
   built. Until then praxis keeps the capability in embedded mode
   (Approach 2 as the interim).
 - [ ] **Tether records not named in the plan**: the auxiliary profiles, the skills provider and

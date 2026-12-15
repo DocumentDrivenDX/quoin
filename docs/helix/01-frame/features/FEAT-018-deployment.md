@@ -36,7 +36,7 @@ supplies embedded capabilities, readiness registry, migrations and drain.
 A developer clones the repository, runs one command and has Quoin on a local
 PostgreSQL host with fabricated people and engagements. A release deploys to Databricks
 from CI after migrations run under a provisioning identity; readiness reports the
-model, tool-server and database probes.
+model and database probes.
 
 ## Problem Statement
 
@@ -70,7 +70,8 @@ model, tool-server and database probes.
 - **DEP-01**: Quoin must run on the local PostgreSQL host with fabricated identity and
   data. (FR-100)
 - **DEP-02**: Quoin must run in the `embedded` profile on Databricks. (FR-101)
-- **DEP-03**: Readiness must include model, tool-server and database probes. (FR-102)
+- **DEP-03**: Readiness must include model and database probes, and tool-server probes once MCP is
+  enabled (BFR-06, deferred). (FR-102)
 - **DEP-04**: Settings must be typed and layered per environment; secrets must come
   from the vault. (FR-103)
 - **DEP-05**: Migrations must run before deploy under a provisioning identity. (FR-104)

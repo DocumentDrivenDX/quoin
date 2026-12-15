@@ -33,7 +33,7 @@ revoked held scope, and `x.batten.denied` for a record refused at dispatch, with
 in audit. FEAT-002's enforcement waits until batten builds it.
 
 Depends on: batten CONTRACT-035 (Proposed, merged in batten PR 80) and BFR-02 (row-rule
-qualification); batten ROADMAP (deny by default, group admission); batten CONTRACT-033 (policy
+qualification); batten CONTRACT-033 (policy
 composition, `before_call`, audit frames).
 
 ## Problem
@@ -127,7 +127,7 @@ only declarations and data.
 6. The data, its fill timing, engagement resolution and inference, and combinability are Quoin's.
    The decision, resolution from data, refusal mapping, record shape, batch write and `related` rule
    are batten's (ADR-003 refinement 3).
-7. Hosts deny by default (CONTRACT-035 rule 7; batten ROADMAP).
+7. Hosts deny by default (CONTRACT-035 rule 7).
 8. Denials are audited with their code and Quoin attributes, never with document text (ADR-010).
 
 ## Why We Chose This

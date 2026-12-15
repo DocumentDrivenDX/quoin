@@ -39,7 +39,9 @@ application's batch service identity and cannot impersonate a person (CONTRACT-0
 
 1. Quoin declares schedules and jobs through batten: Databricks Jobs in production, batten's local
    supervisor in development. Quoin has no scheduler, queue or tick of its own.
-2. Every job runs as the application's batch identity. No job acts as a person, and no job returns
+2. Every job runs as the application's batch identity, including its egress, model calls
+   (application-mode aliases) and data access. It reads public sources and Quoin's own records and
+   makes no governed-data read, which batten CONTRACT-017 allows only as a person. No job acts as a person, and no job returns
    engagement content to a person. Person-acting jobs are deferred with BFR-03.
 3. A job that serves a person, such as a topic watch, first checks in Quoin code that its owner is
    still active in the identity map and that the record is still confirmed. If not, it records

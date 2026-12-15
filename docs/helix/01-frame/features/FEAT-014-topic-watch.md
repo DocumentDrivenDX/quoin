@@ -91,8 +91,8 @@ confirmation and returns the session to `define`.
 - **WAT-04**: Each recipient must get at most one alert per item version. (FR-80)
 - **WAT-05**: Coverage per source and window must show success, failure and unattempted.
   (FR-81)
-- **WAT-06**: A scheduled run must use the application's batch identity, never the owner's. It
-  must first check that the watch is confirmed and its owner still active in the identity map;
+- **WAT-06**: A scheduled run must use the application's batch identity, never the owner's,
+  for collection egress, screening model calls and data access (ADR-011). It must first check that the watch is confirmed and its owner still active in the identity map;
   otherwise it records the skip and does not collect or alert. (FR-82)
 
 ### Non-Functional Requirements

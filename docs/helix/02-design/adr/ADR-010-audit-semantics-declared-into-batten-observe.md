@@ -37,8 +37,10 @@ trace propagation, no domain attributes, and denials without their code.
 ## Decision
 
 1. **The record** is the OTel trace, exported over OTLP by batten (BFR-04) and joined by
-   W3C `traceparent` with the model gateway's trace. Model calls run as the person in production
-   (the batten CONTRACT-024 amendment, BFR-05), so the gateway attributes spend and content to the professional.
+   W3C `traceparent` with the model gateway's trace. Interactive model calls run as the person in
+   production (the batten CONTRACT-024 amendment), so the gateway attributes them to the person.
+   Scheduled work runs as the application's batch identity (ADR-011); its frames carry the run id
+   and the record's owner as attributes.
 2. **Quoin declares** its attributes into BFR-04 slots (emitted as `app.<id>`): at least
    `engagement`, `workflow`, `workflow_version` and `persona_kind`, and its event kinds. batten chooses
    what is required; Quoin chooses which domain facts are recorded.

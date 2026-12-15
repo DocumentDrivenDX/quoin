@@ -94,8 +94,8 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 | Concern | Owner |
 |---|---|
 | Proxy-header principal, token verification | batten (exists) |
-| Group admission, default role, deny by default | batten (ROADMAP (deny by default, group admission)) |
-| OBO held for the stream; OBO for model and egress; per-person Postgres authority | batten (BFR-05, the CONTRACT-024 amendment) |
+| Group admission, default role, deny by default | batten (deny by default: CONTRACT-035 rule 7; admission: ROADMAP) |
+| OBO held for the stream; OBO for interactive model calls and egress; per-person Postgres authority | batten (BFR-05, the CONTRACT-024 amendment) |
 | Persona: id, organization kinds, picker, identity map, staff-directory identifier | Quoin (ADR-009) |
 | Resource authorization port: fail closed, typed reasons, driven by application policy data | batten (CONTRACT-035, Proposed; owner direction 2026-12-14) |
 | Engagement and exclusion semantics, combinability, reason values | Quoin (ADR-006) |
@@ -150,7 +150,7 @@ Condensed from plan A.2. "batten" rows cite Proposed records unless marked "exis
 |---|---|
 | ASGI process, SPA, bundle targets, settings layers, build badge | Quoin |
 | Embedded capabilities | batten (ROADMAP (generic host profiles, `embedded`)) |
-| `/health`, `/ready` routes; model, MCP, web-search probes | Quoin |
+| `/health`, `/ready` routes; model and web-search probes; MCP probes with BFR-06 (deferred) | Quoin |
 | Readiness probe registry | batten (ROADMAP (readiness, CONTRACT-001)) |
 | `stores-migrate` | batten command; Quoin CI step |
 | Preview branches, environment layers | operator and CI tooling |
