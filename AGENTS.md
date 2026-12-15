@@ -19,7 +19,9 @@ application with Tether as the agent loop. Code is in `src/novirhyza_quoin`, tes
   requirement (`OR-*` in the PRD). Keep the parity matrix (SD-001) in step.
 - Checks, all run by CI: `python3 scripts/check_docs.py` (links, ids, frontmatter, traceability),
   `uv run scripts/check_build.py` (imports; every integration test directory and TypeScript config
-  has a CI step), `uv run ruff check src tests`, `uv run ty check`, `uv run pytest`.
+  has a CI step), `uv run ruff check src tests`, `uv run ty check`, `uv run pytest`,
+  `uv run pytest -m integration`, and for the page (`web/`, tests in `tests/web`) `bun run build` then
+  `bun run test:native`.
 - Batten comes from one pinned commit (`pyproject.toml`); move all its `rev` values together.
 - Fabricated data only. No client, organization or personal names, credentials or operational data:
   the repository will be published. MIT OR Apache-2.0, Copyright Synaptiq.

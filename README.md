@@ -20,6 +20,22 @@ released. The design records live in
 
 The working distribution name is `novirhyza-quoin`; the final name is not decided.
 
+## Run the prototype
+
+It serves fabricated people, engagements and documents, and a rule-based demo model, to this
+machine only. It needs [uv](https://docs.astral.sh/uv/) and [bun](https://bun.sh/).
+
+```sh
+uv sync --frozen --python 3.13
+bun install --frozen-lockfile
+bun run build
+uv run python -m novirhyza_quoin init     # once; installs PostgreSQL data in .local/quoin
+uv run python -m novirhyza_quoin serve    # http://127.0.0.1:8300/apps/quoin/
+```
+
+Close the page before you stop the server with Ctrl-C: while a page is open the server waits for
+it (batten gap 7 in the [implementation plan](docs/helix/04-build/implementation-plan.md)).
+
 ## Checks
 
 With [uv](https://docs.astral.sh/uv/) installed:
@@ -29,6 +45,8 @@ uv sync --frozen --python 3.13
 python3 scripts/check_docs.py
 uv run scripts/check_build.py
 uv run pytest
+uv run pytest -m integration       # on a local PostgreSQL it starts itself
+bun run test:native               # the page in a browser, after `bun run build`
 ```
 
 Batten's packages are not on PyPI yet, so `uv sync` builds them from one pinned commit of Batten.

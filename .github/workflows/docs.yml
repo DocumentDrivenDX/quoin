@@ -46,3 +46,21 @@ jobs:
         run: uv run pytest -m integration tests/engagements
       - name: Agent workflow on PostgreSQL
         run: uv run pytest -m integration tests/agent
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: uv sync --frozen
+      - run: bun install --frozen-lockfile
+      - name: Type-check the page and its tests
+        run: bun run tsc --noEmit -p tsconfig.json
+      - run: bun run build
+      - run: bun run playwright install --with-deps chromium
+      - name: Browser checks with axe
+        run: bun run test:native

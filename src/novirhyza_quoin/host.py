@@ -148,7 +148,7 @@ async def opened(
     application: LocalApplication,
     settings: LocalSettings,
     *,
-    lease_seconds: float = 30.0,
+    lease_seconds: float = 10.0,
 ) -> AsyncGenerator[Host]:
     """An installed Quoin, with the agent's web API mounted at `/api/agent`."""
     models = application.models

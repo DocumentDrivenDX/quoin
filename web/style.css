@@ -1,0 +1,29 @@
+:root { color-scheme: light; --ink: #1f2a33; --muted: #52606b; --line: #d4dade; --accent: #1d5a7a; --paper: #fff; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #f5f6f7; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 0; font-size: 18px; }
+main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+section { padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+button, select, textarea { font: inherit; color: inherit; }
+button { padding: 8px 14px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: var(--paper); color: var(--accent); }
+button:disabled { border-color: var(--line); background: #e8ebed; color: var(--muted); cursor: not-allowed; }
+select, textarea { padding: 8px; border: 1px solid #7a8791; border-radius: 6px; background: var(--paper); }
+:focus-visible { outline: 3px solid #b35c00; outline-offset: 2px; }
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#notice { padding: 12px 16px; border-left: 4px solid #a3341f; background: #fbeeeb; }
+#engagements { display: grid; gap: 8px; padding: 0; list-style: none; }
+#engagements button { width: 100%; text-align: left; }
+#log { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
+#log li, #live { margin: 0; padding: 10px 14px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#log li[data-kind="user"] { justify-self: end; max-width: 85%; background: #e3eef4; }
+#log li[data-kind="assistant"], #live { background: #f0f2f3; }
+#live { margin-top: 10px; }
+#log li[data-kind="tool"] { padding: 0 14px; color: var(--muted); font-size: 14px; }
+#log li[data-refused="true"] { color: #8f2d1a; }
+#working { min-height: 24px; margin: 8px 0; color: var(--muted); font-size: 14px; }
+#ask { display: grid; gap: 8px; }
+#ask button { justify-self: start; }
