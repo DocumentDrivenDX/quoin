@@ -7,8 +7,7 @@ workflow runs on a schedule, `jobs.json`. With `--page` it also copies the built
 those workflows and to show who the workspace signed in. The packaging is the same for one workflow or all three.
 Nothing here is an operator's secret or a workspace's name.
 
-The bundle names Quoin's own operations in the form batten's SD-012 proposes (batten PR 127). No
-released batten reads that member yet.
+The bundle names Quoin's own operations in the form batten PR 130 reads. It is not merged yet.
 """
 
 from __future__ import annotations

@@ -21,7 +21,7 @@ ddx:
 # Deployment checklist: the first deployment to a Databricks workspace
 
 **Status**: Draft, 2026-12-15. **Not ready: Quoin cannot be deployed yet.** Batten's Databricks
-hosts cannot serve Quoin's own operations ([dependency 1](#batten)), and nothing below has run on a
+hosts cannot serve Quoin's own operations until [dependency 1](#batten) merges, and nothing below has run on a
 workspace for Quoin.
 
 ## Release
@@ -59,16 +59,16 @@ alone needs; "Watch" is the topic watch.
 
 | # | What Quoin needs | batten record | State | Needed by |
 |---|---|---|---|---|
-| 1 | An application's own operations on the Databricks hosts, with the application's execution | PR 127 (SD-012), slice 1 | **Design open, code started** | QA |
+| 1 | An application's own operations on the Databricks hosts, with the application's execution. It also exports `AgentOperator`, `DatabricksBindings` and `serving_alias` | PR 130; design in PR 127 (SD-012) | **Draft** | QA |
 | 2 | UMF tables served on Databricks | PR 119 | Open | QA |
 | 3 | Named platform functions accepted at install, for Lakebase | PR 125 | Open | QA |
-| 4 | Batch access to tables. Dependency 1 builds on it | PR 114 | Open | QA |
-| 5 | Resource entitlements, and their check at each agent gate | PR 111, PR 113 | Open | QA: typed refusals and a session held to one engagement. Without them the row rules still decide, and the document tools serve only people with one engagement |
-| 6 | Facts and attributes that read as the session's person | PR 127, slice 3 | Design open, code started | QA |
+| 4 | Batch access to tables. Dependency 1 builds on it. A read that a scheduled run and a page share needs one command, not two | PR 114, PR 128 | Open | QA: PR 114. Watch: both |
+| 5 | Resource entitlements, their check at each agent gate, and both on Databricks | PR 111, PR 113, PR 132 | Open; PR 132 is a draft | QA: typed refusals and a session held to one engagement. Without them the row rules still decide, and the document tools serve only people with one engagement |
+| 6 | Facts and attributes that read as the session's person | PR 131 | Open | QA |
 | 7 | Attributes on every agent frame | PR 112 | Open | QA: a complete audit record |
 | 8 | PostgreSQL wheel 18.7.0 | PR 115 | Open | QA, only to match Quoin's pin |
 | 9 | A job with the application's own bindings | PR 126 | Open | Watch |
-| 10 | Jobs on a release with its own operations | PR 127, slice 2 | Design open, waits for 1, 4 and 9 | Watch |
+| 10 | Jobs on a release with its own operations | PR 127, slice 2 | Not built; waits for 1, 4 and 9 | Watch |
 | 11 | More than 30 seconds for a job | PR 124 | Open | Watch |
 | 12 | Whether another person is still active | none | Waits for D8 | Watch |
 | 13 | Streams that end on shutdown; decisions reused at read gates | PR 122, PR 116 | Open | None; they improve operation |
@@ -94,9 +94,11 @@ Each of these works on the local host and assumes it.
 | What changes | Waits for | Needed by |
 |---|---|---|
 | The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents and the page for it are ready (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
+| The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held | batten 6 | QA: a complete audit record |
+| The release declares its entitlements and the engagement each operation is about | batten 5 | QA: typed refusals |
 | The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read the ledger key from the secret scope | batten 1, 9 and 10 | Watch |
-| Scheduled runs write through batten's batch access | batten 4 | Watch |
+| Scheduled runs write through batten's batch access. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | batten 4 | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |
 | A real provider behind `public_web.py` | D3 | Research, Watch |
 
@@ -114,6 +116,10 @@ Each of these works on the local host and assumes it.
   owns no schema. Each test person has `CAN QUERY` on the endpoint. With the topic watch, the
   App's service principal can start the `run-watch` job and read the secret scope. Batten expects
   `CAN_MANAGE_RUN` to be enough to start it; nobody has checked that on a workspace.
+- **The roster and the installed people agree**: the same people are in `identities.json` and
+  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits).
+- **Code that writes was read with the row rules beside it**: on Databricks the operation roles decide
+  who reaches Quoin's code. Behind it, only UMF's row rules limit a table command, not a role.
 - **Data**: fabricated only.
 
 ## Validation Gates

@@ -1,6 +1,6 @@
 # How Databricks Apps starts Quoin. Copy it to the App's source directory and fill in the values
 # marked "fill in"; see docs/helix/05-deploy/runbook.md. No secret belongs in this file.
-# The entry point comes with batten PR 127: until then there is nothing for it to open.
+# The entry point waits for batten PR 130: until then there is nothing for it to open.
 command: [python, -m, novirhyza_quoin.databricks]
 env:
   - {name: BATTEN_APP_ORIGIN, value: "fill in: the App's exact https address"}
