@@ -82,7 +82,7 @@ async def test_the_page_and_the_api_are_behind_the_gate(
 
 
 def test_the_bindings_are_what_engagement_qa_declares(tmp_path: Path) -> None:
-    bound = databricks.bindings("workspace.example.org", "chat")
+    bound = databricks.bindings("workspace.example.org", "chat", 100_000)
     release.write(tmp_path, ["engagement-qa"])
     declared = json.loads((tmp_path / "capabilities.json").read_text())
     assert set(bound.hooks) == set(declared["hooks"])
@@ -90,6 +90,7 @@ def test_the_bindings_are_what_engagement_qa_declares(tmp_path: Path) -> None:
     aliases = {alias["id"] for alias in declared["model"]["aliases"]}
     assert set(bound.model.aliases) == aliases
     assert {a.identity for a in bound.model.aliases.values()} == {"caller"}
+    assert {a.budget.tokens for a in bound.model.aliases.values()} == {100_000}
     assert bound.agents.binding.storage is None  # the host uses its own store
     facts = {
         fact
@@ -102,7 +103,7 @@ def test_the_bindings_are_what_engagement_qa_declares(tmp_path: Path) -> None:
 
 async def test_a_request_that_cannot_be_read_is_not_allowed() -> None:
     """Without batten PR 131 a request has no `query`, and with it an unbound one refuses."""
-    agents = databricks.bindings("workspace.example.org", "chat").agents
+    agents = databricks.bindings("workspace.example.org", "chat", 100_000).agents
     assert agents is not None and agents.authorize is not None
     request = AgentRequest(
         Actor("user:robin@example.org"),

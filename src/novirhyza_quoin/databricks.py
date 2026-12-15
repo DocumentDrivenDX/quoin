@@ -39,8 +39,8 @@ from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
 from .workflows import ALIAS
 
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
+TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
 MODEL_SECONDS = 120.0  # one model call; a long answer is streamed within it
-TOKENS = 500_000  # a day, for everyone together; batten then refuses more calls
 ASSETS = ("app.js", "style.css")
 HEADERS = {
     "cache-control": "no-store",
@@ -71,13 +71,13 @@ def _execution(tables: TablePort, _people: Mapping[str, str]) -> QuoinOperations
 
 
 def bindings(
-    workspace: str, endpoint: str, *, transport: Any = None
+    workspace: str, endpoint: str, tokens: int, *, transport: Any = None
 ) -> DatabricksBindings:
-    """Quoin's code and its model. `workspace` is the bare host name, and `transport` replaces
-    the network in a test."""
+    """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
+    budget for a day, and `transport` replaces the network in a test."""
     assistant = serving_alias(
         endpoint,
-        Budget(TOKENS),
+        Budget(tokens),
         model_limits(MODEL_SECONDS),
         workspace=workspace,
         identity="caller",  # the person's own token, never the App's
@@ -144,7 +144,7 @@ def main() -> None:
     batten = EmbeddedHost.from_environment(
         source / "quoin.bab",
         source / "deployment",
-        bindings=bindings(workspace, os.environ[ENDPOINT]),
+        bindings=bindings(workspace, os.environ[ENDPOINT], int(os.environ[TOKENS])),
     )
     batten.serve(create_app(batten, source / "page"))
 

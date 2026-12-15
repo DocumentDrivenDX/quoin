@@ -310,6 +310,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_AUDIT_DIRECTORY` | `/tmp/batten-audit`. The lasting copy is in the database |
 | `ENDPOINT_NAME` | The Lakebase endpoint |
 | `QUOIN_MODEL_ENDPOINT` | The name of the model serving endpoint (decision D2). It must be in the App's own workspace |
+| `QUOIN_MODEL_TOKENS` | How many tokens everyone together may use in a day, input and output. Batten keeps the count in the database and refuses more. Each call first reserves its input and 16,384 tokens of output, so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests |
@@ -351,7 +352,7 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | Every read by one operation is `unavailable`, or every change is `uncertain` | The App runs another version of Quoin than the bundle, so its code does not know the operation | The wheel's version and the release commit | They are the same |
 | Any other change is `uncertain` | It may have been made | Look at the record before anyone repeats it | The record does not show which |
 | One person gets `not_entitled` on every engagement | The release was written before they were in `people.json`, or their address is spelled differently there | Their rows in `quoin_app.entitlements` | They are there |
-| Every question fails, and the page and records work | The endpoint's name is wrong, it does not support tool calls, or the day's 500,000 tokens are used | `QUOIN_MODEL_ENDPOINT`; the model frames of the audit record | The name is right and another tool-calling client works |
+| Every question fails, and the page and records work | The endpoint's name is wrong, it does not support tool calls, or the day's tokens are used | `QUOIN_MODEL_ENDPOINT`, `QUOIN_MODEL_TOKENS`; the model frames of the audit record | The name is right and another tool-calling client works |
 | One person's questions fail, others' work | No consent or no `CAN QUERY` | `/api/credentials` as that person. `unknown` there is normal | Both are in place |
 | The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
