@@ -236,18 +236,35 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
 
 ### 9. Create the scheduled jobs (topic watch only) **(waits)**
 
-```sh
-batten-databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
-  --task-template task.json --bundle-path <path> --deployment-path <path> \
-  --entry-point novirhyza-quoin:<script>
-databricks jobs create --json @<one printed definition>
-```
+Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts from
+an entry point in Quoin's wheel, which calls batten's `job_main` (batten PR 126).
 
-Whoever creates them needs `servicePrincipal.user` on the App's service principal. Daily watches run
-at 06:00 UTC and weekly ones on Mondays at 06:00 UTC. Start the daily job once by hand with
-`databricks jobs run-now <job id>` and read its result before you leave it to the schedule. The ledger
-key is not a job parameter, because anyone who can see a job can read those; the job reads it from the
-secret scope.
+1. Print the definitions. There are three: `run-watch`, and the daily and weekly schedules that start
+   it. `task.json` is the compute, with Quoin's and batten's wheels in its libraries or environment.
+
+   ```sh
+   batten-databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
+     --task-template task.json --bundle-path <path> --deployment-path <path> \
+     --entry-point novirhyza-quoin:<script>
+   ```
+
+2. Create each one with `databricks jobs create --json @<file>`. Whoever does it needs
+   `servicePrincipal.user` on the App's service principal, which the jobs run as. Pause both
+   schedules in the workspace at once, until the check below has passed.
+3. Let that principal start `run-watch`, because the two schedules start it once for each watch. It
+   probably needs `CAN_MANAGE_RUN` on that job. **This has not been checked on a workspace.**
+
+   ```sh
+   databricks jobs update-permissions <run-watch job id> --json \
+     '{"access_control_list": [{"service_principal_name": "<application id>", "permission_level": "CAN_MANAGE_RUN"}]}'
+   ```
+
+4. Give the principal `READ` on the secret scope. On serverless compute the job reads the ledger key
+   from there itself. The key cannot be a task parameter, because anyone who can see a job can read
+   those, and batten refuses it.
+5. Confirm one daily watch on the page, start the daily job by hand with
+   `databricks jobs run-now <job id>`, and check that a `run-watch` run follows and that the page shows
+   it. Only then resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.
 
 ## Settings
 
@@ -302,6 +319,7 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | One person's questions fail, others' work | No consent or no `CAN QUERY` | `/api/credentials` as that person. `unknown` there is normal | Both are in place |
 | The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
+| The daily job ends with `some_watches_not_started` | The principal may not start `run-watch`, or that job does not exist | Its permission, step 9 | It has `CAN_MANAGE_RUN` and the job exists |
 | Every scheduled run is skipped | The host cannot say whether the owner is still active (decision D8) | The skip reason | D8 is settled and built |
 
 ## Common Incident Procedures

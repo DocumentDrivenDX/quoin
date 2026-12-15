@@ -95,6 +95,7 @@ Each of these works on the local host and assumes it.
 |---|---|---|
 | The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents and the page for it are ready (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
 | The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
+| The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read the ledger key from the secret scope | batten 1, 9 and 10 | Watch |
 | Scheduled runs write through batten's batch access | batten 4 | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |
 | A real provider behind `public_web.py` | D3 | Research, Watch |
@@ -110,7 +111,9 @@ Each of these works on the local host and assumes it.
   [settings table](runbook.md#settings) has a value. `BATTEN_HOST_MATERIAL` must be the same on every
   instance, or page cursors fail without a clear cause.
 - **Access verified**: `lakebase-probe` passes as the provisioning identity. The runtime login
-  owns no schema. Each test person has `CAN QUERY` on the endpoint.
+  owns no schema. Each test person has `CAN QUERY` on the endpoint. With the topic watch, the
+  App's service principal can start the `run-watch` job and read the secret scope. Batten expects
+  `CAN_MANAGE_RUN` to be enough to start it; nobody has checked that on a workspace.
 - **Data**: fabricated only.
 
 ## Validation Gates
@@ -119,6 +122,7 @@ Each of these works on the local host and assumes it.
 |---|---|---|
 | Build, types, tests, browser checks | Preparing the release | Quoin's CI on the release commit |
 | Every dependency marked QA has landed, or its effect is accepted | Preparing the release | The tables above |
+| A schedule can start a run (topic watch only) | Turning the schedules on | The daily job, started by hand, is followed by one `run-watch` run for each running daily watch |
 | Documents are the reviewed ones | Deploying | The environment SHA-256 in `app.yaml` equals the one the preparation script printed |
 | Schemas installed by the provisioning identity | Deploying | `tables-migrate` printed a head, and it is recorded |
 | Every required permission approved | Letting people in | `permissions list --status pending` is empty |
