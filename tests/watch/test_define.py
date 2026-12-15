@@ -8,6 +8,7 @@ import pytest
 from batten.contracts import OperationOutcome
 from batten.tether import parse_cases, run_cases
 from turns import Script, ask, offered, results
+from watches import DRAFT, FEED, running, started
 
 from novirhyza_quoin import watch_agent
 from novirhyza_quoin.demo import DemoModel
@@ -17,30 +18,6 @@ if TYPE_CHECKING:
     from conftest import Quoin
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
-
-FEED = "https://shelf-trade.example/news.xml"
-DRAFT: dict[str, object] = {
-    "topics": ["warehouse"],
-    "sources": [FEED],
-    "recipients": ["me"],
-    "cadence": "daily",
-}
-
-
-async def session(quoin: Quoin, person: str = "analyst") -> str:
-    client = quoin.agents.client(quoin.person(person))
-    return (await client.create(spec=watch_agent.AGENT_ID)).id
-
-
-async def started(
-    quoin: Quoin, *terms: str, person: str = "analyst"
-) -> tuple[str, str]:
-    ident = await session(quoin, person)
-    made = await quoin.change(
-        person, "start_watch", session_id=ident, withheld_terms=list(terms)
-    )
-    assert made.status == "succeeded", made
-    return ident, str(made.result["watch_id"])
 
 
 async def drafted(quoin: Quoin, watch: str, **changes: object) -> OperationOutcome:
@@ -53,14 +30,6 @@ async def confirm(quoin: Quoin, watch: str, revision: object) -> OperationOutcom
     return await quoin.change(
         "analyst", "confirm_watch", watch_id=watch, revision=revision
     )
-
-
-async def confirmed(quoin: Quoin, *terms: str) -> tuple[str, str]:
-    ident, watch = await started(quoin, *terms)
-    draft = await drafted(quoin, watch)
-    done = await confirm(quoin, watch, draft.result["revision"])
-    assert done.status == "succeeded", done
-    return ident, watch
 
 
 async def shown(quoin: Quoin, ident: str, person: str = "analyst") -> dict[str, object]:
@@ -118,10 +87,11 @@ async def test_the_agent_drafts_and_the_owner_confirms(quoin: Quoin) -> None:
 
 async def test_a_tool_of_the_other_state_is_refused(quoin: Quoin) -> None:
     ident, watch = await started(quoin)
-    script = Script(("pause_watch", {"watch_id": watch}))
-    result = await ask(quoin, "analyst", ident, "Pause it", script)
-    assert result.stop_reason == "model_unavailable"
-    assert offered(script.requests[0]) == {"preview_sources", "draft_watch"}
+    for tool in ("pause_watch", "list_findings"):
+        script = Script((tool, {"watch_id": watch}))
+        result = await ask(quoin, "analyst", ident, "Go on", script)
+        assert result.stop_reason == "model_unavailable"
+        assert offered(script.requests[0]) == {"preview_sources", "draft_watch"}
 
 
 async def test_confirming_is_no_tool(quoin: Quoin) -> None:
@@ -136,13 +106,18 @@ async def test_confirming_is_no_tool(quoin: Quoin) -> None:
 
 
 async def test_a_change_needs_a_new_confirmation(quoin: Quoin) -> None:
-    ident, watch = await confirmed(quoin)
+    ident, watch = await running(quoin)
     script = Script(
         ("draft_watch", {"watch_id": watch, **DRAFT, "recipients": ["me", "lead"]}),
         ("pause_watch", {"watch_id": watch}),
     )
     result = await ask(quoin, "analyst", ident, "Tell the lead too", script)
-    assert offered(script.requests[0]) == {"pause_watch", "draft_watch"}
+    assert offered(script.requests[0]) == {
+        "list_findings",
+        "read_finding",
+        "pause_watch",
+        "draft_watch",
+    }
     assert offered(script.requests[1]) == {"preview_sources", "draft_watch"}
     assert result.stop_reason == "model_unavailable"
     assert (await shown(quoin, ident))["status"] == "draft"
@@ -186,7 +161,7 @@ async def test_the_agent_works_on_the_watch_of_its_session_only(quoin: Quoin) ->
 
 
 async def test_another_person_reads_and_changes_none_of_it(quoin: Quoin) -> None:
-    ident, watch = await confirmed(quoin)
+    ident, watch = await running(quoin)
     found = await quoin.call("lead", "session_watch", session_id=ident)
     assert found.result == {"watch": None}
     for outcome in (

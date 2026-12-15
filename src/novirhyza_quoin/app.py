@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from batten.asgi import AppListing
 from batten.capabilities import ModelBindingConfig, VectorBindingConfig
-from batten.contracts import ArtifactRef, OperationCall, OperationOutcome
+from batten.contracts import ArtifactRef, Operation, OperationCall, OperationOutcome
 from batten.hosting.local import LocalApplication
 from batten.network.egress import Transport
 from batten.tables import TablePort
 
-from . import operations, public_web, research, search, watch
-from .model import DATABASE, NATIVE_PEOPLE, PATH
+from . import collect, operations, public_web, research, search, watch
+from .collect import CollectHooks
+from .model import DATABASE, NATIVE_PEOPLE, NATIVE_SERVICE, PATH, RUNNERS, SERVICE
 from .operations import EngagementOperations
 from .records import Records
 from .research import ResearchOperations, WebHooks
@@ -26,7 +28,11 @@ from .workflows import AGENT as ENGAGEMENT_QA
 from .workflows import MODEL_SETTINGS
 
 ID = "quoin"
-OPERATIONS = (*operations.OPERATIONS, *research.OPERATIONS, *watch.OPERATIONS)
+OPERATIONS = (
+    *operations.OPERATIONS,
+    *research.OPERATIONS,
+    *watch.OPERATIONS,
+)  # people's
 TABLE_COMMANDS = (
     *operations.TABLE_COMMANDS,
     *research.TABLE_COMMANDS,
@@ -72,24 +78,33 @@ def _digest(assets: Path) -> str:
     return digest.hexdigest()
 
 
+@dataclass(frozen=True)
+class QuoinApplication(LocalApplication):
+    collecting: CollectHooks = field(default_factory=CollectHooks)
+
+
+def _granted(operations: Sequence[Operation], commands: Sequence[str]) -> list[str]:
+    """The host refuses every operation that a person's list does not name."""
+    return [o.id for o in operations] + [f"tables.{c}" for c in commands]
+
+
 def application(
     assets: Path,
     models: ModelBindingConfig,
     vectors: VectorBindingConfig,
     web: Transport,
-) -> LocalApplication:
-    web_hooks, watch_hooks = WebHooks(), WatchHooks()
+) -> QuoinApplication:
+    web_hooks, watch_hooks, collecting = WebHooks(), WatchHooks(), CollectHooks()
 
     def execution(tables: TablePort, _subjects: Mapping[str, str]) -> QuoinOperations:
         found = QuoinOperations(tables)
         # A hook gets no table port from batten, and these read the withheld terms first.
         web_hooks.records = watch_hooks.records = found.records
+        collecting.records = found.records
         return found
 
-    # The host refuses every operation a person's list does not name.
-    granted = [operation.id for operation in OPERATIONS]
-    granted += [f"tables.{command}" for command in TABLE_COMMANDS]
-    return LocalApplication(
+    granted = _granted(OPERATIONS, TABLE_COMMANDS)
+    return QuoinApplication(
         AppListing(
             ID,
             "Quoin",
@@ -99,13 +114,19 @@ def application(
         ArtifactRef(ID, _digest(assets)),
         PATH,
         assets,
-        OPERATIONS,
+        (*OPERATIONS, *collect.OPERATIONS),
         {
-            person: {"profile": {"name": name}, "operations": granted}
-            for person, name in PEOPLE.items()
+            **{
+                person: {"profile": {"name": name}, "operations": granted}
+                for person, name in PEOPLE.items()
+            },
+            SERVICE: {
+                "profile": {"name": "Scheduled runs"},
+                "operations": _granted(collect.OPERATIONS, collect.TABLE_COMMANDS),
+            },
         },
-        NATIVE_PEOPLE,
-        GROUPS,
+        {**NATIVE_PEOPLE, **NATIVE_SERVICE},
+        {**GROUPS, RUNNERS: [SERVICE]},
         DATABASE,
         execution,
         capability_settings={
@@ -113,9 +134,18 @@ def application(
             "agents": AGENTS,
             "connections": public_web.SETTINGS,
             "vector_search": search.SETTINGS,
+            "jobs": collect.JOBS,
+            "schedules": collect.SCHEDULES,
         },
         models=models,
         vectors=vectors,
         egress=public_web.binding(web),
-        hooks={**search.HOOKS, **web_hooks.hooks(), **watch_hooks.hooks()},
+        hooks={
+            **search.HOOKS,
+            **web_hooks.hooks(),
+            **watch_hooks.hooks(),
+            **collecting.hooks(),
+        },
+        job_subject=SERVICE,
+        collecting=collecting,
     )

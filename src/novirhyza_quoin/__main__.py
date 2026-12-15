@@ -1,4 +1,8 @@
-"""Run the prototype on this machine: `python -m novirhyza_quoin init`, then `serve`."""
+"""Run the prototype on this machine: `python -m novirhyza_quoin init`, then `serve`.
+
+`daily` and `weekly` run the confirmed watches of that cadence once, as a platform's scheduler would.
+Stop the server first: it runs them itself at their times, and takes unfinished runs for its own.
+"""
 
 from __future__ import annotations
 
@@ -9,8 +13,9 @@ from pathlib import Path
 from batten.hosting.local import LocalSettings
 
 from .app import application
+from .collect import STARTS
 from .demo import DemoModel
-from .host import demo_binding, install, opened
+from .host import demo_binding, install, opened, run_watches
 from .recorded import RecordedWeb
 from .search import binding
 
@@ -33,6 +38,15 @@ async def run(args: argparse.Namespace) -> None:
         print("Installed Quoin with fabricated people, engagements and documents.")
         return
     async with opened(app, settings) as host:
+        if args.command in STARTS:
+            await host.local.host.start()
+            if not await host.local.host.admit(app.artifact):
+                raise SystemExit(
+                    "this installation was made by another version of Quoin"
+                )
+            ended = await run_watches(host, args.command)
+            print(f"Ran {args.command} watches: {dict(ended) or 'none is confirmed'}")
+            return
         print(f"Quoin: http://127.0.0.1:{args.port}/apps/quoin/", flush=True)
         await host.local.serve()
 
@@ -43,7 +57,7 @@ def main() -> None:
         description="Quoin on one machine with fabricated data and a demo model. "
         "It answers this machine only, and anyone on it can sign in as any of the people.",
     )
-    parser.add_argument("command", choices=["init", "serve"])
+    parser.add_argument("command", choices=["init", "serve", *STARTS])
     parser.add_argument("--data", type=Path, default=Path(".local/quoin"))
     parser.add_argument("--assets", type=Path, default=Path("web/dist"))
     parser.add_argument("--port", type=int, default=8300)

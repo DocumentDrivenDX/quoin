@@ -21,7 +21,8 @@ ddx:
 # ADR-011: Scheduled work uses the platform scheduler through batten; no job acts as a person
 
 **Status**: Accepted. Owner decision 2026-12-14: BFR-03 (leased runs and host-driven schedules) is
-deferred and Quoin uses the platform scheduler. Design only; nothing is built.
+deferred and Quoin uses the platform scheduler. Topic watch is the first job built
+on it, on the local host.
 
 Depends on: batten CONTRACT-020 and CONTRACT-021 (exist), ADR-018.
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import cast
 from urllib.parse import urlsplit
 
@@ -81,20 +82,35 @@ async def page(context: Context, url: str) -> tuple[str, str]:
     return title or url, text
 
 
-async def items(context: Context, url: str) -> list[dict[str, str]]:
+@dataclass(frozen=True)
+class Shown:
+    items: list[dict[str, str]]
+    more: bool  # the source shows more than were read
+
+
+async def items(context: Context, url: str) -> Shown:
     """What a source shows now: the entries of a feed, or one entry for a plain page."""
     found = (await _get(context, "/v1/items", url=url)).get("items")
     if not isinstance(found, list):
         raise Refused("unavailable", "provider_unavailable")
-    return [
+    entries = [
         {
-            "url": _text(item, "url", 500),
+            "url": _entry_url(item, url),
             "title": " ".join(_text(item, "title", 200).split()),
             "text": _text(item, "text", MAX_PAGE),
             "published": _text(item, "published", 10),
         }
         for item in found[:MAX_ITEMS]
     ]
+    return Shown(entries, len(found) > MAX_ITEMS)
+
+
+def _entry_url(item: object, source: str) -> str:
+    """The entry's own address, or its source's when it has none that is safe to show."""
+    try:
+        return page_url(_text(item, "url", 500))
+    except Refused:
+        return source
 
 
 async def _get(context: Context, path: str, **query: str) -> Mapping[str, object]:

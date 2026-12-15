@@ -128,7 +128,22 @@ Choices made on the local prototype, smaller than the text above or not stated t
 - **Recipients are known people**, never addresses. A watch has at most ten topics, five sources and
   five recipients, and runs daily or weekly.
 - **Sources are read through the research provider** (implementation plan, gap 8), which turns a feed
-  or a plain page into a list of items. At most the first 20 items of a source are read.
+  or a plain page into a list of items. At most the first 20 items of a source are read, and
+  coverage says when a source showed more.
+- **Two schedules, one run for each watch.** A daily and a weekly schedule (06:00 UTC, weekly on
+  Monday) start a batten job for each confirmed watch of that cadence. Coverage is shown by run,
+  each with the window since the run before it, so a day without a run is a longer window.
+- **An item version is its address and the hash of its title and text.** It is kept once for all
+  watches and never changes. A watch judges a version once; changing the topics judges what the
+  sources still show again.
+- **A model judges, code checks.** The model says whether an item bears on the topics and copies the
+  evidence, which must be word for word in the item and at least 20 characters. An item with no
+  usable answer is counted in coverage as unscreened and judged again by the next run.
+- **The first run reports everything the sources show**, not only what is new since confirmation.
+- **A run reads the watch again before each source**, so pausing, changing or the owner leaving stops
+  it there; the sources left show as not attempted.
+- Findings are for the watch's owner only. A recipient who is not the owner gets alerts, not the
+  findings view.
 
 ## Edge Cases and Error Handling
 

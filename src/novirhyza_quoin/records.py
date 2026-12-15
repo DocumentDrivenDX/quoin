@@ -26,6 +26,9 @@ class Refused(Exception):
         self.status, self.code = status, code
 
 
+MAX_PAGES = 20  # of 50 rows
+
+
 @dataclass(frozen=True)
 class Page:
     rows: Sequence[Mapping[str, str]]
@@ -76,10 +79,33 @@ class Records:
         return rows[0]
 
     async def page(self, call: OperationCall, command: str, **inputs: str) -> Page:
-        table = await self._execute(call, command, inputs, mutation=False)
-        return Page(
+        rows, cursor = await self._page(call, command, inputs, None)
+        return Page(rows, cursor is not None)
+
+    async def every(self, call: OperationCall, command: str, **inputs: str) -> Page:
+        """All the rows, up to `MAX_PAGES` pages of them."""
+        found: list[Mapping[str, str]] = []
+        cursor: str | None = None
+        for _ in range(MAX_PAGES):
+            rows, cursor = await self._page(call, command, inputs, cursor)
+            found += rows
+            if cursor is None:
+                break
+        return Page(found, cursor is not None)
+
+    async def _page(
+        self,
+        call: OperationCall,
+        command: str,
+        inputs: Mapping[str, str],
+        cursor: str | None,
+    ) -> tuple[list[Mapping[str, str]], str | None]:
+        table = await self._execute(
+            call, command, inputs, mutation=False, cursor=cursor
+        )
+        return (
             cast("list[Mapping[str, str]]", table["rows"]),
-            table.get("cursor") is not None,
+            cast("str | None", table.get("cursor")),
         )
 
     async def change(self, call: OperationCall, command: str, **inputs: str) -> None:
@@ -104,6 +130,7 @@ class Records:
         inputs: Mapping[str, str],
         *,
         mutation: bool,
+        cursor: str | None = None,
     ) -> Mapping[str, object]:
         answer = await self._tables.execute(
             call.actor,
@@ -112,6 +139,7 @@ class Records:
             key=call.key if mutation else None,
             phase=call.phase if mutation else "invoke",
             mutation=mutation,
+            cursor=cursor,
         )
         error = answer.get("error")
         if error is not None:

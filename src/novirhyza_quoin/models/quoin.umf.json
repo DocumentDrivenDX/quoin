@@ -454,6 +454,276 @@
      "extensions": {}
     },
     {
+     "id": "run_id",
+     "name": "run_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "run_watch",
+     "name": "run_watch",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "run_owner",
+     "name": "run_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "run_started_at",
+     "name": "run_started_at",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "run_sources",
+     "name": "run_sources",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "run_skipped",
+     "name": "run_skipped",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_id",
+     "name": "cov_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_run",
+     "name": "cov_run",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_owner",
+     "name": "cov_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_source",
+     "name": "cov_source",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_result",
+     "name": "cov_result",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_code",
+     "name": "cov_code",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_found",
+     "name": "cov_found",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "cov_unscreened",
+     "name": "cov_unscreened",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_id",
+     "name": "ver_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_url",
+     "name": "ver_url",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_title",
+     "name": "ver_title",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_text",
+     "name": "ver_text",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_published",
+     "name": "ver_published",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_sha256",
+     "name": "ver_sha256",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "ver_collected_at",
+     "name": "ver_collected_at",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_id",
+     "name": "fin_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_watch",
+     "name": "fin_watch",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_owner",
+     "name": "fin_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_item",
+     "name": "fin_item",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_source",
+     "name": "fin_source",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_title",
+     "name": "fin_title",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_relevant",
+     "name": "fin_relevant",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_evidence",
+     "name": "fin_evidence",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "fin_found_at",
+     "name": "fin_found_at",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
      "id": "Engagement",
      "name": "Engagement",
      "kind": "record",
@@ -865,6 +1135,210 @@
         {
          "module": "quoin",
          "element": "wat_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "WatchRun",
+     "name": "WatchRun",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "run_id"
+      },
+      {
+       "module": "quoin",
+       "element": "run_watch"
+      },
+      {
+       "module": "quoin",
+       "element": "run_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "run_started_at"
+      },
+      {
+       "module": "quoin",
+       "element": "run_sources"
+      },
+      {
+       "module": "quoin",
+       "element": "run_skipped"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "run_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Coverage",
+     "name": "Coverage",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "cov_id"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_run"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_source"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_result"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_code"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_found"
+      },
+      {
+       "module": "quoin",
+       "element": "cov_unscreened"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "cov_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "ItemVersion",
+     "name": "ItemVersion",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "ver_id"
+      },
+      {
+       "module": "quoin",
+       "element": "ver_url"
+      },
+      {
+       "module": "quoin",
+       "element": "ver_title"
+      },
+      {
+       "module": "quoin",
+       "element": "ver_text"
+      },
+      {
+       "module": "quoin",
+       "element": "ver_published"
+      },
+      {
+       "module": "quoin",
+       "element": "ver_sha256"
+      },
+      {
+       "module": "quoin",
+       "element": "ver_collected_at"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "ver_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Finding",
+     "name": "Finding",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "fin_id"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_watch"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_item"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_source"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_title"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_relevant"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_evidence"
+      },
+      {
+       "module": "quoin",
+       "element": "fin_found_at"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "fin_id"
         }
        ]
       }
@@ -1961,11 +2435,20 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "owner",
-          "field": {
-           "module": "quoin",
-           "element": "wat_owner"
-          }
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "wat_owner"
+            }
+           },
+           {
+            "kind": "memberOfRole",
+            "role": "watch_runner"
+           }
+          ]
          },
          "insert": {
           "kind": "owner",
@@ -1980,6 +2463,557 @@
            "module": "quoin",
            "element": "wat_owner"
           }
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "watch_runs",
+       "record": {
+        "module": "quoin",
+        "element": "WatchRun"
+       },
+       "name": "watch_runs",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "run_id"
+         },
+         "name": "run_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "run_watch"
+         },
+         "name": "run_watch",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "run_owner"
+         },
+         "name": "run_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "run_started_at"
+         },
+         "name": "run_started_at",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "run_sources"
+         },
+         "name": "run_sources",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "run_skipped"
+         },
+         "name": "run_skipped",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "run_owner"
+            }
+           },
+           {
+            "kind": "memberOfRole",
+            "role": "watch_runner"
+           }
+          ]
+         },
+         "insert": {
+          "kind": "memberOfRole",
+          "role": "watch_runner"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "watch_coverage",
+       "record": {
+        "module": "quoin",
+        "element": "Coverage"
+       },
+       "name": "watch_coverage",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_id"
+         },
+         "name": "cov_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_run"
+         },
+         "name": "cov_run",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_owner"
+         },
+         "name": "cov_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_source"
+         },
+         "name": "cov_source",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_result"
+         },
+         "name": "cov_result",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_code"
+         },
+         "name": "cov_code",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_found"
+         },
+         "name": "cov_found",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "cov_unscreened"
+         },
+         "name": "cov_unscreened",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "cov_owner"
+            }
+           },
+           {
+            "kind": "memberOfRole",
+            "role": "watch_runner"
+           }
+          ]
+         },
+         "insert": {
+          "kind": "memberOfRole",
+          "role": "watch_runner"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "watch_items",
+       "record": {
+        "module": "quoin",
+        "element": "ItemVersion"
+       },
+       "name": "watch_items",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_id"
+         },
+         "name": "ver_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_url"
+         },
+         "name": "ver_url",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_title"
+         },
+         "name": "ver_title",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_text"
+         },
+         "name": "ver_text",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_published"
+         },
+         "name": "ver_published",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_sha256"
+         },
+         "name": "ver_sha256",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ver_collected_at"
+         },
+         "name": "ver_collected_at",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "related",
+            "record": {
+             "module": "quoin",
+             "element": "Finding"
+            },
+            "matches": [
+             {
+              "source": {
+               "module": "quoin",
+               "element": "ver_id"
+              },
+              "target": {
+               "module": "quoin",
+               "element": "fin_item"
+              }
+             }
+            ],
+            "rule": {
+             "kind": "owner",
+             "field": {
+              "module": "quoin",
+              "element": "fin_owner"
+             }
+            }
+           },
+           {
+            "kind": "memberOfRole",
+            "role": "watch_runner"
+           }
+          ]
+         },
+         "insert": {
+          "kind": "memberOfRole",
+          "role": "watch_runner"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "watch_findings",
+       "record": {
+        "module": "quoin",
+        "element": "Finding"
+       },
+       "name": "watch_findings",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_id"
+         },
+         "name": "fin_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_watch"
+         },
+         "name": "fin_watch",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_owner"
+         },
+         "name": "fin_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_item"
+         },
+         "name": "fin_item",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_source"
+         },
+         "name": "fin_source",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_title"
+         },
+         "name": "fin_title",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_relevant"
+         },
+         "name": "fin_relevant",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_evidence"
+         },
+         "name": "fin_evidence",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "fin_found_at"
+         },
+         "name": "fin_found_at",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "any",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "fin_owner"
+            }
+           },
+           {
+            "kind": "memberOfRole",
+            "role": "watch_runner"
+           }
+          ]
+         },
+         "insert": {
+          "kind": "memberOfRole",
+          "role": "watch_runner"
+         },
+         "update": {
+          "kind": "deny"
          },
          "delete": {
           "kind": "deny"
@@ -4573,6 +5607,1224 @@
          }
         ],
         "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_running_watches",
+       "parameters": [
+        {
+         "id": "wat_cadence",
+         "field": {
+          "module": "quoin",
+          "element": "wat_cadence"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watches",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         }
+        ],
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_cadence"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "wat_cadence"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "wat_status"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "running"
+            }
+           }
+          }
+         ]
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_run",
+       "parameters": [
+        {
+         "id": "run_id",
+         "field": {
+          "module": "quoin",
+          "element": "run_id"
+         }
+        },
+        {
+         "id": "run_watch",
+         "field": {
+          "module": "quoin",
+          "element": "run_watch"
+         }
+        },
+        {
+         "id": "run_owner",
+         "field": {
+          "module": "quoin",
+          "element": "run_owner"
+         }
+        },
+        {
+         "id": "run_started_at",
+         "field": {
+          "module": "quoin",
+          "element": "run_started_at"
+         }
+        },
+        {
+         "id": "run_sources",
+         "field": {
+          "module": "quoin",
+          "element": "run_sources"
+         }
+        },
+        {
+         "id": "run_skipped",
+         "field": {
+          "module": "quoin",
+          "element": "run_skipped"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "watch_runs",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "run_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_watch"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "run_watch"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_owner"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "run_owner"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_started_at"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "run_started_at"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_sources"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "run_sources"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_skipped"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "run_skipped"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "run_id"
+         },
+         {
+          "module": "quoin",
+          "element": "run_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "run_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "run_started_at"
+         },
+         {
+          "module": "quoin",
+          "element": "run_sources"
+         },
+         {
+          "module": "quoin",
+          "element": "run_skipped"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_run",
+       "parameters": [
+        {
+         "id": "run_id",
+         "field": {
+          "module": "quoin",
+          "element": "run_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_runs",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "run_id"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "run_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "run_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_runs",
+       "parameters": [
+        {
+         "id": "run_watch",
+         "field": {
+          "module": "quoin",
+          "element": "run_watch"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_runs",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "run_id"
+         },
+         {
+          "module": "quoin",
+          "element": "run_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "run_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "run_started_at"
+         },
+         {
+          "module": "quoin",
+          "element": "run_sources"
+         },
+         {
+          "module": "quoin",
+          "element": "run_skipped"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "run_watch"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "run_watch"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "run_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_coverage",
+       "parameters": [
+        {
+         "id": "cov_id",
+         "field": {
+          "module": "quoin",
+          "element": "cov_id"
+         }
+        },
+        {
+         "id": "cov_run",
+         "field": {
+          "module": "quoin",
+          "element": "cov_run"
+         }
+        },
+        {
+         "id": "cov_owner",
+         "field": {
+          "module": "quoin",
+          "element": "cov_owner"
+         }
+        },
+        {
+         "id": "cov_source",
+         "field": {
+          "module": "quoin",
+          "element": "cov_source"
+         }
+        },
+        {
+         "id": "cov_result",
+         "field": {
+          "module": "quoin",
+          "element": "cov_result"
+         }
+        },
+        {
+         "id": "cov_code",
+         "field": {
+          "module": "quoin",
+          "element": "cov_code"
+         }
+        },
+        {
+         "id": "cov_found",
+         "field": {
+          "module": "quoin",
+          "element": "cov_found"
+         }
+        },
+        {
+         "id": "cov_unscreened",
+         "field": {
+          "module": "quoin",
+          "element": "cov_unscreened"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "watch_coverage",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_run"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_run"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_owner"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_owner"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_source"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_source"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_result"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_result"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_code"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_code"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_found"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_found"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_unscreened"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "cov_unscreened"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "cov_id"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_run"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_source"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_result"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_code"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_found"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_unscreened"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_coverage",
+       "parameters": [
+        {
+         "id": "cov_id",
+         "field": {
+          "module": "quoin",
+          "element": "cov_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_coverage",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "cov_id"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "cov_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "cov_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_coverage",
+       "parameters": [
+        {
+         "id": "cov_run",
+         "field": {
+          "module": "quoin",
+          "element": "cov_run"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_coverage",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "cov_id"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_run"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_source"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_result"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_code"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_found"
+         },
+         {
+          "module": "quoin",
+          "element": "cov_unscreened"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "cov_run"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "cov_run"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "cov_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_item",
+       "parameters": [
+        {
+         "id": "ver_id",
+         "field": {
+          "module": "quoin",
+          "element": "ver_id"
+         }
+        },
+        {
+         "id": "ver_url",
+         "field": {
+          "module": "quoin",
+          "element": "ver_url"
+         }
+        },
+        {
+         "id": "ver_title",
+         "field": {
+          "module": "quoin",
+          "element": "ver_title"
+         }
+        },
+        {
+         "id": "ver_text",
+         "field": {
+          "module": "quoin",
+          "element": "ver_text"
+         }
+        },
+        {
+         "id": "ver_published",
+         "field": {
+          "module": "quoin",
+          "element": "ver_published"
+         }
+        },
+        {
+         "id": "ver_sha256",
+         "field": {
+          "module": "quoin",
+          "element": "ver_sha256"
+         }
+        },
+        {
+         "id": "ver_collected_at",
+         "field": {
+          "module": "quoin",
+          "element": "ver_collected_at"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "watch_items",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_url"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_url"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_title"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_title"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_text"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_text"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_published"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_published"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_sha256"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_sha256"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ver_collected_at"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ver_collected_at"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "ver_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_url"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_title"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_text"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_published"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_sha256"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_collected_at"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_item",
+       "parameters": [
+        {
+         "id": "ver_id",
+         "field": {
+          "module": "quoin",
+          "element": "ver_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_items",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "ver_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_url"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_title"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_text"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_published"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_sha256"
+         },
+         {
+          "module": "quoin",
+          "element": "ver_collected_at"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "ver_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "ver_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_finding",
+       "parameters": [
+        {
+         "id": "fin_id",
+         "field": {
+          "module": "quoin",
+          "element": "fin_id"
+         }
+        },
+        {
+         "id": "fin_watch",
+         "field": {
+          "module": "quoin",
+          "element": "fin_watch"
+         }
+        },
+        {
+         "id": "fin_owner",
+         "field": {
+          "module": "quoin",
+          "element": "fin_owner"
+         }
+        },
+        {
+         "id": "fin_item",
+         "field": {
+          "module": "quoin",
+          "element": "fin_item"
+         }
+        },
+        {
+         "id": "fin_source",
+         "field": {
+          "module": "quoin",
+          "element": "fin_source"
+         }
+        },
+        {
+         "id": "fin_title",
+         "field": {
+          "module": "quoin",
+          "element": "fin_title"
+         }
+        },
+        {
+         "id": "fin_relevant",
+         "field": {
+          "module": "quoin",
+          "element": "fin_relevant"
+         }
+        },
+        {
+         "id": "fin_evidence",
+         "field": {
+          "module": "quoin",
+          "element": "fin_evidence"
+         }
+        },
+        {
+         "id": "fin_found_at",
+         "field": {
+          "module": "quoin",
+          "element": "fin_found_at"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "watch_findings",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_watch"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_watch"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_owner"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_owner"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_item"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_item"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_source"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_source"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_title"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_title"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_relevant"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_relevant"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_evidence"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_evidence"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_found_at"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "fin_found_at"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "fin_id"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_item"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_source"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_title"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_relevant"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_evidence"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_found_at"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_finding",
+       "parameters": [
+        {
+         "id": "fin_id",
+         "field": {
+          "module": "quoin",
+          "element": "fin_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_findings",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "fin_id"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_item"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_source"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_title"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_relevant"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_evidence"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_found_at"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "fin_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "fin_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_findings",
+       "parameters": [
+        {
+         "id": "fin_watch",
+         "field": {
+          "module": "quoin",
+          "element": "fin_watch"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watch_findings",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "fin_id"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_watch"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_item"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_source"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_title"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_relevant"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_evidence"
+         },
+         {
+          "module": "quoin",
+          "element": "fin_found_at"
+         }
+        ],
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "fin_watch"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "fin_watch"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "fin_relevant"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "yes"
+            }
+           }
+          }
+         ]
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "fin_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
        }
       }
      ]

@@ -86,7 +86,7 @@ def _statement(item: object) -> Statement:
         str(track),
         line(item["text"], MAX_TEXT),
         ident(item["source_id"]),
-        _spaced(excerpt),
+        spaced(excerpt),
         *flags,
     )
 
@@ -99,7 +99,7 @@ def load(body: str) -> tuple[Statement, ...]:
     return tuple(Statement(**item) for item in json.loads(body))
 
 
-def _spaced(text: str) -> str:
+def spaced(text: str) -> str:
     """A page's line breaks and runs of spaces are layout, not words."""
     return " ".join(text.split())
 
@@ -115,7 +115,7 @@ def failures(
             problem = "source_not_archived"
         elif len(statement.excerpt) < MIN_EXCERPT:
             problem = "excerpt_too_short"
-        elif statement.excerpt not in _spaced(text):
+        elif statement.excerpt not in spaced(text):
             problem = "excerpt_not_in_source"
         else:
             continue

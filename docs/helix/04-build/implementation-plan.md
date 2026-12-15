@@ -273,8 +273,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 | Slice | State |
 |---|---|
 | Define, confirm, change and pause a watch (`define`, `watch`) | Built (`watch.py`, `watch_agent.py`, `tests/watch`): the owner confirms the revision they read, any change is a draft again, withheld terms checked on every source address |
-| The collection job: items, findings, coverage, skips | Next |
-| Alerts, once per recipient and item version | Not started |
+| The collection job: items, findings, coverage, skips (`list_findings`, `read_finding`) | Built (`collect.py`, `tests/watch/test_runs.py`): batten schedules and jobs, run as an identity of its own that nobody can use by signing in; `python -m novirhyza_quoin daily` (or `weekly`) runs one firing |
+| Alerts, once per recipient and item version | Next |
 | The page | Not started |
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
@@ -292,7 +292,9 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    `withheld` state and the `only_engagement` fact go when it lands.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
-   install.
+   install. Scheduled runs do not wait for this: the identity they run as is a declared identity with
+   its own database role, and a group role in the row rules lets it read watches and add what it
+   finds. Writing other people's access records is a wider right and still waits.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. The
    frames for an agent's tool calls, refusals and state changes carry neither (batten CONTRACT-001
@@ -319,6 +321,16 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    operation holds the table port, and neither gets the other. The withheld terms are a record that
    must be read before a call out, so `app.py` hands its own table port to the web hooks when the
    host opens it. A table client on the hook's context would replace that.
+10. **Asking whether a person is still active.** A scheduled run must check its owner first (ADR-011),
+   and batten gives an operation no way to ask about anyone but its caller. The local host's
+   identities answer it (`identities.can`), so `host.py` hands that to the runs. The Databricks
+   host offers nothing equivalent. Until a host answers, every owner counts as inactive and every
+   run is skipped.
+11. **The time a job may take.** A job's operation gets the host's ordinary limit for one call (30
+   seconds), even when the operation declares a longer one, because its scope is opened without
+   naming it. A first run over full sources with a real model may not finish. It loses nothing: the
+   sources left show as not attempted and the next run continues. A longer limit for jobs would
+   remove the wait.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.

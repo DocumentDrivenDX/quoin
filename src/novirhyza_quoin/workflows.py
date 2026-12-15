@@ -13,6 +13,7 @@ from importlib.resources import files
 from batten.tether import FactContext
 
 ALIAS = "assistant"
+SCREENING = "screening"  # used by scheduled runs, never by an agent
 AGENT_ID = "engagement-qa"
 VERSION = "0.2.0"
 EVALS = "engagement-qa.evals.jsonl"
@@ -23,7 +24,13 @@ MODEL_SETTINGS: dict[str, object] = {
             "id": ALIAS,
             "purpose": "Run the workflows of the catalog",
             "max_output_tokens": MAX_OUTPUT_TOKENS,
-        }
+        },
+        {
+            "id": SCREENING,
+            "purpose": "Decide whether a collected item bears on a watch",
+            "max_output_tokens": 1_024,
+            "structured": True,
+        },
     ]
 }
 
