@@ -267,8 +267,10 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 2. **The engagement a session holds.** Tether refuses `held` in the settings a client sends,
    `batten.tether` has no call that sets it, and `AgentRequest` does not carry the session id. So
    neither the held-scope check of CONTRACT-035 nor the `authorize` hook of SD-010 section 4 can
-   know the session's engagement. Until it is built, a person entitled to two engagements can
-   read a document of one in a session about the other.
+   know the session's engagement. Until it is built (batten PRs 110 and 113, open), the workflow
+   withholds its document tools from a person who can read more than one engagement, whichever one
+   the session holds, so no session reads a second engagement (MAT-07). People with exactly one
+   engagement are served. The `withheld` state and the `only_engagement` fact go when it lands.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
    install.

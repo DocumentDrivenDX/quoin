@@ -58,6 +58,12 @@ def answer(request: ModelRequest) -> ModelResponse:
         if "list_documents" in offered:
             best = _best(found, question)
             return _call(request, "list_documents", engagement_id=best)
+        if "Documents are withheld" in request.system:
+            return _say(
+                request,
+                "I cannot open documents here, because you can read more than one "
+                "engagement and this session cannot yet be limited to one.",
+            )
         titles = ", ".join(item["title"] for item in found)
         return _say(request, f"You can ask about: {titles}. Choose one on the page.")
     if "documents" in result:
