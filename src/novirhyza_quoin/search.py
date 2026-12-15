@@ -2,7 +2,8 @@
 
 The index holds a copy of each document's words and of who could read it when it was indexed.
 It only proposes ids: the operation reads every one again as the caller, so the database's row
-rules decide what is returned.
+rules decide what is returned. It proposes every match, and the operation counts results after
+that check, so a match the caller may not read takes no readable one's place.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from .policy import readers
 from .seed import DOCUMENTS, ENTITLEMENTS, GROUPS, PEOPLE
 
 COLLECTION = "documents"
-MAX_RESULTS = 10
+MAX_DOCUMENTS = 100  # in the index, and batten's most results for one search
 MAX_TEXT = 200
 SETTINGS: dict[str, object] = {
     "collections": [
@@ -39,6 +40,8 @@ def binding(data: Path) -> VectorBindingConfig:
 async def index(target: VectorBindingConfig) -> None:
     """Fill the index of a fresh installation from the seed."""
     (spec,) = parse_collections(SETTINGS)
+    if len(DOCUMENTS) > MAX_DOCUMENTS:
+        raise ValueError(f"document search holds at most {MAX_DOCUMENTS} documents")
     items = []
     for doc in DOCUMENTS:
         chain = (("document", doc.id), ("engagement", doc.engagement))
@@ -64,7 +67,7 @@ async def search_documents(
         return OperationOutcome("invalid", call.key or "", {}, "invalid")
     try:
         found = await collection(context, COLLECTION).search(
-            text, k=MAX_RESULTS, filter={"engagement": engagement}
+            text, k=MAX_DOCUMENTS, filter={"engagement": engagement}
         )
     except VectorError as error:
         if error.code in {"invalid_value", "limit_exceeded"}:
