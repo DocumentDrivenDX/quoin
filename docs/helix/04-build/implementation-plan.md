@@ -265,7 +265,7 @@ sources and the person's own research records, so it waits for neither gap 1 nor
 |---|---|
 | Confirm the subject, then search and archive (`scope`, `collect`) | Built (`research.py`, `research_agent.py`, `tests/research`): facts from the records, withheld terms checked before any call out, calls out through batten's network egress with no person's credential |
 | Draft, check and render the brief (`synthesize`, `review`) | Built (`brief.py`, `tests/research`): no web tool while drafting, every excerpt matched word for word against its archived page, nothing rendered while one fails |
-| The page: confirm a subject, read the brief | Next |
+| The page: confirm a subject, read the brief | Built (`web/research.ts`, `tests/web/research.spec.ts`): the confirmation form, the sources, both versions of the brief with a download |
 | `read_attachment` | Not started; it needs uploads on the page |
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.

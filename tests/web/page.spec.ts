@@ -1,38 +1,14 @@
 // The page against a served host: streaming, refusals, reload, a second tab and axe.
-import AxeBuilder from '@axe-core/playwright';
-import {expect, test as base, type Page} from '@playwright/test';
-import {Host} from './host';
-
-const test = base.extend<object, {host: Host}>({
-  host: [async ({}, use) => {
-    const host = await Host.create();
-    try { await use(host); } finally { await host.stop(); }
-  }, {scope: 'worker', timeout: 120_000}],
-});
+import type {Page} from '@playwright/test';
+import {accessible, answers, ask, expect, signIn, test, tools} from './fixtures';
+import type {Host} from './host';
 
 const COSTS = 'Storage costs rose by nine percent, mostly from overtime [doc-harbor-costs].';
-const answers = (page: Page) => page.locator('#log li[data-kind="assistant"]');
-const tools = (page: Page) => page.locator('#log li[data-kind="tool"]');
-
-async function signIn(page: Page, host: Host, person: string): Promise<void> {
-  await page.goto(`${host.url}/apps/quoin/`);
-  await page.getByLabel('Signed in as').selectOption(person);
-}
 
 async function begin(page: Page, host: Host, person: string, engagement: string): Promise<void> {
   await signIn(page, host, person);
   await page.getByRole('button', {name: engagement}).click();
   await expect(page.getByRole('heading', {name: engagement})).toBeVisible();
-}
-
-async function ask(page: Page, text: string): Promise<void> {
-  await page.getByLabel('Your question').fill(text);
-  await page.getByRole('button', {name: 'Ask'}).click();
-}
-
-async function accessible(page: Page): Promise<void> {
-  const found = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  expect(found.violations).toEqual([]);
 }
 
 test('an answer streams after its tool rows and cites the document', async ({page, host}) => {
