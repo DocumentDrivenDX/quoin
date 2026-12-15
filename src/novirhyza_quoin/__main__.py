@@ -6,17 +6,20 @@ import argparse
 import asyncio
 from pathlib import Path
 
-from batten.hosting.local import LocalRuntime, LocalSettings
+from batten.hosting.local import LocalSettings
 
 from .app import application
 from .demo import DemoModel
-from .host import demo_binding, opened
+from .host import demo_binding, install, opened
+from .search import binding
 
 
 async def run(args: argparse.Namespace) -> None:
-    app = application(args.assets.resolve(), demo_binding(DemoModel(args.pause)))
+    data = args.data.resolve()
+    models = demo_binding(DemoModel(args.pause))
+    app = application(args.assets.resolve(), models, binding(data))
     settings = LocalSettings(
-        args.data.resolve(),
+        data,
         args.port,
         max_concurrency=8,
         timeout_seconds=30.0,
@@ -25,7 +28,7 @@ async def run(args: argparse.Namespace) -> None:
         session_ttl_seconds=28_800.0,
     )
     if args.command == "init":
-        await LocalRuntime(app, settings).initialize()
+        await install(app, settings)
         print("Installed Quoin with fabricated people, engagements and documents.")
         return
     async with opened(app, settings) as host:

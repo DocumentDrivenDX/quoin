@@ -17,9 +17,11 @@ from batten.tables import TablePort
 
 # Engagement, document and agent session ids.
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+MAX_FOUND = 10  # documents one search returns
 OPERATIONS = (
     Operation("list_engagements", False),
     Operation("list_documents", False, attributes=(("engagement", "engagement_id"),)),
+    Operation("search_documents", False, attributes=(("engagement", "engagement_id"),)),
     Operation("read_document", False, attributes=(("document", "document_id"),)),
     Operation("held_engagement", False),
     Operation("hold_engagement", True, attributes=(("engagement", "engagement_id"),)),
@@ -27,6 +29,7 @@ OPERATIONS = (
 INPUTS = {
     "list_engagements": frozenset[str](),
     "list_documents": frozenset({"engagement_id"}),
+    "search_documents": frozenset({"engagement_id", "document_ids"}),  # see search.py
     "read_document": frozenset({"document_id"}),
     "held_engagement": frozenset({"session_id"}),
     "hold_engagement": frozenset({"session_id", "engagement_id"}),
@@ -60,15 +63,21 @@ class Page:
     more: bool
 
 
+def _ident(value: object) -> str:
+    if not isinstance(value, str) or IDENT.fullmatch(value) is None:
+        raise Refused("invalid", "invalid")
+    return value
+
+
 def _inputs(call: OperationCall) -> dict[str, str]:
+    """The call's ids, checked. `document_ids`, a list, is read by the search alone."""
     if set(call.inputs) != INPUTS.get(call.operation):
         raise Refused("invalid", "invalid")
-    found: dict[str, str] = {}
-    for name, value in call.inputs.items():
-        if not isinstance(value, str) or IDENT.fullmatch(value) is None:
-            raise Refused("invalid", "invalid")
-        found[name] = value
-    return found
+    return {
+        name: _ident(value)
+        for name, value in call.inputs.items()
+        if name != "document_ids"
+    }
 
 
 class EngagementOperations:
@@ -106,6 +115,8 @@ class EngagementOperations:
                 }
             case "list_documents":
                 return await self._documents(call, inputs["engagement_id"])
+            case "search_documents":
+                return await self._found(call, inputs["engagement_id"])
             case "read_document":
                 row = await self._one(
                     call, "get_document", doc_id=inputs["document_id"]
@@ -135,6 +146,24 @@ class EngagementOperations:
             ],
             "more": page.more,
         }
+
+    async def _found(self, call: OperationCall, engagement: str) -> dict[str, object]:
+        """The first proposed documents the caller may read now, in the search's order."""
+        await self._one(call, "get_engagement", eng_id=engagement)
+        proposed = call.inputs["document_ids"]
+        if not isinstance(proposed, Sequence) or isinstance(proposed, str):
+            raise Refused("invalid", "invalid")
+        documents: list[dict[str, str]] = []
+        for ident in proposed:
+            if len(documents) == MAX_FOUND:
+                break
+            rows = (await self._rows(call, "get_document", doc_id=_ident(ident))).rows
+            documents += [
+                {"id": row["doc_id"], "title": row["doc_title"]}
+                for row in rows
+                if row["doc_engagement"] == engagement
+            ]
+        return {"engagement_id": engagement, "documents": documents}
 
     async def _held(self, call: OperationCall, session: str) -> dict[str, object]:
         """The session's engagement, or None when it has none or its owner has lost access."""

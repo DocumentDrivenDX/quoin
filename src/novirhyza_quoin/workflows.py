@@ -13,7 +13,7 @@ from batten.tether import FactContext
 
 ALIAS = "assistant"
 AGENT_ID = "engagement-qa"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 EVALS = "engagement-qa.evals.jsonl"
 MODEL_SETTINGS: dict[str, object] = {
     "aliases": [
@@ -59,6 +59,13 @@ AGENT: dict[str, object] = {
             "List the documents of one engagement, with id and title.",
             "engagement_id",
         ),
+        _tool(
+            "search_documents",
+            "Find an engagement's documents that contain every word of `text`. Give the "
+            "few words that matter, not a question.",
+            "engagement_id",
+            "text",
+        ),
         _tool("read_document", "Read one document by its id.", "document_id"),
     ],
     "max_steps": 8,
@@ -91,10 +98,15 @@ AGENT: dict[str, object] = {
             "id": "answer",
             "title": "Answer from the engagement's documents",
             "when": ["engagement_held", "only_engagement"],
-            "tools": ["list_engagements", "list_documents", "read_document"],
+            "tools": [
+                "list_engagements",
+                "list_documents",
+                "search_documents",
+                "read_document",
+            ],
             "prompt": (
-                "The person chose an engagement and names it in their message. List its "
-                "documents, read the ones that bear on the question, then answer."
+                "The person chose an engagement and names it in their message. List or "
+                "search its documents, read the ones that bear on the question, then answer."
             ),
         },
     ],

@@ -11,11 +11,10 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from batten.hosting.local import LocalRuntime
 from conftest import installation
 
 from novirhyza_quoin.demo import DemoModel
-from novirhyza_quoin.host import opened
+from novirhyza_quoin.host import install, opened
 
 pytestmark = pytest.mark.integration
 CHILD = Path(__file__).with_name("killed_turn.py")
@@ -32,7 +31,7 @@ def root(tmp_path: Path) -> Iterator[Path]:
 
 async def test_a_killed_turn_is_interrupted_and_resumes(root: Path) -> None:
     app, settings = installation(root, DemoModel())
-    await LocalRuntime(app, settings).initialize()
+    await install(app, settings)
     session_file = root / "session"
     env = {**os.environ, "PYTHONPATH": str(CHILD.parents[1])}
     child = subprocess.Popen(
