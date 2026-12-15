@@ -74,7 +74,7 @@ alone needs; "Watch" is the topic watch.
 | 13 | Streams that end on shutdown; decisions reused at read gates | PR 122, PR 116 | Open | None; they improve operation |
 | 14 | Steadier tests | PR 123 | Open | None; batten's own CI |
 | 15 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
-| 16 | A setting for how many entries one agent turn may have in the store. It is 1,000; a full company research turn reaches that | none | Not asked for yet | Research |
+| 16 | A setting for how many entries one agent turn may have in the store. It is 1,000; a full company research turn reaches that | PR 142 | Open | Research |
 
 ### UMF, Tether and the platform
 

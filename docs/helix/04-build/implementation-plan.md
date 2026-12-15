@@ -350,7 +350,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    allows 5,000, because a company research turn of fifteen steps made about 1,000. Batten's
    Databricks host opens the agent store itself, with Tether's default of 1,000 and no setting.
    Asking for more there fails every question, so `limits.py` asks for the default. That is enough
-   for engagement-qa, which takes at most eight steps. Company research needs the setting.
+   for engagement-qa, which takes at most eight steps. Company research needs the setting, which
+   batten PR 142, open, adds.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.
