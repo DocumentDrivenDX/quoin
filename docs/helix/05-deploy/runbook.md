@@ -29,15 +29,15 @@ taken from batten main at `932e75c` and from the open pull requests named in the
 - **Function**: answers questions about an engagement's documents, drafts company research, and
   follows a topic for a team.
 - **If it is down**: people cannot use the page. Scheduled watches run as separate jobs and go on.
-- **Owner and on-call**: not set (decisions D5 and D6 of the
-  [checklist](deployment-checklist.md#owner-decisions)). There is no rotation for a test deployment.
+- **Owner and on-call**: the operator of the test deployment (decision D6 of the
+  [checklist](deployment-checklist.md#owner-decisions)). There is no rotation.
 - **Environments**: one development workspace, fabricated data.
 
 ## Who does what
 
 | Role | Does | Must not |
 |---|---|---|
-| Operator | Prepares the release, creates the App, secrets and jobs | Approve permission requests for a release they wrote |
+| Operator | Prepares the release, creates the App, secrets and jobs. In the first deployment also provisions and approves (decision D6) | Approve permission requests for a release they wrote |
 | Provisioning identity | Owns the database schemas and installs them. Used only for steps 4 and 5 | Be the App's login |
 | Approver | Approves each permission request | Be an author of the release |
 | App's service principal | Runs the App and the jobs, as a login that owns no schema | Create or change a schema |
@@ -50,6 +50,8 @@ Lakebase may be reachable only inside the workspace. In that case run steps 4, 5
 workspace job or notebook there, not from a laptop.
 
 ```sh
+export NAME=quoin-test-1                 # every resource; a test name starts with quoin-test-
+export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a batten checkout at the commit Quoin pins
 export REL=/absolute/path/quoin-release  # the documents of steps 2 and 3
@@ -71,22 +73,22 @@ that is filled in.
 
    ```sh
    new() { python3 -c "import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes($1)).rstrip(b'=').decode(),end='')"; }
-   databricks secrets create-scope quoin
-   new 32 | databricks secrets put-secret quoin ledger-key
-   new 64 | databricks secrets put-secret quoin host-material
+   databricks secrets create-scope "$NAME"
+   new 32 | databricks secrets put-secret "$NAME" ledger-key
+   new 64 | databricks secrets put-secret "$NAME" host-material
    ```
 
    Do this once. A new `ledger-key` makes every recorded approval unreadable.
 3. Create the rest:
 
    ```sh
-   databricks bundle validate --var source="$SRC"
-   databricks bundle deploy --var source="$SRC"
+   databricks bundle validate --var name="$NAME" --var source="$SRC"
+   databricks bundle deploy --var name="$NAME" --var source="$SRC"
    ```
 
    Note the App's exact HTTPS address and its service principal's application id. Adding the
    database as a resource gives that principal a database role, which is `<app role>` below.
-   `databricks postgres list-roles projects/quoin/branches/production` shows its name.
+   `databricks postgres list-roles projects/$NAME/branches/production` shows its name.
 4. `CAN QUERY` on the chosen model endpoint for each test person, and for the App's service
    principal if the topic watch is included.
 
@@ -204,9 +206,9 @@ topic watch; no install does this step for you.
 Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
 
 ```sh
-databricks sync "$SRC" /Workspace/Users/<you>/quoin-app
-databricks apps deploy quoin --source-code-path /Workspace/Users/<you>/quoin-app
-databricks apps logs quoin --tail-lines 100
+databricks sync "$SRC" "/Workspace/Users/<you>/$NAME"
+databricks apps deploy "$NAME" --source-code-path "/Workspace/Users/<you>/$NAME"
+databricks apps logs "$NAME" --tail-lines 100
 ```
 
 **The first start is expected to fail.** The host records the permissions the release asks for and
@@ -248,9 +250,11 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
      python3 scripts/smoke_workspace.py https://<the App's address>
    ```
 
-   Each person signs in to their own profile. If they use different machines, each runs it alone and the
-   last check is reported as `not run`; then try that one by hand. The test starts one agent session and
-   asks one question.
+   Each person signs in to their own profile. Person one has the first role of
+   `deploy/people.example.json` and person two the second: the test expects person one to read a
+   document that person two is refused. If they use different machines, each runs it alone and the two
+   checks that need both are reported as `not run`; then try those by hand. The test starts one agent
+   session and asks one question.
 3. Restart the App. Run the test again, then check that the audit record kept both runs:
 
    ```sql
@@ -258,6 +262,8 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
    ```
 
 4. Keep the output out of this repository. It is operational data.
+5. When a test deployment is no longer needed, remove
+   [everything it created](deployment-checklist.md#what-is-created-and-removed-afterwards).
 
 ### 9. Create the scheduled jobs (topic watch only) **(waits)**
 
@@ -305,7 +311,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `ENDPOINT_NAME` | The Lakebase endpoint |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests |
+| `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 
 Apps sets `PGHOST`, `PGDATABASE` and `PGUSER` from the database resource. Leave `PGPASSWORD` and
@@ -315,7 +321,7 @@ Apps sets `PGHOST`, `PGDATABASE` and `PGUSER` from the database resource. Leave 
 
 | Situation | Look at first | First command |
 |---|---|---|
-| The App does not start | Its log | `databricks apps logs quoin --tail-lines 200` |
+| The App does not start | Its log | `databricks apps logs "$NAME" --tail-lines 200` |
 | A person reports an error | `/api/readiness`, signed in | `scripts/smoke_workspace.py` with your own token |
 | A question stops without an answer | `batten_store.audit_events` for that time | The query in step 8 |
 | A watch found nothing | The watch's coverage on the page, then the job's run | `databricks jobs list-runs --job-id <id>` |
@@ -370,7 +376,7 @@ Escalate if it is still not ready after one restart.
 
 ### Someone saw what they should not
 
-1. Stop the App: `databricks apps stop quoin`. Pause its jobs in the workspace.
+1. Stop the App: `databricks apps stop "$NAME"`. Pause its jobs in the workspace.
 2. Do not delete or reinstall anything. The audit record and the rows are the evidence.
 3. Save what the audit record says about that person and time, outside this repository.
 4. Tell the owner. Start again only when the cause is known and a test shows it is closed.
@@ -411,7 +417,7 @@ own records are there.
 
 1. Quoin: an issue in this repository, with codes and ids only. No names, addresses or record text.
 2. Batten, UMF or Tether: an issue in that repository, under the same rule.
-3. Workspace, Lakebase or model endpoint: the workspace administrator (decision D5).
+3. Workspace, Lakebase or model endpoint: the workspace administrator.
 4. A data incident: the owner, directly.
 
 ## References
