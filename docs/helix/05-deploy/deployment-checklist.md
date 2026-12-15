@@ -68,7 +68,8 @@ workspace.
 - **Spend limit**: the endpoint has none, and batten's checks did not set one on theirs. The limit is
   batten's own budget for the alias, which refuses calls above it. It is kept in the database,
   so a restart does not reset it. For the first deployment it is 100,000 tokens a day for everyone
-  together.
+  together. Checked with a limit of 15,000, which is less than one call reserves: the turn ended
+  `budget_exhausted` and nothing was sent to the endpoint.
 
 ### What the second test person does
 
