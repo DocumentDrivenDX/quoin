@@ -24,7 +24,7 @@ ddx:
 
 # Implementation Plan
 
-**Status**: Draft. Nothing is built. This plan sequences the prototype (engagement-qa on the
+**Status**: The prototype (M8, task K13) is in progress; see [Progress](#progress). This plan sequences the prototype (engagement-qa on the
 local PostgreSQL host) and then the stages toward full praxis parity. Readiness of this plan
 does not authorize implementation.
 
@@ -240,6 +240,36 @@ deferred request: person-acting jobs and leases (BFR-03), MCP (BFR-06), the SPA 
   gating decision, a batten or Tether record not yet accepted, or an authority conflict.
 - Estimates are engineer-days from the plan. There is no token estimate or spending ceiling
   yet; set one when execution is authorized.
+
+## Progress
+
+State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
+
+| Slice of K13 | State |
+|---|---|
+| Import and CI-wiring gate | Built (`scripts/check_build.py`) |
+| Package on the pinned batten commit | Built |
+| Engagement records, seed and row rules | Next |
+| Agent workflow with its states, audit attributes and evals | Next |
+| Page and browser checks | Next |
+| Document search | Next |
+| Typed entitlement refusals and the engagement lock | **Stopped**: batten gaps 1 and 2 below |
+
+**Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
+
+1. **Resource entitlements.** Of CONTRACT-035 only rule 7 (deny by default) and the row backstop
+   of rule 6 are built. No operation can declare a resource, and no batten code returns
+   `not_entitled`, `excluded`, `resource_required`, `outside_scope` or
+   `entitlement_unavailable`. Until it is built, the row rules alone decide what a person reads: a
+   forbidden document is hidden, with no typed reason.
+2. **The engagement a session holds.** Tether refuses `held` in the settings a client sends,
+   `batten.tether` has no call that sets it, and `AgentRequest` does not carry the session id. So
+   neither the held-scope check of CONTRACT-035 nor the `authorize` hook of SD-010 section 4 can
+   know the session's engagement. Until it is built, a person entitled to two engagements can
+   read a document of one in a session about the other.
+3. **Access records written at run time.** The table hosts register no batch subject, so an
+   application cannot recompute its access records while it runs. The prototype seeds them at
+   install.
 
 ## Continuation Evidence
 

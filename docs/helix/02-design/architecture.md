@@ -171,10 +171,10 @@ amendment into batten main: ADR-022 (the agent loop is Tether's, bound by `batte
 CONTRACT-032 (operations as model tools), CONTRACT-033 (agent sessions and agent workflows, with
 workflow states), SD-010 (their build plan) and an amendment to CONTRACT-024 (agent tool and
 stream calls through an alias with a per-alias identity mode). It also restated ADR-020 as
-covering UMF record workflows only and added three ROADMAP follow-ups. Nothing in these records is
-built. Every other Quoin need is one of: an existing batten record, a batten ROADMAP item, a
+covering UMF record workflows only and added three ROADMAP follow-ups. The state columns below
+describe batten main at `ec4f6b3` (2026-12-15). Every other Quoin need is one of: an existing batten record, a batten ROADMAP item, a
 **batten feature request** (BFR, below) or Quoin code. Nothing is both. batten PR 80 later merged
-CONTRACT-035 (resource entitlements), also Proposed and not built.
+CONTRACT-035 (resource entitlements).
 
 ### Adopted and existing records Quoin consumes
 
@@ -187,11 +187,11 @@ CONTRACT-035 (resource entitlements), also Proposed and not built.
 | Scheduled jobs and background runs | CONTRACT-020, CONTRACT-021, ADR-018 | Built (local SQLite; Databricks Jobs) |
 | Notifications, realtime, vector search, graph data | CONTRACT-022, CONTRACT-023, CONTRACT-026, CONTRACT-018 | Built (remaining work on ROADMAP) |
 | Object storage | CONTRACT-006 | Built (Volumes adapter `read_range` only) |
-| Agent loop binding | ADR-022 | Proposed (PR 78) |
-| Operations as model tools | CONTRACT-032 | Proposed (PR 78) |
-| Agent sessions, agent workflows with states, the `authorize` hook, audit frames | CONTRACT-033 | Proposed (PR 78) |
-| Resource entitlements; deny by default when no grants are declared (rule 7) | CONTRACT-035 | Proposed (PR 80) |
-| Streamed tool-calling model calls; per-alias caller or application identity | CONTRACT-024 amendment | Proposed (PR 78) |
+| Agent loop binding | ADR-022 | Built (`batten.tether`) |
+| Operations as model tools | CONTRACT-032 | Built |
+| Agent sessions, agent workflows with states, the `authorize` hook, audit frames | CONTRACT-033 | Built, except a way to set the scope a session holds |
+| Resource entitlements; deny by default when no grants are declared (rule 7) | CONTRACT-035 | Rule 7 and the row backstop of rule 6 built; the rest is not |
+| Streamed tool-calling model calls; per-alias caller or application identity | CONTRACT-024 amendment | Built |
 | UMF record workflows (not agent workflows) | ADR-020 | Proposed |
 | Tether model port, engine, journal | Tether CONTRACT-001..003 | Built (0.3.2) |
 
@@ -212,21 +212,21 @@ CONTRACT-035 (resource entitlements), also Proposed and not built.
 
 Owner decisions of 2026-12-14. *Adopted*: merged in batten as a Proposed record, not built. *Sent*:
 with batten; the Quoin need is open until batten adopts it, and Quoin does not build the mechanism
-itself. *Deferred*: not sent; Quoin designs without it. *Dropped*: Quoin no longer needs it.
+itself. *Built*: in batten main as the state says. *Deferred*: not sent; Quoin designs without it. *Dropped*: Quoin no longer needs it.
 
 | ID | Status | Request | Quoin need | Plan id it replaces |
 |---|---|---|---|---|
-| BFR-01 | Adopted: CONTRACT-035 (batten PR 80) | **Resource entitlements.** Allow and deny rows with typed subjects, parents resolved from the record as the caller, fail-closed decisions, refusals mapped per surface (ADR-006). | FEAT-002, ADR-006 | CONTRACT-035 |
-| BFR-02 | Sent | **Row-rule qualification.** `related`, `via` and `jsonb` proved on `umf_postgres`, as the backstop for CONTRACT-035. | Exclusion backstop (ADR-006) | ADR-028 test matrix |
+| BFR-01 | Adopted: CONTRACT-035 (batten PR 80); the check is not built | **Resource entitlements.** Allow and deny rows with typed subjects, parents resolved from the record as the caller, fail-closed decisions, refusals mapped per surface (ADR-006). | FEAT-002, ADR-006 | CONTRACT-035 |
+| BFR-02 | Built for `related` and `via`; a `json` field is refused at install | **Row-rule qualification.** `related`, `via` and `jsonb` proved on `umf_postgres`, as the backstop for CONTRACT-035. | Exclusion backstop (ADR-006) | ADR-028 test matrix |
 | BFR-03 | Deferred | **Leased runs and host-driven schedules.** Quoin uses the platform scheduler through batten CONTRACT-020/021 and ADR-018; no job acts as a person. | FEAT-014, FEAT-015, ADR-011 | ADR-026, ADR-027 |
-| BFR-04 | Sent | **Audit export.** OTLP export, `traceparent` propagation, application attribute slots and denial capture on top of CONTRACT-033 audit frames. | FEAT-004, ADR-010 | CONTRACT-036 |
-| BFR-05 | Sent, with BFR-11 as one CONTRACT-017 pass | **Delegated person credentials beyond the hold.** On-behalf-of tokens for egress, and per-person Lakebase roles. The MCP half waits with BFR-06. | FEAT-003, FEAT-005 | CONTRACT-037 |
+| BFR-04 | Built | **Audit export.** OTLP export, `traceparent` propagation, application attribute slots and denial capture on top of CONTRACT-033 audit frames. | FEAT-004, ADR-010 | CONTRACT-036 |
+| BFR-05 | Egress as the person built for Databricks; per-person Lakebase roles are not | **Delegated person credentials beyond the hold.** On-behalf-of tokens for egress, and per-person Lakebase roles. The MCP half waits with BFR-06. | FEAT-003, FEAT-005 | CONTRACT-037 |
 | BFR-06 | Deferred | **MCP client tool sources.** MCP waits for Tether. Until then every tool is a batten operation. | FEAT-008 | CONTRACT-034 |
-| BFR-07 | Sent | **Document retrieval.** Keyword and approximate search and an extractor port over CONTRACT-026 vectors. | FEAT-011 | CONTRACT-042 |
-| BFR-08 | Sent | **File and stream transport.** Upload tokens, single-use downloads, streamed outcomes and per-operation time limits for non-agent operations. | FEAT-009, FEAT-011, FEAT-017 | CONTRACT-043 |
+| BFR-07 | Keyword search and the extractor port built; approximate search is not | **Document retrieval.** Keyword and approximate search and an extractor port over CONTRACT-026 vectors. | FEAT-011 | CONTRACT-042 |
+| BFR-08 | Transfers and per-operation time limits built for the local host; streamed outcomes are not | **File and stream transport.** Upload tokens, single-use downloads, streamed outcomes and per-operation time limits for non-agent operations. | FEAT-009, FEAT-011, FEAT-017 | CONTRACT-043 |
 | BFR-09 | Dropped | **Runtime artifact admission.** Plug-ins ship as reviewed releases. | None | ADR-025, CONTRACT-038, ADR-030 |
 | BFR-10 | Deferred | **Embedded UI delivery.** The first UI follows the approval-desk pattern and uses Tether's browser packages (`@tether/client`, `@tether/react`, `@tether/ui`); no SPA route helper or frames. | FEAT-017 | ADR-029 |
-| BFR-11 | Sent, with BFR-05 as one CONTRACT-017 pass | **Governed-data named statements and a grants report** (CONTRACT-017 v2). | FEAT-010, FEAT-002 | CONTRACT-017 v2 |
+| BFR-11 | Built | **Governed-data named statements and a grants report** (CONTRACT-017 v2). | FEAT-010, FEAT-002 | CONTRACT-017 v2 |
 
 ### Quoin code
 

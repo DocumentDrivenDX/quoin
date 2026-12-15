@@ -1,8 +1,9 @@
 # Quoin design documents
 
 Design records for Quoin, governed AI workflows for professional-services work built on
-[Batten](https://github.com/DocumentDrivenDX/batten) with Tether as the agent loop. Nothing in
-this tree is built yet; every record describes intent. Read them in authority order.
+[Batten](https://github.com/DocumentDrivenDX/batten) with Tether as the agent loop. The
+prototype is being built; the [implementation plan](04-build/implementation-plan.md#progress) says
+what exists. Read the records in authority order.
 
 - **Discover:** [product vision](00-discover/product-vision.md) (mission, personas),
   [foundations assessment](00-discover/technology-assessment-TA-001-batten-and-tether.md) and the
