@@ -102,16 +102,17 @@ that is filled in.
    done
    ```
 
-3. Build the page with `bun run build` and copy `web/dist` to `$SRC/page`. List the wheels in `$SRC/requirements.txt` with the versions from Quoin's `uv.lock`.
+3. List the wheels in `$SRC/requirements.txt` with the versions from Quoin's `uv.lock`.
 4. Write the release documents. Name the other workflows here to add them:
 
    ```sh
-   uv run python -m novirhyza_quoin.release "$REL" --workflows engagement-qa
-   cp "$REL/quoin.bab" "$SRC/"
+   bun install --frozen-lockfile && bun run build
+   uv run python -m novirhyza_quoin.release "$REL" --workflows engagement-qa --page web/dist
+   cp -R "$REL/quoin.bab" "$REL/page" "$SRC/"
    ```
 
-   It writes `quoin.bab` (the model, each operation and who may call it), `capabilities.json`, and
-   `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
+   It writes `quoin.bab` (the model, each operation and who may call it), `capabilities.json`, the page
+   with only these workflows on it, and `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
    `--notify FILE`. **Waits** for batten PR 127: no batten host reads the operations yet.
 5. Build the table migration and its binding with UMF's compiler. **Waits**: the command is written down
    when batten's install on Lakebase has run once.
@@ -155,9 +156,11 @@ report it to batten.
 
 ### 5. Install the tables **(waits)**
 
-Install `umf-migration-runtime` 0.10.20 from UMF's GitHub release `umf-v0.10.20`. The config file
-holds `people` and `memberships`; its people are the same `user:<email>` as in step 3. A person on
-the roster but missing here gets `unavailable` on every call.
+Install `umf-migration-runtime` 0.10.20 from UMF's GitHub release `umf-v0.10.20`. Copy
+`deploy/people.example.json` to `people.json`. It gives each person of step 3 the database role of one
+of the fabricated people, and with it that person's engagements. In the example the first person
+reads one engagement, and the second is refused one of its documents. A person on the roster but
+missing here gets `unavailable` on every call.
 
 ```sh
 batten-databricks tables-migrate "$SRC/quoin.bab" "$SRC/deployment" --login <app role> \
@@ -297,7 +300,7 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | Everyone gets `denied` | Wrong roles in `identities.json`, or an old digest | The preparation script's warnings | The documents are the reviewed ones |
 | One person gets `unavailable` everywhere | On the roster, but not in the table config | The config of step 5 | They are in both |
 | One person's questions fail, others' work | No consent or no `CAN QUERY` | `/api/credentials` as that person. `unknown` there is normal | Both are in place |
-| The page stops updating after about five minutes | The Apps proxy closed the stream | Reload | It happens sooner |
+| The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
 | Every scheduled run is skipped | The host cannot say whether the owner is still active (decision D8) | The skip reason | D8 is settled and built |
 

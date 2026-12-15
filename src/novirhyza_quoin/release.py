@@ -1,9 +1,10 @@
 """What batten's Databricks preparation reads, written from the same declarations the local host uses.
 
-    python -m novirhyza_quoin.release OUT [--workflows engagement-qa ...] [--notify FILE]
+    python -m novirhyza_quoin.release OUT [--workflows engagement-qa ...] [--page DIST] [--notify FILE]
 
 It writes `quoin.bab` (the model and who may call what), `capabilities.json` and, when a chosen
-workflow runs on a schedule, `jobs.json`. The packaging is the same for one workflow or all three.
+workflow runs on a schedule, `jobs.json`. With `--page` it also copies the built page, set to offer
+those workflows and to show who the workspace signed in. The packaging is the same for one workflow or all three.
 Nothing here is an operator's secret or a workspace's name.
 
 The bundle names Quoin's own operations in the form batten's SD-012 proposes (batten PR 127). No
@@ -15,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -37,6 +39,10 @@ MEMBER = (
     "member"  # the role of every person; the row rules decide which records they see
 )
 MODEL_FILE = "application.umf.json"
+# The page's own setting for the local host, where a person is chosen from a list.
+LOCAL_PAGE = (
+    'data-sign-in="local" data-workflows="engagement-qa company-research topic-watch"'
+)
 STORES = ("audit", "permissions", "model")
 
 
@@ -174,6 +180,17 @@ def write(
     return ["quoin.bab", *documents]
 
 
+def write_page(folder: Path, built: Path, chosen: Iterable[str]) -> None:
+    """A copy of the built page for this deployment. It only hides: the host decides access."""
+    source = (built / "index.html").read_text()
+    if source.count(LOCAL_PAGE) != 1:
+        raise ValueError("the page is not a fresh build")
+    names = " ".join(name for name in WORKFLOWS if name in set(chosen))
+    setting = f'data-sign-in="workspace" data-workflows="{names}"'
+    shutil.copytree(built, folder / "page")
+    (folder / "page/index.html").write_text(source.replace(LOCAL_PAGE, setting))
+
+
 def _json(document: object) -> bytes:
     return (json.dumps(document, indent=2) + "\n").encode()
 
@@ -184,11 +201,15 @@ def main() -> None:
     parser.add_argument(
         "--workflows", nargs="+", choices=list(WORKFLOWS), default=["engagement-qa"]
     )
+    parser.add_argument("--page", type=Path, help="the built page, web/dist")
     parser.add_argument("--notify", type=Path, help="the mail channel, for topic-watch")
     args = parser.parse_args()
     notify = json.loads(args.notify.read_text()) if args.notify else None
     try:
         print("\n".join(write(args.folder, args.workflows, notify)))
+        if args.page:
+            write_page(args.folder, args.page, args.workflows)
+            print("page/")
     except ValueError as error:
         raise SystemExit(str(error)) from None
 

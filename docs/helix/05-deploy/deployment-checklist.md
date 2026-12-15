@@ -93,11 +93,8 @@ Each of these works on the local host and assumes it.
 
 | What changes | Waits for | Needed by |
 |---|---|---|
-| The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents around it are written (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
-| The page reads who is signed in. Today it offers a list of fabricated people | Nothing | QA |
-| Access records, the search index and the list of readers use the roster's people, not `seed.PEOPLE` | Nothing | QA |
-| The search index has a step that fills it. Today only the local install does | pgvector, above | QA: document search |
-| The event stream reconnects after the Apps proxy closes it, at about five minutes | Nothing | QA |
+| The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents and the page for it are ready (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
+| The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
 | Scheduled runs write through batten's batch access | batten 4 | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |
 | A real provider behind `public_web.py` | D3 | Research, Watch |

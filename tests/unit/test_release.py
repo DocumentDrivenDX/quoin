@@ -14,9 +14,10 @@ from batten.notify.memory import Outbox
 from novirhyza_quoin import app, collect, release
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.host import demo_binding
-from novirhyza_quoin.model import PATH, RUNNERS
+from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, PATH, RUNNERS
 from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.search import binding
+from novirhyza_quoin.seed import GROUPS
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 RUNBOOK = DEPLOY.parent / "docs/helix/05-deploy/runbook.md"
@@ -86,6 +87,16 @@ def test_the_same_release_gives_the_same_bytes(tmp_path: Path) -> None:
     assert one == two
 
 
+def test_the_page_offers_what_the_release_has(tmp_path: Path) -> None:
+    web = DEPLOY.parent / "web"
+    release.write_page(tmp_path, web, ["topic-watch", "engagement-qa"])
+    page = (tmp_path / "page/index.html").read_text()
+    assert 'data-workflows="engagement-qa topic-watch"' in page
+    assert 'data-sign-in="workspace"' in page
+    with pytest.raises(ValueError, match="fresh build"):
+        release.write_page(tmp_path / "again", tmp_path / "page", ["engagement-qa"])
+
+
 def test_refusals(tmp_path: Path) -> None:
     for chosen, notify in (
         ([], None),
@@ -113,8 +124,18 @@ def test_the_app_gets_each_setting_of_the_runbook() -> None:
     assert {s["name"] for s in settings} == required
 
 
-def test_example_people_have_a_role_the_release_grants() -> None:
+def test_example_people_stand_in_for_the_fabricated_ones() -> None:
     found = json.loads((DEPLOY / "identities.example.json").read_text())
-    people = {one["principal"] for one in found["identityBindings"]}
+    roster = {one["principal"] for one in found["identityBindings"]}
     assert [role["role"] for role in found["roles"]] == [release.MEMBER]
-    assert set(found["roles"][0]["principals"]) == people
+    assert set(found["roles"][0]["principals"]) == roster
+
+    tables = json.loads((DEPLOY / "people.example.json").read_text())
+    persona = {native: person for person, native in NATIVE_PEOPLE.items()}
+    people = {who: persona[native] for who, native in tables["people"].items()}
+    assert set(people) == roster
+    assert set(tables["memberships"]) == set(DATABASE["groupRoles"])
+    for group, members in GROUPS.items():
+        assert {people[who] for who in tables["memberships"][group]} == (
+            set(members) & set(people.values())
+        )

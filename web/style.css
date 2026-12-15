@@ -29,7 +29,7 @@ select, textarea { padding: 8px; border: 1px solid #7a8791; border-radius: 6px; 
 #ask button { justify-self: start; }
 h3 { margin: 0; font-size: 16px; }
 a { color: var(--accent); }
-#choose h2:not(:first-child) { margin-top: 24px; }
+#choose h3 { margin-top: 24px; }
 #research, #watch { margin: 12px 0; padding: 16px; background: #fafbfb; }
 #confirm, #confirmed, #begin-watch, #watch-shown { display: grid; gap: 8px; justify-items: start; }
 #research p, #watch p, #sources, #findings, #coverage { margin: 0; overflow-wrap: anywhere; }

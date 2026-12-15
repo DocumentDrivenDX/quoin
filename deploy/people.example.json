@@ -1,0 +1,11 @@
+{
+  "people": {
+    "user:robin@example.org": "quoin_analyst",
+    "user:sam@example.org": "quoin_reviewer"
+  },
+  "memberships": {
+    "harbor_team": ["user:robin@example.org", "user:sam@example.org"],
+    "meadow_team": ["user:robin@example.org"],
+    "watch_runner": []
+  }
+}
