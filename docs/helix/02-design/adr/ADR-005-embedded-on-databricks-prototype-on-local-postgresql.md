@@ -30,8 +30,8 @@ ddx:
 
 **Status**: Proposed. Design only; nothing is built.
 
-Depends on: batten CONTRACT-004 (`embedded` mode named, not built), CONTRACT-040, CONTRACT-041,
-CONTRACT-037, ADR-024 (Databricks half), ADR-029 (all Proposed).
+Depends on: batten CONTRACT-004 (`embedded` mode named, not built), ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001),
+BFR-05, ROADMAP (deny by default, group admission) (Databricks half), BFR-10.
 
 ## Problem
 
@@ -44,13 +44,13 @@ one UMF release on fixed routes and cannot host an app with its own SPA and stre
 ## Decision
 
 1. **Production**: Quoin runs as a Databricks App. Quoin's ASGI app is the root; it opens one
-   batten host in CONTRACT-040 `embedded` mode in its lifespan and receives identity gate, ledger,
+   batten host in ROADMAP (generic host profiles, `embedded`) `embedded` mode in its lifespan and receives identity gate, ledger,
    governed data, stores, jobs and model capabilities as objects. Database: Lakebase PostgreSQL.
 2. **Development and prototype**: the batten local host on pgserver PostgreSQL 18, loopback
    only, with model doubles. The prototype scope is plan B.1 (no Databricks, OBO, MCP, workers,
    uploads, vector search, persona switching, schedules).
 3. Quoin serves its own SPA, CSP, deep links, `/health` and `/ready`; readiness aggregates
-   batten's probe registry (CONTRACT-041) with Quoin's model and MCP probes.
+   batten's probe registry (ROADMAP (readiness, CONTRACT-001)) with Quoin's model and MCP probes.
 4. Environment layers, bundle targets and preview databases are operator and CI tooling, not
    runtime (ADR-003 refinement 5).
 
@@ -74,7 +74,7 @@ Fixed routes for one UMF release; no app SPA, CSP or streaming route.
 incrementally; the prototype runs in CI on batten's strongest tier.
 
 **Trade-offs**:
-- Stage 3 needs unbuilt batten work: CONTRACT-040, CONTRACT-041, group admission, CONTRACT-037
+- Stage 3 needs unbuilt batten work: ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001), group admission, BFR-05
   hold and model OBO, a PostgreSQL jobs store.
 - UMF `HostedTables` install is refused on Lakebase today (an open UMF issue). It does not block
   the prototype; it blocks the same model in Stage 3.
@@ -96,4 +96,4 @@ batten reading environment variables in embedded mode; a production deploy on th
 
 - batten docs/helix/gap-analysis-praxis-on-batten.md (draft): options A-C, staged path.
 - batten docs/helix/plan-praxis-on-batten.md (draft): A.2 table 6, B.1, B.5, C.5, C.7.
-- batten CONTRACT-040 (Proposed).
+- batten ROADMAP (generic host profiles, `embedded`).

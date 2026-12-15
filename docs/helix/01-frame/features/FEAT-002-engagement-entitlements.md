@@ -34,8 +34,8 @@ backs the decision with row-level enforcement in storage.
 ## Ideal Future State
 
 An analyst names an engagement in a request and Quoin takes it. A team member excluded
-from an engagement gets an `exclusion` refusal when a tool reaches for it, and a direct
-read of that engagement's documents returns nothing. When the entitlement source is down,
+from an engagement finds its documents hidden: a tool that reaches for one is refused as if the
+document did not exist (`not_entitled`), and a direct read returns nothing. When the entitlement source is down,
 every engagement call is refused as unavailable rather than allowed.
 
 ## Problem Statement
@@ -58,13 +58,16 @@ every engagement call is refused as unavailable rather than allowed.
 
 ## Ownership
 
-- **batten mechanism**: resource-entitlement port, fail-closed behavior and typed
-  reason slots (batten CONTRACT-035, Proposed); materialized access table writes and
+- **batten mechanism**: the resource authorization port, fail-closed behavior and typed
+  reason slots (batten feature request BFR-01; owner direction: a batten concept, not Quoin
+  code); materialized access table writes and
   the UMF `related` row rule.
 - **Tether mechanism**: pinning a scope value after first use (`tether.scope`,
-  unbuilt) or a batten kind registry; owner decision.
-- **Quoin policy and content**: the engagement provider, the teams-minus-exclusions fill rule,
-  reason values (`exclusion`, `outside_session_engagement`), the `engagement` scope kind
+  unbuilt); the check that each call stays inside the held engagement is batten CONTRACT-035
+  (proposed, BFR-01).
+- **Quoin policy and content**: policy data the port reads (engagement teams, exclusions), the
+  teams-minus-exclusions fill rule,
+  the `engagement` and `document` kind declarations, the `engagement` scope kind
   (ADR-006).
 
 ## Requirements
@@ -81,20 +84,28 @@ every engagement call is refused as unavailable rather than allowed.
   a new exclusion applies at the next call. (FR-11)
 - **MAT-05**: A provider failure must refuse with `entitlement_unavailable` and must
   not query engagement data. (FR-11)
-- **MAT-06**: Refusals must carry one typed reason: `not_entitled`, `exclusion`,
-  `entitlement_unavailable`, `resource_required` or `outside_session_engagement`. (FR-12)
+- **MAT-06**: Refusals must carry one typed batten reason (`not_entitled`, `excluded`,
+  `entitlement_unavailable`, `resource_required`, `outside_scope`), mapped per surface as
+  ADR-006 lists: on `Host.invoke` as is; at agent dispatch as `x.batten.denied` with the reason in
+  audit; in the agent session policy as Tether `policy_denied`. (FR-12)
+- **MAT-06a**: Document operations must declare the document id as their resource; the
+  engagement is resolved from the record as the caller, never taken from an input. (FR-10)
+- **MAT-06b**: Each entitlement-bearing operation must declare the action it performs: `read`
+  for reads, `write` for mutations, `manage` for entitlement-row writes (ADR-006 table). The
+  document-level access record reflects effective `read` permission only. (FR-10, FR-14)
 
 #### Lock
 - **MAT-07**: After a model has seen the transcript under an engagement, a call on another
-  engagement must be refused as `outside_session_engagement`. (FR-13)
+  engagement must be refused at dispatch with `x.batten.denied` (audit `outside_scope`),
+  including a document of another engagement the person is also entitled to. (FR-13)
 
 #### Backstop
-- **MAT-08**: Direct reads of engagement-scoped records must return only rows in the
-  person's materialized access set, exclusions applied. (FR-14)
+- **MAT-08**: Direct reads of documents must return only rows in the person's document-level
+  access record, with engagement and document deny rows applied. (FR-14)
 
 ### Non-Functional Requirements
 
-- **Security**: Fail closed on every error path; no reason leaks the existence of a
+- **Security**: Fail closed on every error path; no reason leaks the existence of an
   excluded engagement's content.
 - **Reliability**: Access-table refresh after a team or exclusion change completes before
   the change is reported applied (exact bound in design).
@@ -106,9 +117,23 @@ None yet.
 ## Acceptance Criteria
 
 - Allowed read on an entitled engagement succeeds.
-- A person excluded from an engagement: typed `exclusion` from the port; a direct
-  read returns no rows.
-- Missing engagement input on an engagement tool: `resource_required`.
+- A person excluded from an engagement reads one of its documents through `Host.invoke`:
+  `not_entitled` (the document is hidden, as if absent); a direct read returns no rows.
+- On a readable document with a `write`-only deny row for that person, `annotate_document`
+  (action `write`) is refused
+  `excluded` and the read still succeeds.
+- A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a
+  B document: refused at dispatch with `x.batten.denied` (audit `outside_scope`), nothing
+  invoked, even when the arguments name A.
+- In that session, a document of A with its own `read` deny row: `x.batten.denied` (audit
+  `not_entitled`); the session goes on.
+- A caller reads a document id that is invisible to them through `Host.invoke`: `not_entitled`,
+  the same as an absent id.
+- Engagement A has documents D1 and D2 and a team member has a deny row on D1 only: a direct
+  read returns D2 and hides D1.
+- The held engagement loses its allow row mid-session: the next action is refused Tether
+  `policy_denied`, and the audit frame carries `not_entitled`.
+- Missing document id on a document tool: `resource_required`.
 - Provider raises: `entitlement_unavailable`, and no engagement table query runs.
 - A session locked to one engagement refuses a tool call on another.
 
@@ -128,7 +153,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-003, FEAT-004, FEAT-010.
-- **External**: batten CONTRACT-035 (Proposed); UMF 0.10.18 row rules.
+- **External**: batten feature request BFR-01; UMF 0.10.18 row rules.
 
 ## Out of Scope
 

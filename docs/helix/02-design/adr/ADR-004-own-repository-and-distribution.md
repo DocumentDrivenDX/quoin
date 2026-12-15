@@ -40,7 +40,7 @@ Options were a new repository, a package inside praxis-harness, or batten `examp
 
 ### Over batten `examples/`
 It puts domain vocabulary in batten's tree and CI, against ADR-003 refinement 4. batten proves
-mechanism with `examples/doc-desk` instead.
+mechanism on its existing approval desk instead.
 
 ### Over a package inside praxis-harness
 praxis-harness carries organization-specific material and history that cannot be published. A clean

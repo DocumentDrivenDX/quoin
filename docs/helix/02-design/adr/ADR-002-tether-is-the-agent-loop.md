@@ -31,7 +31,7 @@ ddx:
 **Status**: Accepted. Owner-directed 2026-12-14 (plan question C.1). Design only; nothing is built.
 
 Depends on: batten ADR-022, CONTRACT-032, CONTRACT-033 (Proposed, merged in batten PR 78) and
-the CONTRACT-024 amendment for streamed tool calls (the plan's CONTRACT-031 was not adopted); Tether CONTRACT-001, CONTRACT-002, CONTRACT-003 (built, 0.3.2).
+the CONTRACT-024 amendment for streamed tool calls; Tether CONTRACT-001, CONTRACT-002, CONTRACT-003 (built, 0.3.2).
 
 ## Problem
 
@@ -57,8 +57,8 @@ We will run every Quoin agent turn on Tether, through `batten.tether` (batten AD
 `batten.agent/1` in CONTRACT-033).
 
 1. Quoin builds no loop, turn lock, journal or approval state.
-2. Quoin reaches Tether only through batten: model calls through `batten.model/2`
-   (CONTRACT-031), tools as batten operations (CONTRACT-032), sessions through CONTRACT-033,
+2. Quoin reaches Tether only through batten: model calls through a batten model alias (CONTRACT-024 amendment)
+   (the CONTRACT-024 amendment), tools as batten operations (CONTRACT-032), sessions through CONTRACT-033,
    workflow declarations as CONTRACT-033 agent workflow declarations. Quoin imports Tether directly only for a
    policy value hook the binding does not expose (for example a `ResultGuard` rule list), and a
    record names each such import.
@@ -72,7 +72,7 @@ We will run every Quoin agent turn on Tether, through `batten.tether` (batten AD
 
 ### Over a batten-native loop
 About 15-20 more engineer-days (a turn lease and event store as a batten ADR-021 component, plus
-CONTRACT-043 and CONTRACT-044), and it contradicts batten's architecture (plan B.4, risk 1).
+BFR-08 and no batten record (not requested)), and it contradicts batten's architecture (plan B.4, risk 1).
 
 ### Over keeping praxis's loop as a Quoin library
 It keeps the duplicate the owner asked to retire (OR-4) and leaves model, tool and audit paths
@@ -93,7 +93,7 @@ budget and audit path per host.
   CONTRACT-033 and must be re-run against Quoin's evals.
 
 **Drift signals to watch**: a Quoin module holding a turn lock or step counter; a model call that
-bypasses `batten.model/2`; a tool that is not an operation or MCP tool.
+bypasses the batten model alias; a tool that is not an operation or MCP tool.
 
 ## Assumptions
 

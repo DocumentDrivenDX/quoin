@@ -85,7 +85,7 @@ documents carry client-specific text.
 - No industry-specific workflows, vocabulary or examples in Quoin itself; a deployment adds
   its own (OR-7).
 - No general-purpose chat product; batten examples serve that.
-- No runtime plug-in admission until batten ADR-025 is decided (open question).
+- No runtime plug-in admission until batten feature request BFR-09 is decided (open question).
 
 ## Users and Scope
 
@@ -342,8 +342,8 @@ contiguous per feature.
 ### Subsystem: Company research
 
 - **FR-72** — Web tools are offered only after the person confirms the research subject.
-- **FR-73** — No outgoing query or fetched URL contains a withheld term; the check runs in the
-  application's `authorize` hook.
+- **FR-73** — No outgoing query or fetched URL contains a withheld term; each web operation
+  checks its validated query and URL before any egress call.
 - **FR-74** — Every statement in the brief cites an archived source with a verbatim excerpt
   that a deterministic check finds in that source.
 - **FR-75** — Drafting happens in a state with no web tools, so the draft quotes only archived
@@ -427,7 +427,7 @@ contiguous per feature.
 |-------------|----------|-------|-----------------|
 | P0-1 | Reload mid-turn | A scripted turn streaming on a session; the page reloads | Turn completes from follow; no duplicated text |
 | P0-1 | Concurrent turn | Two turns posted to one session | One proceeds; the other is refused |
-| P0-2 | Excluded engagement | A team member excluded from one engagement reads a document on it | Typed `exclusion` denial; direct read returns no rows |
+| P0-2 | Excluded engagement | A team member excluded from one engagement reads a document on it | `not_entitled` on `Host.invoke` (hidden, as if absent); direct read returns no rows |
 | P0-2 | Source down | Entitlement provider raises | `entitlement_unavailable`; no table query runs |
 | P0-3 | Ungranted operation | Operation with no grant under required grants | Denied with a typed reason |
 | P0-4 | Audit content | A turn that reads a document | Record has tool, engagement, decision; no document text |
@@ -444,7 +444,7 @@ contiguous per feature.
 - **APIs**: batten operations transport and the batten agent-session route (batten
   CONTRACT-033, Proposed).
 - **Platform Targets**: batten local host; batten `embedded` profile on Databricks
-  Apps (batten CONTRACT-040, Proposed).
+  Apps (batten ROADMAP (generic host profiles, `embedded`)).
 
 These record the plan; ADR-001, ADR-002 and ADR-005 carry the rationale.
 
@@ -458,8 +458,9 @@ These record the plan; ADR-001, ADR-002 and ADR-005 carry the rationale.
 
 ### Assumptions
 
-- batten records ADR-022–030 and CONTRACT-031–045 named in the plan are accepted
-  substantially as proposed; none is written yet.
+- batten accepts the records merged in batten PR 78 (ADR-022, CONTRACT-032, CONTRACT-033, the
+  CONTRACT-024 amendment) substantially as proposed, and adopts the batten feature requests
+  BFR-01 to BFR-11 that Quoin files (architecture, Batten dependency register).
 - UMF's `related` row rule works on batten's PostgreSQL binding (prototype M1).
 - Tether 0.3.2 integrates through `batten.tether` with small or no Tether changes.
 
@@ -487,10 +488,9 @@ These record the plan; ADR-001, ADR-002 and ADR-005 carry the rationale.
 Owner decisions from the plan, section C, items 3–13, plus two more. The owner,
 Erik LaBianca, answers each.
 
-- [ ] Entitlement altitude. batten PR 78 did not adopt a resource-entitlement port
-  (CONTRACT-035); domain authorization is the application's, through the CONTRACT-033
-  `authorize` hook and row policies. Confirm that Quoin's entitlement provider lives behind that
-  hook. — blocks FEAT-002 design.
+- [x] Entitlement altitude: a batten concept (owner, 2026-12-14). Quoin consumes batten's
+  resource authorization port (feature request BFR-01) and supplies policy data. — FEAT-002
+  enforcement waits on BFR-01.
 - [ ] Clock ownership on Databricks: may a batten host run a leased `host` schedule
   driver, superseding batten ADR-018 decision 2? — blocks FEAT-015 on Databricks.
 - [ ] Should the host admit any verified workspace person with a default role, and
@@ -501,13 +501,13 @@ Erik LaBianca, answers each.
   batten schemas use the provisioning identity? — blocks FEAT-018.
 - [x] Agent workflow declaration: batten CONTRACT-033 (Proposed, merged in batten PR 78)
   declares agents with workflow states, separate from UMF record workflows (ADR-020).
-- [ ] Does runtime code admission (batten ADR-025) survive; does the personal wheel
+- [ ] Does runtime code admission (batten feature request BFR-09) survive; does the personal wheel
   tier belong in batten? — blocks FEAT-006 and FEAT-008 runtime install.
 - [ ] Does the UMF emitter move upstream, and who owns the lift? — blocks FEAT-010
   convergence.
 - [ ] Frame envelope: rename and keep praxis's version 1, or start a new version? —
   blocks FEAT-017 frames.
-- [ ] Is batten CONTRACT-044 a realtime sibling or a log mode of messaging channels?
+- [ ] Is no batten record (not requested; Tether follow covers turns) a realtime sibling or a log mode of messaging channels?
   — blocks non-agent follow in FEAT-017.
 - [ ] Does document parsing (and later Delta plus Vector Search) become a batten
   Databricks provider or stay Quoin corpus code? — blocks FEAT-011.
@@ -519,7 +519,11 @@ Erik LaBianca, answers each.
 
 - The prototype milestone M8 passes in Quoin's CI on batten wheels: the ported
   `engagement-qa` eval cases pass on the double (one `needs_model` case manual),
-  `exclusion` is typed from the port while the direct read returns nothing, a person
+  a document of another engagement is refused `x.batten.denied` (audit `outside_scope`) in a
+  pinned session, a direct read hides only an individually denied document,
+  an excluded person gets `not_entitled` on `Host.invoke` while the direct read returns nothing,
+  `annotate_document` (action `write`) under a `write`-only deny on a readable document returns
+  `excluded`, a person
   cannot read another person's session, and the Playwright flow streams an answer.
 - SD-001 assigns every praxis capability an owner and direction.
 - No Quoin module implements a mechanism listed as batten's or Tether's in ADR-003.

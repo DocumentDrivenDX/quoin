@@ -56,8 +56,8 @@ sees every job's history and the limits that applied.
 ## Ownership
 
 - **batten mechanism**: leased and retried runs with heartbeat, progress, subject
-  dedupe and transactional enqueue (batten ADR-026, Proposed); schedule record with
-  `platform` and `host` drivers and `acting_for` principals (batten ADR-027, Proposed);
+  dedupe and transactional enqueue (batten feature request BFR-03); schedule record with
+  `platform` and `host` drivers and `acting_for` principals (batten feature request BFR-03);
   operator ceilings and breaker.
 - **Tether mechanism**: none.
 - **Quoin policy and content**: who may be acted for, the firing re-check policy,
@@ -100,7 +100,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-003, FEAT-004.
-- **External**: batten ADR-026, ADR-027 (Proposed); batten CONTRACT-020, CONTRACT-021.
+- **External**: batten feature request BFR-03, BFR-03; batten CONTRACT-020, CONTRACT-021.
 
 ## Out of Scope
 

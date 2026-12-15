@@ -26,8 +26,10 @@ ddx:
 
 **Status**: Proposed. Design only; nothing is built.
 
-Depends on: batten ADR-028, ADR-021, CONTRACT-033, CONTRACT-040 schema coexistence rules
-(Proposed); Tether CONTRACT-003 (built).
+Depends on: batten feature request BFR-02 (row-rule qualification); batten ADR-021 and
+CONTRACT-033 (Proposed); batten ROADMAP (generic host profiles, `embedded`) for Stage 3 schema
+coexistence; Tether CONTRACT-003 (built). The decision itself is Quoin code over batten tables:
+batten did not adopt a record on application conversational state.
 
 ## Problem
 
@@ -43,7 +45,7 @@ tests only `owner`, `any` and `deny`.
 ## Decision
 
 1. **Domain state is UMF records in Quoin's application schema**: `Person`, `Engagement`,
-   `EngagementGrant`, `Exclusion`, `EngagementAccess`, `Document`, `Session` (owner, workflow, engagement
+   `EngagementGrant`, `Exclusion`, `EngagementAccess`, `DocumentAccess`, `Document`, `Session` (owner, workflow, engagement
    set once), artifacts, annotations, per-person rate windows. Open shapes use `jsonb`. Row rules:
    `owner`, `via` for child records, `related` for engagement-scoped records (ADR-006). Writes are
    declared operations with idempotent keys.
@@ -52,8 +54,8 @@ tests only `owner`, `any` and `deny`.
    under batten ADR-021. Quoin's `Session` record holds the reference; Quoin reads turn history
    through `batten.agent/1`, never by SQL.
 3. **Raw SQL is an interim only**: in Stage 3 embedded mode, praxis's existing tables may coexist
-   under CONTRACT-040's rules while they move to records. No new raw table is added.
-4. **Prove the rules first**: batten ADR-028's rule matrix must pass before Quoin relies on
+   under the `embedded` host profile's schema rules (batten ROADMAP) while they move to records. No new raw table is added.
+4. **Prove the rules first**: the rule matrix requested in BFR-02 must pass before Quoin relies on
    `related`, `via` or `jsonb`.
 
 ## Why We Chose This
@@ -79,12 +81,12 @@ Reading messages for search or export needs the agent capability, not a join.
 
 ## Open questions
 
-- Messages: batten ADR-028 decision 1 lists messages as application records, while the plan's
-  data model keeps message state in Tether's journal and Tether ADR-018 makes the journal the
-  conversation's authority. Which holds the message a person reads back?
+- Messages: the plan's draft batten record on conversational state listed messages as application
+  records, while Tether ADR-018 makes the journal the conversation's authority. batten did not
+  adopt that record. Quoin's choice: the journal holds the message a person reads back; confirm.
 - Migrations (plan C.7): does Quoin migrate its interim schema at startup in Stage 3?
 
 ## Sources
 
 - batten docs/helix/plan-praxis-on-batten.md (draft): "What changed" item 2, A.2 table 4, B.1.
-- batten ADR-028 (Proposed); Tether ADR-018.
+- batten feature request BFR-02 (architecture, Batten dependency register); Tether ADR-018.

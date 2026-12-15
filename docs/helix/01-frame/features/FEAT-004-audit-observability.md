@@ -55,7 +55,7 @@ runs nightly and lists no gaps. When the export path fails, readiness says so.
 ## Ownership
 
 - **batten mechanism**: audit export, trace-context propagation, app attribute slots
-  and denial capture (batten CONTRACT-036, Proposed); browser OTLP relay.
+  and denial capture (batten feature request BFR-04); browser OTLP relay.
 - **Tether mechanism**: correlation ids and attempt records.
 - **Quoin policy and content**: which events are audited and with which attributes
   (engagement, workflow version, persona kind); the completeness check; the gateway
@@ -110,7 +110,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-003, FEAT-005, FEAT-018.
-- **External**: batten CONTRACT-036 (Proposed); the gateway's collector on Databricks.
+- **External**: batten feature request BFR-04; the gateway's collector on Databricks.
 
 ## Out of Scope
 

@@ -91,7 +91,7 @@ If the person reopens the subject, `subject_confirmed` turns false and the sessi
   egress for web and filings lookups; object storage for archived sources.
 - **Tether mechanism**: engine, approvals, provider hooks.
 - **Quoin policy and content**: the research subject and source records, the facts, the
-  tracks and prompts, the withheld-term rule (in the application's `authorize` hook), the
+  tracks and prompts, the withheld-term check (in each web operation, on its validated arguments, before egress), the
   citation check and the brief layout.
 
 ## Requirements
@@ -99,8 +99,11 @@ If the person reopens the subject, `subject_confirmed` turns false and the sessi
 - **RES-01**: Web tools (`web_search`, `fetch_page`, `site_map`, `public_filings`) must be
   offered only after the person confirms the subject; a call before that is refused
   `state_tool_not_offered`. (FR-72)
-- **RES-02**: No outgoing query or fetched URL may contain a withheld term; the check runs in
-  the application's `authorize` hook and refuses with a typed reason. (FR-73)
+- **RES-02**: No outgoing query or fetched URL may contain a withheld term. Each web operation
+  (`web_search`, `fetch_page`, `site_map`, `public_filings`) checks its arguments after CONTRACT-032
+  schema validation and before any egress call, against the subject's withheld terms read from
+  the record, and refuses with the typed outcome `withheld_term`; no request leaves the host.
+  The CONTRACT-033 `authorize` hook is not used for this: it does not see tool arguments. (FR-73)
 - **RES-03**: Every statement in the brief must cite an archived source and a verbatim excerpt
   that `verify_citations` finds in that source. (FR-74)
 - **RES-04**: Drafting must happen in a state that offers no web tools, so the draft can quote
@@ -111,8 +114,8 @@ If the person reopens the subject, `subject_confirmed` turns false and the sessi
 
 ### Non-Functional Requirements
 
-- **Security**: The withheld-term check and the state check run at dispatch, not only in the
-  prompt.
+- **Security**: The state check runs at dispatch (`before_call`) and the withheld-term check runs
+  in the operation before egress; neither relies on the prompt.
 - **Audit**: Each state change and refusal is audited without query or page text (FEAT-004).
 
 ## User Stories
@@ -124,7 +127,8 @@ None yet.
 - In `scope`, a scripted `web_search` call is refused `state_tool_not_offered` and no egress
   happens.
 - After confirmation, the next step offers the web tools and the prompt section changes.
-- A query containing a withheld term is refused with a typed reason.
+- A `web_search` whose validated query contains a withheld term, and a `fetch_page` whose URL
+  contains one, are refused `withheld_term`, and the egress double records no request.
 - A draft statement whose excerpt is not in its source fails `verify_citations`.
 - Reopening the subject returns the session to `scope`.
 

@@ -58,8 +58,8 @@ operation nobody granted is refused with a typed reason.
 ## Ownership
 
 - **batten mechanism**: request gate, token verification, token vault, group admission
-  and default role, deny by default (batten ADR-024, Proposed), delegated person
-  credentials (batten CONTRACT-037, Proposed), ledger and secrets (exist).
+  and default role, deny by default (batten ROADMAP (deny by default, group admission)), delegated person
+  credentials (batten feature request BFR-05), ledger and secrets (exist).
 - **Tether mechanism**: none.
 - **Quoin policy and content**: persona tables, kinds, picker, identity map, staff-directory
   link, admin UI (ADR-009).
@@ -115,7 +115,7 @@ None yet.
 ## Dependencies
 
 - **Other features**: FEAT-004, FEAT-017 (admin UI).
-- **External**: batten ADR-024, CONTRACT-037 (Proposed); batten identity (exists).
+- **External**: batten ROADMAP (deny by default, group admission), BFR-05; batten identity (exists).
 
 ## Out of Scope
 

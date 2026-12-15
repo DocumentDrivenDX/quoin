@@ -24,7 +24,7 @@ ddx:
 
 **Status**: Proposed. Design only; nothing is built.
 
-Depends on: batten ADR-024 (group admission, Proposed); batten roster roles and `groupRoles`
+Depends on: batten ROADMAP (group admission); batten roster roles and `groupRoles`
 (exist).
 
 ## Problem
@@ -76,4 +76,4 @@ persona id alone.
 
 - batten docs/helix/plan-praxis-on-batten.md (draft): A.2 table 2 ("Persona"), A.6.
 - praxis-harness origin/main 9ac842eb,
-  `docs/helix/02-design/adr/ADR-029-a-praxis-persona-is-separate-from-the-databricks-login.md`.
+  `docs/helix/02-design/adr/BFR-10-a-praxis-persona-is-separate-from-the-databricks-login.md`.
