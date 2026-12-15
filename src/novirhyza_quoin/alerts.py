@@ -8,6 +8,7 @@ it took the message, the record stays `unsure` and nothing sends it again.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 
@@ -40,6 +41,7 @@ TABLE_COMMANDS = (
     "claim_alert",
     "settle_alert",
     "list_waiting_alerts",
+    "list_alerts",
 )
 
 
@@ -120,6 +122,13 @@ async def send(
                 al_id=alert,
                 al_state=state,
             )
+
+
+async def counts(records: Records, call: OperationCall, watch: str) -> dict[str, int]:
+    """How many of a watch's alerts are in each state, since it began."""
+    found = await records.every(call, "list_alerts", al_watch=watch)
+    held = Counter(row["al_state"] for row in found.rows)
+    return {state: held[state] for state in STATES}
 
 
 async def _deliver(

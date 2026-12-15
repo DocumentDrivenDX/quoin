@@ -43,8 +43,12 @@ To try company research, choose "Research a company" and ask: `Research Example 
 (example-industries.example), a private company.` It reads fabricated pages, and nothing leaves the
 machine.
 
-Confirmed topic watches run by themselves while the server runs, at 06:00 UTC. To run them once now,
+To try a topic watch, choose "Watch a topic", start it, and ask: `Watch for warehouse:
+https://shelf-trade.example/news.xml`. Then confirm the draft.
+
+Confirmed watches run by themselves while the server runs, at 06:00 UTC. To run them once now,
 as a platform's scheduler would, stop the server and use `uv run python -m novirhyza_quoin daily`.
+It prints the alerts it would send.
 
 ## Checks
 

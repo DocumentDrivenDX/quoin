@@ -391,6 +391,15 @@
      "extensions": {}
     },
     {
+     "id": "wat_session",
+     "name": "wat_session",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
      "id": "wat_withheld",
      "name": "wat_withheld",
      "kind": "field",
@@ -1150,6 +1159,10 @@
       {
        "module": "quoin",
        "element": "wat_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "wat_session"
       },
       {
        "module": "quoin",
@@ -2452,6 +2465,16 @@
           "element": "wat_owner"
          },
          "name": "wat_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "wat_session"
+         },
+         "name": "wat_session",
          "nativeType": {
           "kind": "text"
          }
@@ -5209,6 +5232,13 @@
          }
         },
         {
+         "id": "wat_session",
+         "field": {
+          "module": "quoin",
+          "element": "wat_session"
+         }
+        },
+        {
          "id": "wat_withheld",
          "field": {
           "module": "quoin",
@@ -5281,6 +5311,16 @@
           },
           "value": {
            "kind": "currentPrincipal"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_session"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "wat_session"
           }
          },
          {
@@ -5365,6 +5405,10 @@
          },
          {
           "module": "quoin",
+          "element": "wat_session"
+         },
+         {
+          "module": "quoin",
           "element": "wat_withheld"
          },
          {
@@ -5423,6 +5467,10 @@
          },
          {
           "module": "quoin",
+          "element": "wat_session"
+         },
+         {
+          "module": "quoin",
           "element": "wat_withheld"
          },
          {
@@ -5464,6 +5512,50 @@
         "orderBy": [],
         "result": "optional",
         "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_watches",
+       "parameters": [],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "watches",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "wat_id"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_session"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_topics"
+         },
+         {
+          "module": "quoin",
+          "element": "wat_status"
+         }
+        ],
+        "where": {
+         "op": "all"
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "wat_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
        }
       },
       {

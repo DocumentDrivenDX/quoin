@@ -1,24 +1,12 @@
 // The research panel: confirm the company, see its sources, read the brief.
 // The assistant cannot confirm a company; only this form asks for it, as the person signed in.
+import {changing, element, entry, lines, outside, type Page, type Panel} from './panel';
 
 type Subject = {id: string; name: string; website: string; kind: string; confirmed: boolean; withheld_terms: string[]};
 type Source = {id: string; track: string; url: string; title: string; archived_on: string};
 type Progress = {subject: Subject | null; sources: Source[]; draft: string | null};
 
-export type Page = {
-  operation: (name: string, inputs: Record<string, unknown>, change?: boolean) => Promise<Record<string, unknown>>;
-  current: () => number; // changes when the page moves to another person or session
-  attempt: (work: () => Promise<void>) => Promise<void>;
-  tell: (text: string) => Promise<void>; // send the assistant a message
-};
-
 const VERSIONS = ['internal', 'shareable'] as const;
-
-function element<T extends HTMLElement>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`missing ${selector}`);
-  return found;
-}
 
 const panel = element('#research');
 const form = element<HTMLFormElement>('#confirm');
@@ -27,8 +15,8 @@ const confirmed = element('#confirmed');
 const brief = element('#brief');
 const buttons = [...panel.querySelectorAll('button')];
 
-export class Research {
-  subject: Subject | null = null; // the confirmed one
+export class Research implements Panel {
+  private subject: Subject | null = null; // the confirmed one
   private proposed: string | null = null; // the one the form is about
   private session = '';
   private asked = 0; // only the newest reading of the records is shown
@@ -36,9 +24,9 @@ export class Research {
   constructor(private readonly page: Page) {
     form.addEventListener('submit', event => {
       event.preventDefault();
-      void page.attempt(() => this.changing(() => this.confirm()));
+      void page.attempt(() => changing(page, this, () => this.confirm()));
     });
-    element('#reopen').addEventListener('click', () => void page.attempt(() => this.changing(() => this.reopen())));
+    element('#reopen').addEventListener('click', () => void page.attempt(() => changing(page, this, () => this.reopen())));
     for (const version of VERSIONS) {
       element(`#${version}`).addEventListener('click', () => void page.attempt(() => this.open(version)));
     }
@@ -54,7 +42,10 @@ export class Research {
     this.close();
   }
 
-  // Nothing here may change while the assistant works.
+  about(): {id: string; title: string} | null {
+    return this.subject && {id: this.subject.id, title: this.subject.name};
+  }
+
   busy(running: boolean): void {
     for (const button of buttons) button.disabled = running;
   }
@@ -92,16 +83,9 @@ export class Research {
     element('#kept-inside').textContent = subject.withheld_terms.length
       ? `Kept out of searches: ${subject.withheld_terms.join(', ')}`
       : 'No terms are kept out of searches.';
-    element('#sources').replaceChildren(...progress.sources.map(source => {
-      const link = document.createElement('a');
-      link.href = source.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = source.title;
-      const item = document.createElement('li');
-      item.append(link, ` (${source.track.replace('_', ' ')}, archived ${source.archived_on})`);
-      return item;
-    }));
+    element('#sources').replaceChildren(...progress.sources.map(source => entry(
+      outside(source.url, source.title), ` (${source.track.replace('_', ' ')}, archived ${source.archived_on})`,
+    )));
     element('#versions').hidden = !progress.draft;
     this.close(); // a newer draft may have replaced the one shown
   }
@@ -114,22 +98,10 @@ export class Research {
     link.removeAttribute('href');
   }
 
-  // One change at a time. A failed one leaves the buttons usable.
-  private async changing(change: () => Promise<void>): Promise<void> {
-    const view = this.page.current();
-    this.busy(true);
-    try {
-      await change();
-    } catch (error) {
-      if (view === this.page.current()) this.busy(false);
-      throw error;
-    }
-  }
-
   private async confirm(): Promise<void> {
     const [view, session, subject] = [this.page.current(), this.session, this.proposed];
     if (!subject) return;
-    const withheld = terms.value.split('\n').map(term => term.trim()).filter(Boolean);
+    const withheld = lines(terms.value);
     await this.page.operation('confirm_subject', {session_id: session, subject_id: subject, withheld_terms: withheld}, true);
     if (view !== this.page.current()) return;
     await this.refresh(session, subject);

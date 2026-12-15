@@ -144,11 +144,14 @@ Choices made on the local prototype, smaller than the text above or not stated t
   it there; the sources left show as not attempted.
 - **An alert is claimed before it is sent**, as one record for each recipient and item version. When a
   run is cut off in between, or the provider does not say whether it took the message, the alert
-  stays `unsure`, is never sent again, and is counted beside the coverage. So a provider that is
-  down loses alerts, not findings: WAT-04 asks for at most one, and batten cannot tell the two
-  cases apart. An alert held back by the channel's ceiling waits for the next run.
+  stays `unsure` and is never sent again. So a provider that is down loses alerts, not findings:
+  WAT-04 asks for at most one, and batten cannot tell the two cases apart. The owner sees the number
+  of such alerts on the page, and each run of the watch ends in the audit log with it
+  (`alerts_unsure:2`, the watch's total so far). An alert held back by the channel's ceiling waits for the next run.
 - **An alert carries the title, the evidence and the address of the item**, and not the topics or the
   withheld terms. A recipient who was taken off the watch, or is no longer active, is not told.
+- **The page asks for the terms to keep inside first**, and takes no message for the assistant until
+  the watch is started. It lists a person's watches, so one is found again after other work.
 - Findings are for the watch's owner only. A recipient who is not the owner gets alerts, not the
   findings view.
 

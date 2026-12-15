@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 from batten.notify import NotifyError
+from turns import frames
 from watches import FEED, revised, rows, running
 
+from novirhyza_quoin.collect import JOB
 from novirhyza_quoin.host import run_watches
 from novirhyza_quoin.recorded import FEEDS
 
@@ -82,6 +84,15 @@ async def test_an_alert_that_may_have_been_sent_is_not_sent_again(
     await run_watches(quoin.host, "daily")
     assert told(quoin) == {}
     assert await alerts(quoin, watch) == {"unsure": 1}
+    # Both runs say so in the audit log, so it stays in sight.
+    ended = [
+        (f["status"], f["code"])
+        for f in frames(quoin)
+        if f["operation"] == JOB
+        and f.get("attributes") == {"watch": watch}
+        and f["status"] != "started"
+    ]
+    assert ended == [("succeeded", "alerts_unsure:1")] * 2
 
 
 async def test_an_alert_that_was_held_back_goes_out_later(

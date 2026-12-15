@@ -98,6 +98,7 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         (
             "wat_id",
             "wat_owner",
+            "wat_session",
             "wat_withheld",
             "wat_topics",
             "wat_sources",
@@ -445,6 +446,11 @@ def _commands() -> list[dict[str, object]]:
         _read("list_drafts", "Draft", ("dr_id", "dr_key"), "dr_subject"),
         _add("add_watch", "Watch", "wat_owner"),
         _read("get_watch", "Watch", RECORDS["Watch"][1], "wat_id", one=True),
+        _read(
+            "list_watches",
+            "Watch",
+            ("wat_id", "wat_session", "wat_topics", "wat_status"),
+        ),
         # Any change is a new draft for the owner to confirm.
         _update(
             "change_watch",

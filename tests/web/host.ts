@@ -47,6 +47,13 @@ export class Host {
     });
   }
 
+  // One firing of a schedule, by the command a platform's scheduler would call. The server is stopped.
+  scheduled(cadence: string): string {
+    const run = spawnSync(PYTHON, [...MODULE, cadence, '--data', this.data], {encoding: 'utf8'});
+    if (run.status !== 0) throw new Error(run.stderr);
+    return run.stdout;
+  }
+
   recorded(): string {
     return ['audit.jsonl', 'spans.jsonl'].map(name => readFileSync(join(this.data, name), 'utf8')).join('');
   }

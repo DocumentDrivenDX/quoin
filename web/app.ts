@@ -1,7 +1,9 @@
-// Quoin's page: ask about an engagement's documents or research a company, and follow the answer.
+// Quoin's page: ask about an engagement's documents, research a company or watch a topic.
 // It decides no access. The host answers every request as the person signed in.
 
+import {element, entry, type Panel} from './panel';
 import {Research} from './research';
+import {Watching, type Mine} from './watch';
 
 type Actor = {id: string; name: string};
 type Engagement = {id: string; title: string};
@@ -16,7 +18,9 @@ type Entry = {kind: string; index: number | string};
 
 const API = new URL('../api/', import.meta.url).href;
 const AGENT = 'engagement-qa';
-const RESEARCH: Engagement = {id: 'company-research', title: 'Company research'}; // in place of an engagement
+// Workflows that work on something of their own in place of an engagement.
+const RESEARCH: Engagement = {id: 'company-research', title: 'Company research'};
+const WATCH: Engagement = {id: 'topic-watch', title: 'Topic watch'};
 const ENDINGS: Record<string, string> = {
   step_limit: 'The assistant stopped: it took too many steps. Ask a narrower question.',
   cancelled: 'The answer was stopped.',
@@ -25,14 +29,10 @@ const ENDINGS: Record<string, string> = {
 // What to say when the host refuses one of these.
 const REFUSALS: Record<string, string> = {
   confirm_subject: 'That cannot be confirmed. Check the terms: none may be part of the company’s own name or website.',
+  start_watch: 'The watch could not be started. Check the terms.',
+  confirm_watch: 'The watch changed after you read it. This is how it is now.',
   render_brief: 'The brief cannot be shown. A quotation in the newest draft may not be in its source.',
 };
-
-function element<T extends HTMLElement>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`missing ${selector}`);
-  return found;
-}
 
 const person = element<HTMLSelectElement>('#person');
 const notice = element('#notice');
@@ -58,7 +58,9 @@ let queue = Promise.resolve(); // events are applied one at a time, in order
 // The text of each model attempt while it streams, until the history holds the message.
 const replies = new Map<string, string>();
 let proposed: string | null = null; // the last company the assistant proposed here
-const research = new Research({operation, current: () => view, attempt, tell});
+const page = {operation, current: () => view, attempt, tell};
+const panels = new Map<Engagement, Panel>([[RESEARCH, new Research(page)], [WATCH, new Watching(page)]]);
+const panel = (): Panel | undefined => engagement ? panels.get(engagement) : undefined;
 
 const remembered = (): string => `quoin.session.${actor?.id ?? ''}`;
 
@@ -75,8 +77,14 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
     headers: {'content-type': 'application/json', ...(actor ? {'x-batten-actor': actor.id} : {})},
     ...(body === undefined ? {} : {body: JSON.stringify(body)}),
   });
-  if (response.status === 409) throw new Error('Someone else is now signed in here, or an answer is still running. Reload the page.');
+  // An operation's own refusal may have this status too. It says which record is in the way.
+  if (response.status === 409 && !(await refused(response.clone()))) throw new Error('Someone else is now signed in here, or an answer is still running. Reload the page.');
   return response;
+}
+
+async function refused(response: Response): Promise<boolean> {
+  const body: {status?: string} | null = await response.json().catch(() => null);
+  return body?.status === 'precondition_failed';
 }
 
 async function operation(name: string, inputs: Record<string, unknown>, change = false): Promise<Record<string, unknown>> {
@@ -107,6 +115,11 @@ function toolRow(call: Call, result: Message | undefined): HTMLLIElement {
     read_source: 'Reading an archived source',
     save_brief_draft: 'Saving a draft of the brief',
     verify_citations: 'Checking every quotation against its source',
+    preview_sources: 'Looking at what the sources hold now',
+    draft_watch: 'Saving a draft of the watch',
+    list_findings: 'Listing what the watch found',
+    read_finding: 'Reading a finding',
+    pause_watch: 'Pausing the watch',
     render_brief: `Preparing the ${given('version')} brief`,
     list_engagements: 'Listing your engagements', list_documents: `Listing the documents of ${subject}`, search_documents: `Searching ${subject} for “${String(call.arguments['text'] ?? '')}”`, read_document: `Reading ${subject}`,
   }[call.name] ?? call.name;
@@ -193,8 +206,8 @@ async function status(summary: Summary, seq: number): Promise<void> {
   applied = seq;
   const mine = view;
   const running = summary.status === 'running';
-  send.disabled = running;
-  research.busy(running);
+  send.disabled = true; // until the records below say what a message is about
+  panel()?.busy(running);
   resume.hidden = summary.status !== 'interrupted';
   if (running) {
     turn = summary.active_turn_id ?? turn;
@@ -207,8 +220,9 @@ async function status(summary: Summary, seq: number): Promise<void> {
   if (mine !== view) return;
   replies.clear();
   stream();
-  if (session && engagement === RESEARCH) await research.refresh(session, proposed);
+  if (session) await panel()?.refresh(session, proposed);
   if (mine !== view) return;
+  send.disabled = false;
   working.textContent = ended ? 'The answer is complete.' : '';
   if (summary.status === 'interrupted') working.textContent = 'The answer was interrupted.';
   else if (ended) await ending(ended);
@@ -260,7 +274,7 @@ function clear(): void {
   events?.close();
   events = null;
   session = engagement = turn = answered = proposed = null;
-  research.clear();
+  for (const each of panels.values()) each.clear();
   applied = 0;
   drawn = -1;
   replies.clear();
@@ -270,6 +284,7 @@ function clear(): void {
   working.textContent = '';
   element('#talk-heading').textContent = '';
   element('#engagements').replaceChildren();
+  element('#watches').replaceChildren();
   element('#none').hidden = true;
   resume.hidden = talk.hidden = choose.hidden = true;
   send.disabled = false;
@@ -288,7 +303,7 @@ async function show(id: string | null, held: Engagement | null): Promise<void> {
   }
   session = id;
   engagement = held;
-  localStorage.setItem(remembered(), held === RESEARCH ? `${RESEARCH.id}:${id}` : id);
+  localStorage.setItem(remembered(), panels.has(held) ? `${held.id}:${id}` : id);
   element('#talk-heading').textContent = held.title;
   talk.hidden = false;
   send.disabled = true;
@@ -306,29 +321,33 @@ async function show(id: string | null, held: Engagement | null): Promise<void> {
 async function list(): Promise<void> {
   const mine = view;
   const found = (await operation('list_engagements', {}))['engagements'] as Engagement[];
+  const watches = (await operation('list_watches', {}))['watches'] as Mine[];
   if (mine !== view) return;
   element('#none').hidden = found.length > 0;
-  element('#engagements').replaceChildren(...found.map(item => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'secondary';
-    button.textContent = item.title;
-    button.addEventListener('click', () => void attempt(() => begin(item)));
-    const entry = document.createElement('li');
-    entry.append(button);
-    return entry;
-  }));
+  element('#engagements').replaceChildren(...found.map(item => choice(item.title, () => begin(item))));
+  element('#watches').replaceChildren(...watches.map(item => choice(
+    `${item.topics.join(', ') || 'A watch with no topic yet'} (${item.status})`, () => show(item.session_id, WATCH),
+  )));
+}
+
+function choice(text: string, work: () => Promise<void>): HTMLLIElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = text;
+  button.addEventListener('click', () => void attempt(work));
+  return entry(button);
 }
 
 async function begin(item: Engagement): Promise<void> {
   const mine = view;
-  const created = await request('POST', 'agent/sessions', {request_id: crypto.randomUUID(), spec: item === RESEARCH ? RESEARCH.id : AGENT});
+  const created = await request('POST', 'agent/sessions', {request_id: crypto.randomUUID(), spec: panels.has(item) ? item.id : AGENT});
   if (created.status !== 201) throw new Error('A conversation could not be started.');
   const id: string = (await created.json()).id;
-  if (item !== RESEARCH) await operation('hold_engagement', {session_id: id, engagement_id: item.id}, true);
+  if (!panels.has(item)) await operation('hold_engagement', {session_id: id, engagement_id: item.id}, true);
   if (mine !== view) return;
   await show(id, item);
-  question.focus();
+  if (!question.form?.hidden) question.focus();
 }
 
 async function ask(): Promise<void> {
@@ -341,11 +360,12 @@ async function ask(): Promise<void> {
   if (mine === view) question.value = '';
 }
 
-// The model is not told which engagement or company the session holds, so the message names it,
+// The model is not told which engagement, company or watch the session holds, so the message names it,
 // in plain sight.
 async function tell(said: string): Promise<void> {
   const mine = view;
-  const about = engagement === RESEARCH ? research.subject && {id: research.subject.id, title: research.subject.name} : engagement;
+  const own = panel();
+  const about = own ? own.about() : engagement;
   const text = about ? `About ${about.title} (${about.id}): ${said}` : said;
   const response = await request('POST', `agent/sessions/${session}/turns`, {request_id: crypto.randomUUID(), text});
   if (mine === view && response.status !== 202) throw new Error('The assistant could not take that message.');
@@ -361,8 +381,9 @@ async function start(): Promise<void> {
   person.value = actor?.id ?? '';
   const known = actor && localStorage.getItem(remembered());
   if (!known) return await show(null, null);
-  const researched = known.split(`${RESEARCH.id}:`)[1];
-  if (researched) return await show(researched, RESEARCH);
+  for (const place of panels.keys()) {
+    if (known.startsWith(`${place.id}:`)) return await show(known.slice(place.id.length + 1), place);
+  }
   const held = (await operation('held_engagement', {session_id: known}))['engagement'] as Engagement | null;
   if (mine === view) await show(held && known, held);
 }
@@ -384,6 +405,7 @@ person.addEventListener('change', () => {
   });
 });
 element('#begin-research').addEventListener('click', () => void attempt(() => begin(RESEARCH)));
+element('#begin-topic').addEventListener('click', () => void attempt(() => begin(WATCH)));
 element('#leave').addEventListener('click', () => void attempt(() => show(null, null)));
 resume.addEventListener('click', () => void attempt(async () => {
   resume.hidden = true;
