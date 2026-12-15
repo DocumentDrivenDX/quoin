@@ -21,6 +21,9 @@ const AGENT = 'engagement-qa';
 // Workflows that work on something of their own in place of an engagement.
 const RESEARCH: Engagement = {id: 'company-research', title: 'Company research'};
 const WATCH: Engagement = {id: 'topic-watch', title: 'Topic watch'};
+// What this deployment has, and who says who is here: written into the page by `release.py`.
+const {signIn = 'local', workflows = ''} = document.documentElement.dataset;
+const offered = new Set(workflows.split(' '));
 const ENDINGS: Record<string, string> = {
   step_limit: 'The assistant stopped: it took too many steps. Ask a narrower question.',
   cancelled: 'The answer was stopped.',
@@ -73,8 +76,9 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   const response = await fetch(API + path, {
     method,
     cache: 'no-store',
-    // The host refuses the call when another tab has signed in as someone else.
-    headers: {'content-type': 'application/json', ...(actor ? {'x-batten-actor': actor.id} : {})},
+    // The local host refuses the call when another tab has signed in as someone else. A workspace has
+    // one person in a browser, and its host knows that person by another name than this id.
+    headers: {'content-type': 'application/json', ...(actor && signIn === 'local' ? {'x-batten-actor': actor.id} : {})},
     ...(body === undefined ? {} : {body: JSON.stringify(body)}),
   });
   // An operation's own refusal may have this status too. It says which record is in the way.
@@ -320,8 +324,8 @@ async function show(id: string | null, held: Engagement | null): Promise<void> {
 
 async function list(): Promise<void> {
   const mine = view;
-  const found = (await operation('list_engagements', {}))['engagements'] as Engagement[];
-  const watches = (await operation('list_watches', {}))['watches'] as Mine[];
+  const found = offered.has(AGENT) ? (await operation('list_engagements', {}))['engagements'] as Engagement[] : [];
+  const watches = offered.has(WATCH.id) ? (await operation('list_watches', {}))['watches'] as Mine[] : [];
   if (mine !== view) return;
   element('#none').hidden = found.length > 0;
   element('#engagements').replaceChildren(...found.map(item => choice(item.title, () => begin(item))));
@@ -378,16 +382,20 @@ async function start(): Promise<void> {
   const found: Actor | null = (await (await request('GET', 'session')).json()).actor;
   if (mine !== view) return;
   actor = found;
-  person.value = actor?.id ?? '';
+  if (signIn === 'local') person.value = actor?.id ?? '';
+  else element('#signed-in').textContent = `Signed in as ${actor?.name ?? 'nobody'}`;
   const known = actor && localStorage.getItem(remembered());
   if (!known) return await show(null, null);
   for (const place of panels.keys()) {
-    if (known.startsWith(`${place.id}:`)) return await show(known.slice(place.id.length + 1), place);
+    if (offered.has(place.id) && known.startsWith(`${place.id}:`)) return await show(known.slice(place.id.length + 1), place);
   }
   const held = (await operation('held_engagement', {session_id: known}))['engagement'] as Engagement | null;
   if (mine === view) await show(held && known, held);
 }
 
+element('#sign-in').hidden = signIn !== 'local';
+element('#signed-in').hidden = signIn === 'local';
+for (const part of document.querySelectorAll<HTMLElement>('[data-workflow]')) part.hidden = !offered.has(part.dataset.workflow ?? '');
 person.addEventListener('change', () => {
   const chosen = person.value;
   if (!chosen) {

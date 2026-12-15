@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-sign-in="local" data-workflows="engagement-qa company-research topic-watch">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,20 +20,28 @@
       <option value="guest">Guest</option>
     </select>
   </form>
+  <p id="signed-in" hidden></p>
 </header>
 <main>
   <p id="notice" role="status" hidden></p>
   <section id="choose" aria-labelledby="choose-heading" hidden>
-    <h2 id="choose-heading">Choose an engagement</h2>
-    <p id="none" hidden>You have no engagements.</p>
-    <ul id="engagements"></ul>
-    <h2>Or research a company</h2>
-    <p>The assistant looks in public sources only. You confirm the company before it starts.</p>
-    <button id="begin-research" type="button" class="secondary">Research a company</button>
-    <h2>Or watch a topic</h2>
-    <p>The assistant helps you say what to watch. It runs on a schedule once you confirm it, and tells the people you choose.</p>
-    <ul id="watches" aria-label="Your watches"></ul>
-    <button id="begin-topic" type="button" class="secondary">Watch a topic</button>
+    <h2 id="choose-heading">Choose what to work on</h2>
+    <div data-workflow="engagement-qa">
+      <h3>Ask about an engagement</h3>
+      <p id="none" hidden>You have no engagements.</p>
+      <ul id="engagements"></ul>
+    </div>
+    <div data-workflow="company-research">
+      <h3>Research a company</h3>
+      <p>The assistant looks in public sources only. You confirm the company before it starts.</p>
+      <button id="begin-research" type="button" class="secondary">Research a company</button>
+    </div>
+    <div data-workflow="topic-watch">
+      <h3>Watch a topic</h3>
+      <p>The assistant helps you say what to watch. It runs on a schedule once you confirm it, and tells the people you choose.</p>
+      <ul id="watches" aria-label="Your watches"></ul>
+      <button id="begin-topic" type="button" class="secondary">Watch a topic</button>
+    </div>
   </section>
   <section id="talk" aria-labelledby="talk-heading" hidden>
     <div class="heading">
