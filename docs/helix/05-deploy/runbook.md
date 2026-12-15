@@ -113,7 +113,8 @@ that is filled in.
 
    It writes `quoin.bab` (the model, each operation and who may call it), `capabilities.json`, the page
    with only these workflows on it, and `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
-   `--notify FILE`. **Waits** for batten PR 127: no batten host reads the operations yet.
+   `--notify FILE`. The operations are already in the bundle, so batten's `--operations` option is not
+   needed. **Waits** for batten PR 130, which reads them.
 5. Build the table migration and its binding with UMF's compiler. **Waits**: the command is written down
    when batten's install on Lakebase has run once.
 
@@ -159,8 +160,21 @@ report it to batten.
 Install `umf-migration-runtime` 0.10.20 from UMF's GitHub release `umf-v0.10.20`. Copy
 `deploy/people.example.json` to `people.json`. It gives each person of step 3 the database role of one
 of the fabricated people, and with it that person's engagements. In the example the first person
-reads one engagement, and the second is refused one of its documents. A person on the roster but
-missing here gets `unavailable` on every call.
+reads one engagement, and the second is refused one of its documents.
+
+**The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
+can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
+agree:
+
+```sh
+python3 - "$REL/identities.json" people.json <<'PY'
+import json, sys
+roster, tables = (json.load(open(name)) for name in sys.argv[1:])
+named = {one["principal"] for one in roster["identityBindings"] if one["principal"].startswith("user:")}
+for person in sorted(named ^ set(tables["people"])):
+    print("only in one file:", person)
+PY
+```
 
 ```sh
 batten-databricks tables-migrate "$SRC/quoin.bab" "$SRC/deployment" --login <app role> \
@@ -173,6 +187,17 @@ Take each hash from the reviewed files, not from the copy you are about to insta
 `head` it prints**: the next upgrade needs it, and so does a retry after a lost answer
 (`--expected-replay-head`). On Lakebase the binding must accept three functions of the platform by
 name (batten PR 125). That list is fixed at install.
+
+Then let the App's login act as the batch role. Run this once, alone, after the install; repeating it is
+safe:
+
+```sh
+batten-databricks tables-migrate "$SRC/quoin.bab" "$SRC/deployment" --login <app role> --grant-batch
+```
+
+A release that declares entitlements or batch access to tables does not start without it. Quoin's
+documents declare neither yet. Entitlements come with batten PR 132 and batch access with the
+topic watch; no install does this step for you.
 
 ### 6. Deploy the App
 
@@ -315,7 +340,9 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | Symptom | Likely cause | Check | Stop and escalate when |
 |---|---|---|---|
 | Everyone gets `denied` | Wrong roles in `identities.json`, or an old digest | The preparation script's warnings | The documents are the reviewed ones |
-| One person gets `unavailable` everywhere | On the roster, but not in the table config | The config of step 5 | They are in both |
+| One person gets `unavailable` on everything that uses a table | On the roster, but not installed | The check in step 5 | They are in both |
+| Every read by one operation is `unavailable`, or every change is `uncertain` | The App runs another version of Quoin than the bundle, so its code does not know the operation | The wheel's version and the release commit | They are the same |
+| Any other change is `uncertain` | It may have been made | Look at the record before anyone repeats it | The record does not show which |
 | One person's questions fail, others' work | No consent or no `CAN QUERY` | `/api/credentials` as that person. `unknown` there is normal | Both are in place |
 | The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
@@ -328,7 +355,7 @@ No alerts are set up. Until they are, these are the symptoms people report.
 
 1. Read the log. The host names the reason.
 2. Match it: a pending permission → step 7. A missing schema or a model that is not the release's →
-   steps 4 and 5. A digest that differs → step 3, then correct `app.yaml`.
+   steps 4 and 5. `run tables-migrate --grant-batch` → the last command of step 5. A digest that differs → step 3, then correct `app.yaml`.
 3. Do not change the deployment documents by hand. Prepare them again and review them again.
 
 Recovered when readiness says `ready` and the smoke test passes.
@@ -375,7 +402,7 @@ own records are there.
 | Operation | When | How | Verify |
 |---|---|---|---|
 | Upgrade the tables | A release changes the model | Step 5 with `--expected-head <recorded head>` in place of `--install` and its config | It prints a new head; record it |
-| Add or remove a person | The team changes | New `identities.json`, then steps 3 and 6. How the database learns of a new person after the install **waits** for batten | The person can, or can no longer, sign in |
+| Add or remove a person | The team changes | New `identities.json`, then steps 3 and 6. A new person must also be installed in the database, or their calls are `unavailable`. How that is done after the first install **waits** for batten | The person can, or can no longer, sign in |
 | Renew approvals | Before 90 days | `permissions list`, then step 7 | None pending |
 | Withdraw a permission | It is no longer wanted | `permissions revoke <id> --as user:<email> --reason "..."` | The next call that needs it is refused |
 | Look at the audit record's size | Monthly | Count the rows of `batten_store.audit_events` | Batten removes none |

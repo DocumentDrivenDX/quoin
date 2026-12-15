@@ -342,8 +342,9 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    model with batten PR 119 serves its tables and refuses a hook, a grant or a job that names an
    operation of Quoin. **This stops the deployment.** Batten PR 127 (SD-012, open) designs the answer:
    the release names the operations and their roles, and the application supplies the execution, as on
-   the local host. It also covers jobs on such a release, and lets `authorize` and `attributes` read
-   as the session's person.
+   the local host. PR 130, a draft, builds it; PR 131 lets `authorize` and `attributes` read as the
+   session's person. Jobs on such a release are not built. Batten's preparation script in PR 130
+   accepts the documents `release.py` writes for engagement-qa and company research.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.
