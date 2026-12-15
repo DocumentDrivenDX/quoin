@@ -270,6 +270,11 @@ State at batten main `ec4f6b3`, the commit `pyproject.toml` pins (2026-12-15).
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
    install.
+4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
+   declares, and an agent's model-call frames carry what the host's `attributes` hook returns. The
+   frames for an agent's tool calls, refusals and state changes carry neither (batten CONTRACT-001
+   lists this as not built). So a refusal can be traced to a session but names no engagement or
+   workflow version, and the audit-completeness test of the test plan cannot pass yet.
 
 ## Continuation Evidence
 

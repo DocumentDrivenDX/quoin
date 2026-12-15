@@ -32,10 +32,9 @@ novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten",
 novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "ec4f6b3ccd974a2eb460ce904ebe7b69491b8611", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
-# pgserver-pg18 is published as GitHub release files, not on PyPI.
-find-links = ["https://github.com/DocumentDrivenDX/pgserver/releases/expanded_assets/pg18.6-pgv0.8.6-r2"]
-# The versions batten's own CI runs against at the pinned commit.
-constraint-dependencies = ["pgserver-pg18==18.6.1", "umf-weft==0.4.59", "psycopg==3.3.7"]
+# The versions batten's own CI runs against at the pinned commit. PostgreSQL differs: batten uses
+# pgserver 18.6.1 from a GitHub release whose files can change, and PyPI's 18.7.0 has hashes.
+constraint-dependencies = ["pgserver-pg18==18.7.0", "umf-weft==0.4.59", "psycopg==3.3.7"]
 
 [tool.ruff]
 target-version = "py312"

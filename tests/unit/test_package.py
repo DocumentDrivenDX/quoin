@@ -4,9 +4,8 @@ import tomllib
 from importlib.metadata import requires, version
 from pathlib import Path
 
-PROJECT = tomllib.loads(
-    (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text()
-)
+ROOT = Path(__file__).resolve().parents[2]
+PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())
 
 
 def test_every_batten_package_comes_from_the_same_commit() -> None:
@@ -19,6 +18,16 @@ def test_every_batten_package_comes_from_the_same_commit() -> None:
     }
     (rev,) = {source["rev"] for source in sources.values()}
     assert len(rev) == 40
+
+
+def test_every_downloaded_file_is_locked_to_a_hash() -> None:
+    """uv checks a hash only when the lock file has one. Git sources are locked to a commit."""
+    for package in tomllib.loads((ROOT / "uv.lock").read_text())["package"]:
+        files = [*package.get("wheels", ()), *filter(None, [package.get("sdist")])]
+        assert all(file["hash"].startswith("sha256:") for file in files), package[
+            "name"
+        ]
+        assert files or {"git", "editable"} & set(package["source"]), package["name"]
 
 
 def test_the_installed_tether_is_the_one_batten_pins() -> None:
