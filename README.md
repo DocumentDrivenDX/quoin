@@ -12,7 +12,8 @@ Quoin is the successor to praxis-harness ("praxis 2.0"). It is a
 audit export) and Tether supplies the agent loop. Quoin supplies the domain policy and content:
 engagements, exclusions, personas, workflows, prompts and evaluation suites.
 
-**Status: design only.** Nothing is built. The design records live in
+**Status: prototype in progress.** The first workflow is being built on a local host; nothing is
+released. The design records live in
 [docs/helix](docs/helix/README.md); start with the
 [product vision](docs/helix/00-discover/product-vision.md) and the
 [implementation plan](docs/helix/04-build/implementation-plan.md).
@@ -21,9 +22,16 @@ The working distribution name is `novirhyza-quoin`; the final name is not decide
 
 ## Checks
 
+With [uv](https://docs.astral.sh/uv/) installed:
+
 ```sh
+uv sync --frozen --python 3.13
 python3 scripts/check_docs.py
+uv run scripts/check_build.py
+uv run pytest
 ```
+
+Batten's packages are not on PyPI yet, so `uv sync` builds them from one pinned commit of Batten.
 
 ## License
 

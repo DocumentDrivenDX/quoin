@@ -1,8 +1,7 @@
 # Working in Quoin
 
 Quoin is praxis 2.0: governed AI workflows for professional-services work, built as a Batten
-application with Tether as the agent loop. The repository holds design records only; there is
-no code yet.
+application with Tether as the agent loop. Code is in `src/novirhyza_quoin`, tests in `tests/`.
 
 - Design records follow HELIX under `docs/helix/` (marker `.helix.yml`). Keep `ddx` frontmatter
   (`id`, `type`, `activity`, `authoring`, `links`) intact; put status in the body
@@ -18,7 +17,10 @@ no code yet.
   workflows, vocabulary and examples out of this repository (OR-7).
 - Every feature spec traces to a praxis capability (`CAP-*` in the praxis inventory) or an owner
   requirement (`OR-*` in the PRD). Keep the parity matrix (SD-001) in step.
-- Check: `python3 scripts/check_docs.py` (links, ids, frontmatter, traceability). CI runs it.
+- Checks, all run by CI: `python3 scripts/check_docs.py` (links, ids, frontmatter, traceability),
+  `uv run scripts/check_build.py` (imports; every integration test directory and TypeScript config
+  has a CI step), `uv run ruff check src tests`, `uv run ty check`, `uv run pytest`.
+- Batten comes from one pinned commit (`pyproject.toml`); move all its `rev` values together.
 - Fabricated data only. No client, organization or personal names, credentials or operational data:
   the repository will be published. MIT OR Apache-2.0, Copyright Synaptiq.
 - praxis-harness is reference material only; do not copy its handling banners, organization-specific text or

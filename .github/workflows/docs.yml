@@ -22,4 +22,15 @@ jobs:
       - name: Check import boundaries and CI wiring
         run: uv run scripts/check_build.py
       - name: Exercise forbidden imports and unlisted test controls
-        run: uv run --python 3.12 --with PyYAML==6.0.3 scripts/test_build.py
+        run: uv run --no-project --python 3.12 --with PyYAML==6.0.3 scripts/test_build.py
+      - name: Install the package and the pinned batten packages
+        run: uv sync --frozen --python 3.13
+      - name: Lint and type-check
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+          uv run ty check
+      - name: Unit tests
+        run: uv run pytest
+      - name: Build the wheel
+        run: uv build --wheel
