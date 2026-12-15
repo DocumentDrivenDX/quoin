@@ -43,11 +43,14 @@ from tether.client.postgres import PostgresResources, StorageLimits
 
 from . import research_agent, search, workflows
 from .app import AGENTS
-from .workflows import ALIAS, MODEL_SETTINGS
+from .workflows import ALIAS, MAX_OUTPUT_TOKENS, MODEL_SETTINGS
 
 # The agent's database in the local server, and the login that runs it and owns nothing in it.
 STORE = "quoin_agent"
 HOOK_SECONDS = 10.0
+# Tether reads a whole turn at once, with every permission check in it. Fifteen steps of
+# company research made about 1,000 entries, which is its default limit.
+TURN_ENTRIES = 5_000
 VERSIONS = {
     workflows.AGENT_ID: workflows.VERSION,
     research_agent.AGENT_ID: research_agent.VERSION,
@@ -77,17 +80,17 @@ def _limits() -> AgentBindingConfig:
         profile_id="demo",
         revision="1",
         context_window_tokens=100_000,
-        output_tokens=1024,
+        output_tokens=MAX_OUTPUT_TOKENS,
         safety_margin_tokens=1024,
     )
     return AgentBindingConfig(
         context=ContextConfig(limits={ALIAS: window}),
         estimator=Estimator(),
         # A closed page keeps its place until Tether's next heartbeat, so leave room for reloads.
-        client_limits=ClientLimits(max_followers=64),
+        client_limits=ClientLimits(max_followers=64, max_lookup_entries=TURN_ENTRIES),
         model_limits=ModelExecutionLimits(
-            max_response_bytes=65_536,
-            max_tool_argument_bytes=4_096,
+            max_response_bytes=131_072,
+            max_tool_argument_bytes=65_536,  # a whole research draft
             max_attempts=1,
             request_timeout_seconds=30,
             max_retry_delay_seconds=1,
@@ -120,7 +123,7 @@ async def _sessions(
     await provision_agent_store(make_conninfo(admin, dbname=STORE), runtime_role=STORE)
     async with agent_store(
         make_conninfo(admin, dbname=STORE, user=STORE),
-        limits=StorageLimits(lease_seconds=lease_seconds),
+        limits=StorageLimits(lease_seconds=lease_seconds, page_limit=TURN_ENTRIES),
     ) as resources:
         yield resources
 

@@ -2,17 +2,40 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from typing import cast
 
 from batten.tether import AgentRequest, FactContext
 
-from .research import KINDS, TRACKS
+from . import brief
+from .research import KINDS, MIN_SOURCES, TRACKS
 from .workflows import ALIAS, tool
 
 AGENT_ID = "company-research"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 EVALS = "company-research.evals.jsonl"
 WEB_TOOLS = ("web_search", "fetch_page", "site_map", "public_filings")
+
+DRAFTING = (
+    "Draft from archived sources only. Each statement gives its track, one source id and an "
+    f"excerpt of at least {brief.MIN_EXCERPT} characters copied word for word from that "
+    "source. Mark an inference as a hypothesis. Mark as internal anything meant for the "
+    "person's own team."
+)
+
+
+def _save_tool() -> dict[str, object]:
+    """Save the whole draft at once; `statements` is the one input that is not text."""
+    found = tool(
+        "save_brief_draft",
+        "Save a complete draft of the brief. A later draft replaces an earlier one.",
+        "subject_id",
+        "statements",
+    )
+    schema = cast("dict[str, dict[str, object]]", found["schema"])
+    schema["properties"]["statements"] = brief.SCHEMA
+    return found
+
 
 AGENT: dict[str, object] = {
     "id": AGENT_ID,
@@ -63,6 +86,20 @@ AGENT: dict[str, object] = {
             track=TRACKS,
         ),
         tool("read_source", "Read an archived source.", "subject_id", "source_id"),
+        _save_tool(),
+        tool(
+            "verify_citations",
+            "Check that every excerpt of the newest draft is word for word in its source. "
+            "Returns the statements that fail, counted from 1.",
+            "subject_id",
+        ),
+        tool(
+            "render_brief",
+            "Render the newest draft. It is refused while a citation fails.",
+            "subject_id",
+            "version",
+            version=brief.VERSIONS,
+        ),
     ],
     "max_steps": 24,
     "evals": EVALS,
@@ -90,7 +127,33 @@ AGENT: dict[str, object] = {
                 "events; competitors and suppliers; technology footprint and hiring. "
                 "Archive every page you rely on with fetch_page. If a call is refused "
                 "withheld_term, the person asked to keep that term inside: search without "
-                "it, and do not look for another way to say it."
+                "it, and do not look for another way to say it. Drafting starts when "
+                f"{MIN_SOURCES} sources are archived, and web tools end then, so cover "
+                "every track first."
+            ),
+        },
+        {
+            "id": "synthesize",
+            "title": "Draft the brief",
+            "when": ["subject_confirmed", "sources_archived"],
+            "tools": ["read_source", "save_brief_draft"],
+            "prompt": DRAFTING,
+        },
+        {
+            "id": "review",
+            "title": "Check and render the brief",
+            "when": ["subject_confirmed", "sources_archived", "draft_saved"],
+            "tools": [
+                "read_source",
+                "save_brief_draft",
+                "verify_citations",
+                "render_brief",
+            ],
+            "prompt": (
+                "Run verify_citations. Correct or drop each statement that fails, save the "
+                "whole draft again, and check again. When nothing fails, render the "
+                "internal and the shareable version, then tell the person they are ready. "
+                + DRAFTING
             ),
         },
     ],
@@ -112,7 +175,21 @@ async def subject_confirmed(context: FactContext) -> bool:
     return (await progress(context))["subject"] is not None
 
 
-FACTS = {"subject_confirmed": subject_confirmed}
+async def sources_archived(context: FactContext) -> bool:
+    """True once enough pages are archived to draft from."""
+    sources = (await progress(context))["sources"]
+    return isinstance(sources, Sequence) and len(sources) >= MIN_SOURCES
+
+
+async def draft_saved(context: FactContext) -> bool:
+    return (await progress(context))["draft"] is not None
+
+
+FACTS = {
+    "subject_confirmed": subject_confirmed,
+    "sources_archived": sources_archived,
+    "draft_saved": draft_saved,
+}
 
 
 def about_subject(request: AgentRequest, subject: object) -> bool:

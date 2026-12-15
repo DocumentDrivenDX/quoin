@@ -17,7 +17,7 @@ def read(message: Message) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def call(request: ModelRequest, name: str, /, **arguments: str) -> ModelResponse:
+def call(request: ModelRequest, name: str, /, **arguments: object) -> ModelResponse:
     call = {
         "id": f"call-{len(request.messages)}",
         "name": name,

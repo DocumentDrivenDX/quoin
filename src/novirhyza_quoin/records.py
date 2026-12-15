@@ -38,6 +38,18 @@ def ident(value: object) -> str:
     return value
 
 
+def line(value: object, limit: int = 200) -> str:
+    """One line of text with something in it."""
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > limit
+        or not value.isprintable()
+    ):
+        raise Refused("invalid", "invalid")
+    return value.strip()
+
+
 class Records:
     def __init__(self, tables: TablePort) -> None:
         self._tables = tables

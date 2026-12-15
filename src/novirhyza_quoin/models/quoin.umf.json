@@ -328,6 +328,51 @@
      "extensions": {}
     },
     {
+     "id": "dr_id",
+     "name": "dr_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "dr_owner",
+     "name": "dr_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "dr_subject",
+     "name": "dr_subject",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "dr_key",
+     "name": "dr_key",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "dr_body",
+     "name": "dr_body",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
      "id": "Engagement",
      "name": "Engagement",
      "kind": "record",
@@ -641,6 +686,47 @@
         {
          "module": "quoin",
          "element": "src_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Draft",
+     "name": "Draft",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "dr_id"
+      },
+      {
+       "module": "quoin",
+       "element": "dr_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "dr_subject"
+      },
+      {
+       "module": "quoin",
+       "element": "dr_key"
+      },
+      {
+       "module": "quoin",
+       "element": "dr_body"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "dr_id"
         }
        ]
       }
@@ -1458,6 +1544,139 @@
               "source": {
                "module": "quoin",
                "element": "src_subject"
+              },
+              "target": {
+               "module": "quoin",
+               "element": "sub_id"
+              }
+             }
+            ],
+            "rule": {
+             "kind": "owner",
+             "field": {
+              "module": "quoin",
+              "element": "sub_owner"
+             }
+            }
+           }
+          ]
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "research_drafts",
+       "record": {
+        "module": "quoin",
+        "element": "Draft"
+       },
+       "name": "research_drafts",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "dr_id"
+         },
+         "name": "dr_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "dr_owner"
+         },
+         "name": "dr_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "dr_subject"
+         },
+         "name": "dr_subject",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "dr_key"
+         },
+         "name": "dr_key",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "dr_body"
+         },
+         "name": "dr_body",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "dr_owner"
+          }
+         },
+         "insert": {
+          "kind": "all",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "dr_owner"
+            }
+           },
+           {
+            "kind": "related",
+            "record": {
+             "module": "quoin",
+             "element": "Subject"
+            },
+            "matches": [
+             {
+              "source": {
+               "module": "quoin",
+               "element": "dr_subject"
               },
               "target": {
                "module": "quoin",
@@ -3212,6 +3431,227 @@
           "field": {
            "module": "quoin",
            "element": "src_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_draft",
+       "parameters": [
+        {
+         "id": "dr_id",
+         "field": {
+          "module": "quoin",
+          "element": "dr_id"
+         }
+        },
+        {
+         "id": "dr_subject",
+         "field": {
+          "module": "quoin",
+          "element": "dr_subject"
+         }
+        },
+        {
+         "id": "dr_key",
+         "field": {
+          "module": "quoin",
+          "element": "dr_key"
+         }
+        },
+        {
+         "id": "dr_body",
+         "field": {
+          "module": "quoin",
+          "element": "dr_body"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "research_drafts",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "dr_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "dr_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "dr_owner"
+          },
+          "value": {
+           "kind": "currentPrincipal"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "dr_subject"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "dr_subject"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "dr_key"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "dr_key"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "dr_body"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "dr_body"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "dr_id"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_key"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_body"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_draft",
+       "parameters": [
+        {
+         "id": "dr_id",
+         "field": {
+          "module": "quoin",
+          "element": "dr_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "research_drafts",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "dr_id"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_key"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_body"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "dr_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "dr_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_drafts",
+       "parameters": [
+        {
+         "id": "dr_subject",
+         "field": {
+          "module": "quoin",
+          "element": "dr_subject"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "research_drafts",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "dr_id"
+         },
+         {
+          "module": "quoin",
+          "element": "dr_key"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "dr_subject"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "dr_subject"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "dr_id"
           },
           "direction": "asc"
          }
