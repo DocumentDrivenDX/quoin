@@ -1,7 +1,8 @@
-"""The engagement-qa agent workflow: its prompts, its tools by state, and its fact.
+"""The engagement-qa agent workflow: its prompts, its tools by state, and its facts.
 
-batten reads the declaration and Tether runs it. A state offers tools; the fact decides the
-state from the database, never from what the model said.
+batten reads the declaration and Tether runs it. A state offers tools; the facts decide the
+state from the database, never from what the model said. batten computes them again before
+every tool call.
 """
 
 from __future__ import annotations
@@ -74,9 +75,22 @@ AGENT: dict[str, object] = {
             ),
         },
         {
+            # batten cannot yet compare a document's engagement with the session's (batten
+            # gap 2), so nobody who can read a second engagement is offered a document tool.
+            "id": "withheld",
+            "title": "Documents withheld",
+            "when": ["engagement_held"],
+            "tools": ["list_engagements"],
+            "prompt": (
+                "Documents are withheld in this session: this person can read more than one "
+                "engagement, and the session cannot yet be limited to one. Say so; you "
+                "cannot read documents here."
+            ),
+        },
+        {
             "id": "answer",
             "title": "Answer from the engagement's documents",
-            "when": ["engagement_held"],
+            "when": ["engagement_held", "only_engagement"],
             "tools": ["list_engagements", "list_documents", "read_document"],
             "prompt": (
                 "The person chose an engagement and names it in their message. List its "
@@ -88,15 +102,27 @@ AGENT: dict[str, object] = {
 SETTINGS: dict[str, object] = {"agents": [AGENT]}
 
 
-async def engagement_held(context: FactContext) -> bool:
-    """True when this session has an engagement its owner may still read."""
+async def _held(context: FactContext) -> object:
     outcome = await context.query("held_engagement", {"session_id": context.session_id})
     if outcome.status != "succeeded":
         raise RuntimeError(outcome.code or outcome.status)
-    return outcome.result["engagement"] is not None
+    return outcome.result["engagement"]
 
 
-FACTS = {"engagement_held": engagement_held}
+async def engagement_held(context: FactContext) -> bool:
+    """True when this session has an engagement its owner may still read."""
+    return await _held(context) is not None
+
+
+async def only_engagement(context: FactContext) -> bool:
+    """True when the session's engagement is the only one its owner may read."""
+    outcome = await context.query("list_engagements")
+    if outcome.status != "succeeded":
+        raise RuntimeError(outcome.code or outcome.status)
+    return outcome.result == {"engagements": [await _held(context)], "more": False}
+
+
+FACTS = {"engagement_held": engagement_held, "only_engagement": only_engagement}
 
 
 def evaluation_cases() -> str:

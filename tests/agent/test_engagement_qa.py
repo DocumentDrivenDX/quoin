@@ -110,11 +110,11 @@ async def test_the_evaluation_cases_pass(quoin: Quoin) -> None:
 
 async def test_a_document_tool_waits_for_an_engagement(quoin: Quoin) -> None:
     """Tether refuses an answer that names a tool it was not offered, so nothing is invoked."""
-    ident = await session(quoin, "lead")
+    ident = await session(quoin, "analyst")
     reading = ("read_document", {"document_id": "doc-harbor-plan"})
     mark = len(frames(quoin))
     script = Script(reading)
-    result = await ask(quoin, "lead", ident, "Read it", script)
+    result = await ask(quoin, "analyst", ident, "Read it", script)
     assert (result.stop_reason, result.reason) == (
         "model_unavailable",
         "invalid_response",
@@ -123,13 +123,31 @@ async def test_a_document_tool_waits_for_an_engagement(quoin: Quoin) -> None:
     assert not any(f["operation"] == "read_document" for f in frames(quoin)[mark:])
 
     await quoin.change(
-        "lead", "hold_engagement", session_id=ident, engagement_id=HARBOR
+        "analyst", "hold_engagement", session_id=ident, engagement_id=HARBOR
     )
     script = Script(reading)
-    result = await ask(quoin, "lead", ident, "Read it", script)
+    result = await ask(quoin, "analyst", ident, "Read it", script)
     assert "week twelve" in results(result.messages)[0]
     assert "read_document" in offered(script.requests[0])
     assert any(f["operation"] == "read_document" for f in frames(quoin)[mark:])
+
+
+async def test_a_session_cannot_reach_another_engagement(quoin: Quoin) -> None:
+    """The lead reads both engagements, so no document tool is offered in either (MAT-07)."""
+    ident = await session(quoin, "lead", HARBOR)
+    for tool, inputs in (
+        ("read_document", {"document_id": "doc-meadow-notes"}),
+        ("list_documents", {"engagement_id": MEADOW}),
+        ("read_document", {"document_id": "doc-harbor-plan"}),
+    ):
+        script = Script((tool, inputs))
+        mark = len(frames(quoin))
+        result = await ask(quoin, "lead", ident, "Read it", script)
+        assert result.stop_reason == "model_unavailable"
+        assert offered(script.requests[0]) == {"list_engagements"}
+        assert not any(f["operation"] == tool for f in frames(quoin)[mark:])
+    result = await ask(quoin, "lead", ident, f"About {HARBOR}: what is the plan?")
+    assert result.messages[-1].content.startswith("I cannot open documents here")
 
 
 async def test_an_answer_cites_the_document_it_read(quoin: Quoin) -> None:
@@ -228,8 +246,10 @@ async def test_model_calls_name_the_engagement_and_workflow(quoin: Quoin) -> Non
 
 
 async def test_no_document_text_is_recorded(quoin: Quoin) -> None:
-    ident = await session(quoin, "lead", HARBOR)
-    await ask(quoin, "lead", ident, f"About {HARBOR}: what does the review plan say?")
+    ident = await session(quoin, "analyst", HARBOR)
+    await ask(
+        quoin, "analyst", ident, f"About {HARBOR}: what does the review plan say?"
+    )
     recorded = quoin.recorded()
     for document in DOCUMENTS:
         assert document.marker not in recorded
