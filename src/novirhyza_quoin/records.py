@@ -1,0 +1,97 @@
+"""Run the model's table commands as the caller. The database's row rules decide what is seen."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import cast
+
+from batten.contracts import OperationCall
+from batten.tables import TablePort
+
+# Record and agent session ids.
+IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+NATIVE: dict[str, tuple[str, str]] = {
+    "DENIED": ("denied", "denied"),
+    "INVALID": ("invalid", "invalid"),
+    "WRITE_OUTCOME_UNKNOWN": ("uncertain", "original_outcome_unconfirmed"),
+    "CONFLICT": ("precondition_failed", "conflict"),
+}
+
+
+class Refused(Exception):
+    def __init__(self, status: str, code: str) -> None:
+        super().__init__(code)
+        self.status, self.code = status, code
+
+
+@dataclass(frozen=True)
+class Page:
+    rows: Sequence[Mapping[str, str]]
+    more: bool
+
+
+def ident(value: object) -> str:
+    if not isinstance(value, str) or IDENT.fullmatch(value) is None:
+        raise Refused("invalid", "invalid")
+    return value
+
+
+class Records:
+    def __init__(self, tables: TablePort) -> None:
+        self._tables = tables
+
+    async def one(
+        self, call: OperationCall, command: str, **inputs: str
+    ) -> Mapping[str, str]:
+        rows = (await self.page(call, command, **inputs)).rows
+        if not rows:
+            raise Refused("not_found", "not_found")
+        return rows[0]
+
+    async def page(self, call: OperationCall, command: str, **inputs: str) -> Page:
+        table = await self._execute(call, command, inputs, mutation=False)
+        return Page(
+            cast("list[Mapping[str, str]]", table["rows"]),
+            table.get("cursor") is not None,
+        )
+
+    async def change(self, call: OperationCall, command: str, **inputs: str) -> None:
+        """Change one row, under the call's own key, or refuse."""
+        table = await self._execute(call, command, inputs, mutation=True)
+        if (
+            table.get("status") not in {"applied", "recovered"}
+            or table.get("durability") != "committed"
+        ):
+            raise Refused("uncertain", "original_outcome_unconfirmed")
+        # A change to a row the caller may not change, or that does not exist, is committed
+        # too, with nothing changed. The receipt says so, also for a repeated call.
+        receipt = table.get("receipt")
+        effects = receipt.get("effects") if isinstance(receipt, Mapping) else None
+        if effects != [{"integerToken": "1"}]:
+            raise Refused("not_found", "not_found")
+
+    async def _execute(
+        self,
+        call: OperationCall,
+        command: str,
+        inputs: Mapping[str, str],
+        *,
+        mutation: bool,
+    ) -> Mapping[str, object]:
+        answer = await self._tables.execute(
+            call.actor,
+            command,
+            {name: {"string": value} for name, value in inputs.items()},
+            key=call.key if mutation else None,
+            phase=call.phase if mutation else "invoke",
+            mutation=mutation,
+        )
+        error = answer.get("error")
+        if error is not None:
+            code = error.get("code") if isinstance(error, Mapping) else None
+            raise Refused(
+                *NATIVE.get(str(code), ("unavailable", "provider_unavailable"))
+            )
+        return cast("Mapping[str, object]", answer["table"])

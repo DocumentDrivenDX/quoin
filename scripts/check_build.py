@@ -25,6 +25,7 @@ PUBLIC = TETHER | {
     "batten.hosting",
     "batten.hosting.local",
     "batten.model",
+    "batten.network.egress",
     "batten.tables",
     "batten.tether",
     "batten.vector",

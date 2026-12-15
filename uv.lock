@@ -216,7 +216,7 @@ wheels = [
 [[package]]
 name = "novirhyza-batten"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611#ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=932e75cbc4c0877fc1749a2df5d524add61fb755#932e75cbc4c0877fc1749a2df5d524add61fb755" }
 dependencies = [
     { name = "novirhyza-batten-storage" },
     { name = "starlette" },
@@ -226,7 +226,7 @@ dependencies = [
 [[package]]
 name = "novirhyza-batten-local"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611#ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=932e75cbc4c0877fc1749a2df5d524add61fb755#932e75cbc4c0877fc1749a2df5d524add61fb755" }
 dependencies = [
     { name = "novirhyza-batten" },
     { name = "opentelemetry-instrumentation-psycopg" },
@@ -246,12 +246,12 @@ authoring = [
 [[package]]
 name = "novirhyza-batten-storage"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-storage&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611#ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-storage&rev=932e75cbc4c0877fc1749a2df5d524add61fb755#932e75cbc4c0877fc1749a2df5d524add61fb755" }
 
 [[package]]
 name = "novirhyza-batten-tether"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611#ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=932e75cbc4c0877fc1749a2df5d524add61fb755#932e75cbc4c0877fc1749a2df5d524add61fb755" }
 dependencies = [
     { name = "novirhiza-tether" },
     { name = "novirhiza-tether-web-api" },
@@ -286,9 +286,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" },
-    { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" },
-    { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=ec4f6b3ccd974a2eb460ce904ebe7b69491b8611" },
+    { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=932e75cbc4c0877fc1749a2df5d524add61fb755" },
+    { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=932e75cbc4c0877fc1749a2df5d524add61fb755" },
+    { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=932e75cbc4c0877fc1749a2df5d524add61fb755" },
     { name = "psycopg", specifier = "==3.3.7" },
 ]
 

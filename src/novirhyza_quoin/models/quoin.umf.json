@@ -193,6 +193,141 @@
      "extensions": {}
     },
     {
+     "id": "sub_id",
+     "name": "sub_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "sub_owner",
+     "name": "sub_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "sub_name",
+     "name": "sub_name",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "sub_website",
+     "name": "sub_website",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "sub_kind",
+     "name": "sub_kind",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "sub_session",
+     "name": "sub_session",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "sub_withheld",
+     "name": "sub_withheld",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_id",
+     "name": "src_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_owner",
+     "name": "src_owner",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_subject",
+     "name": "src_subject",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_track",
+     "name": "src_track",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_url",
+     "name": "src_url",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_title",
+     "name": "src_title",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_text",
+     "name": "src_text",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "src_archived_on",
+     "name": "src_archived_on",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
      "id": "Engagement",
      "name": "Engagement",
      "kind": "record",
@@ -404,6 +539,108 @@
         {
          "module": "quoin",
          "element": "ses_owner"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Subject",
+     "name": "Subject",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "sub_id"
+      },
+      {
+       "module": "quoin",
+       "element": "sub_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "sub_name"
+      },
+      {
+       "module": "quoin",
+       "element": "sub_website"
+      },
+      {
+       "module": "quoin",
+       "element": "sub_kind"
+      },
+      {
+       "module": "quoin",
+       "element": "sub_session"
+      },
+      {
+       "module": "quoin",
+       "element": "sub_withheld"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "sub_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Source",
+     "name": "Source",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "src_id"
+      },
+      {
+       "module": "quoin",
+       "element": "src_owner"
+      },
+      {
+       "module": "quoin",
+       "element": "src_subject"
+      },
+      {
+       "module": "quoin",
+       "element": "src_track"
+      },
+      {
+       "module": "quoin",
+       "element": "src_url"
+      },
+      {
+       "module": "quoin",
+       "element": "src_title"
+      },
+      {
+       "module": "quoin",
+       "element": "src_text"
+      },
+      {
+       "module": "quoin",
+       "element": "src_archived_on"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "src_id"
         }
        ]
       }
@@ -944,6 +1181,295 @@
              "field": {
               "module": "quoin",
               "element": "ea_person"
+             }
+            }
+           }
+          ]
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "research_subjects",
+       "record": {
+        "module": "quoin",
+        "element": "Subject"
+       },
+       "name": "research_subjects",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         },
+         "name": "sub_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_owner"
+         },
+         "name": "sub_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_name"
+         },
+         "name": "sub_name",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_website"
+         },
+         "name": "sub_website",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_kind"
+         },
+         "name": "sub_kind",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_session"
+         },
+         "name": "sub_session",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "sub_withheld"
+         },
+         "name": "sub_withheld",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "sub_owner"
+          }
+         },
+         "insert": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "sub_owner"
+          }
+         },
+         "update": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "sub_owner"
+          }
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "research_sources",
+       "record": {
+        "module": "quoin",
+        "element": "Source"
+       },
+       "name": "research_sources",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_id"
+         },
+         "name": "src_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_owner"
+         },
+         "name": "src_owner",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_subject"
+         },
+         "name": "src_subject",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_track"
+         },
+         "name": "src_track",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_url"
+         },
+         "name": "src_url",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_title"
+         },
+         "name": "src_title",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_text"
+         },
+         "name": "src_text",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "src_archived_on"
+         },
+         "name": "src_archived_on",
+         "nativeType": {
+          "kind": "text"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "src_owner"
+          }
+         },
+         "insert": {
+          "kind": "all",
+          "rules": [
+           {
+            "kind": "owner",
+            "field": {
+             "module": "quoin",
+             "element": "src_owner"
+            }
+           },
+           {
+            "kind": "related",
+            "record": {
+             "module": "quoin",
+             "element": "Subject"
+            },
+            "matches": [
+             {
+              "source": {
+               "module": "quoin",
+               "element": "src_subject"
+              },
+              "target": {
+               "module": "quoin",
+               "element": "sub_id"
+              }
+             }
+            ],
+            "rule": {
+             "kind": "owner",
+             "field": {
+              "module": "quoin",
+              "element": "sub_owner"
              }
             }
            }
@@ -1944,6 +2470,755 @@
          }
         ],
         "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_subject",
+       "parameters": [
+        {
+         "id": "sub_id",
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         }
+        },
+        {
+         "id": "sub_name",
+         "field": {
+          "module": "quoin",
+          "element": "sub_name"
+         }
+        },
+        {
+         "id": "sub_website",
+         "field": {
+          "module": "quoin",
+          "element": "sub_website"
+         }
+        },
+        {
+         "id": "sub_kind",
+         "field": {
+          "module": "quoin",
+          "element": "sub_kind"
+         }
+        },
+        {
+         "id": "sub_session",
+         "field": {
+          "module": "quoin",
+          "element": "sub_session"
+         }
+        },
+        {
+         "id": "sub_withheld",
+         "field": {
+          "module": "quoin",
+          "element": "sub_withheld"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "research_subjects",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_owner"
+          },
+          "value": {
+           "kind": "currentPrincipal"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_name"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_name"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_website"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_website"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_kind"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_kind"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_session"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_session"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_withheld"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_withheld"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "sub_id"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_name"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_website"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_session"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_withheld"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_subject",
+       "parameters": [
+        {
+         "id": "sub_id",
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "research_subjects",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "sub_id"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_name"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_website"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_session"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_withheld"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "sub_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_session_subjects",
+       "parameters": [
+        {
+         "id": "sub_session",
+         "field": {
+          "module": "quoin",
+          "element": "sub_session"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "research_subjects",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "sub_id"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_name"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_website"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_session"
+         },
+         {
+          "module": "quoin",
+          "element": "sub_withheld"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "sub_session"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "sub_session"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "confirm_subject",
+       "parameters": [
+        {
+         "id": "sub_id",
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         }
+        },
+        {
+         "id": "sub_session",
+         "field": {
+          "module": "quoin",
+          "element": "sub_session"
+         }
+        },
+        {
+         "id": "sub_withheld",
+         "field": {
+          "module": "quoin",
+          "element": "sub_withheld"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "research_subjects",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "sub_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "sub_id"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "sub_session"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": ""
+            }
+           }
+          }
+         ]
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_session"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_session"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_withheld"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "sub_withheld"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "sub_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "reopen_subject",
+       "parameters": [
+        {
+         "id": "sub_id",
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "update",
+        "table": "research_subjects",
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "sub_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "sub_id"
+         }
+        },
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "sub_session"
+          },
+          "value": {
+           "kind": "literal",
+           "value": {
+            "string": ""
+           }
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "sub_id"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_source",
+       "parameters": [
+        {
+         "id": "src_id",
+         "field": {
+          "module": "quoin",
+          "element": "src_id"
+         }
+        },
+        {
+         "id": "src_subject",
+         "field": {
+          "module": "quoin",
+          "element": "src_subject"
+         }
+        },
+        {
+         "id": "src_track",
+         "field": {
+          "module": "quoin",
+          "element": "src_track"
+         }
+        },
+        {
+         "id": "src_url",
+         "field": {
+          "module": "quoin",
+          "element": "src_url"
+         }
+        },
+        {
+         "id": "src_title",
+         "field": {
+          "module": "quoin",
+          "element": "src_title"
+         }
+        },
+        {
+         "id": "src_text",
+         "field": {
+          "module": "quoin",
+          "element": "src_text"
+         }
+        },
+        {
+         "id": "src_archived_on",
+         "field": {
+          "module": "quoin",
+          "element": "src_archived_on"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "research_sources",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_owner"
+          },
+          "value": {
+           "kind": "currentPrincipal"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_subject"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_subject"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_track"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_track"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_url"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_url"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_title"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_title"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_text"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_text"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_archived_on"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "src_archived_on"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "src_id"
+         },
+         {
+          "module": "quoin",
+          "element": "src_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "src_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "src_track"
+         },
+         {
+          "module": "quoin",
+          "element": "src_url"
+         },
+         {
+          "module": "quoin",
+          "element": "src_title"
+         },
+         {
+          "module": "quoin",
+          "element": "src_text"
+         },
+         {
+          "module": "quoin",
+          "element": "src_archived_on"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "get_source",
+       "parameters": [
+        {
+         "id": "src_id",
+         "field": {
+          "module": "quoin",
+          "element": "src_id"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "research_sources",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "src_id"
+         },
+         {
+          "module": "quoin",
+          "element": "src_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "src_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "src_track"
+         },
+         {
+          "module": "quoin",
+          "element": "src_url"
+         },
+         {
+          "module": "quoin",
+          "element": "src_title"
+         },
+         {
+          "module": "quoin",
+          "element": "src_text"
+         },
+         {
+          "module": "quoin",
+          "element": "src_archived_on"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "src_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "src_id"
+         }
+        },
+        "orderBy": [],
+        "result": "optional",
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_sources",
+       "parameters": [
+        {
+         "id": "src_subject",
+         "field": {
+          "module": "quoin",
+          "element": "src_subject"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "research_sources",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "src_id"
+         },
+         {
+          "module": "quoin",
+          "element": "src_owner"
+         },
+         {
+          "module": "quoin",
+          "element": "src_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "src_track"
+         },
+         {
+          "module": "quoin",
+          "element": "src_url"
+         },
+         {
+          "module": "quoin",
+          "element": "src_title"
+         },
+         {
+          "module": "quoin",
+          "element": "src_archived_on"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "src_subject"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "src_subject"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "src_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
        }
       }
      ]

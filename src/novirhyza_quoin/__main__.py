@@ -11,13 +11,14 @@ from batten.hosting.local import LocalSettings
 from .app import application
 from .demo import DemoModel
 from .host import demo_binding, install, opened
+from .recorded import RecordedWeb
 from .search import binding
 
 
 async def run(args: argparse.Namespace) -> None:
     data = args.data.resolve()
     models = demo_binding(DemoModel(args.pause))
-    app = application(args.assets.resolve(), models, binding(data))
+    app = application(args.assets.resolve(), models, binding(data), RecordedWeb())
     settings = LocalSettings(
         data,
         args.port,

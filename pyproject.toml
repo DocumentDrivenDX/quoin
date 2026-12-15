@@ -27,10 +27,10 @@ packages = ["src/novirhyza_quoin"]
 # Batten's wheels are not published, so all four come from one commit of batten main.
 # Move every rev together. Delete this table when the wheels are on PyPI.
 [tool.uv.sources]
-novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "ec4f6b3ccd974a2eb460ce904ebe7b69491b8611", subdirectory = "packages/batten" }
-novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "ec4f6b3ccd974a2eb460ce904ebe7b69491b8611", subdirectory = "packages/batten-local" }
-novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "ec4f6b3ccd974a2eb460ce904ebe7b69491b8611", subdirectory = "packages/batten-storage" }
-novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "ec4f6b3ccd974a2eb460ce904ebe7b69491b8611", subdirectory = "packages/batten-tether" }
+novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten" }
+novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten-local" }
+novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten-storage" }
+novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "932e75cbc4c0877fc1749a2df5d524add61fb755", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
 # The versions batten's own CI runs against at the pinned commit. PostgreSQL differs: batten uses
