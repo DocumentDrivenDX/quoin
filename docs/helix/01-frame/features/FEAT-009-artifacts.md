@@ -99,6 +99,8 @@ None yet.
 
 - **Other features**: FEAT-001, FEAT-002, FEAT-017.
 - **External**: batten feature request BFR-08.
+- **Entitlements**: creating or revising an artifact on an engagement declares resource
+  `engagement` with action `write`; reading one declares action `read` (ADR-006 decision 2).
 
 ## Out of Scope
 

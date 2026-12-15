@@ -60,7 +60,8 @@ local and the Databricks host.
 
 Agent tools: `list_engagements`, `list_documents`, `read_document` (CONTRACT-032 operation
 tools). `list_documents` declares resource `engagement` from its `engagement_id` input and
-`read_document` declares resource `document` from its `document_id` input; batten resolves a
+`read_document` declares resource `document` from its `document_id` input, both with action
+`read` (the workflow has no mutating tool); batten resolves a
 document's engagement from the record and refuses one outside the held engagement
 (`x.batten.denied`, audit `outside_scope`; ADR-006).
 

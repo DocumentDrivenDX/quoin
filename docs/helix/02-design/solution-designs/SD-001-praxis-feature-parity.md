@@ -587,7 +587,7 @@ were deferred.
 | OR-3 | Direction column | →B, B← and ↑U rows | Each such row closes when the batten record is accepted and the praxis mechanism is removed |
 | OR-4 | Direction column | →T rows | Prototype M5 and M7 acceptance (plan B.2) |
 | OR-5 | Drop list | Organization-specific CAPs dropped | Repository hygiene check: no organization names, fabricated fixtures only |
-| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `not_entitled` for a hidden document with an empty direct read, `excluded` for a `write` deny on a readable document, `x.batten.denied` (audit `outside_scope`) for a document of another engagement in a pinned session, the sibling backstop, session isolation |
+| OR-6 | Stage column | Governance CAPs at M3 and M8 | M3 and M8 acceptance: typed denials, `not_entitled` for a hidden document with an empty direct read, `excluded` for a `write` operation under a `write`-only deny on a readable document, `x.batten.denied` (audit `outside_scope`) for a document of another engagement in a pinned session, the sibling backstop, session isolation |
 
 ### Gaps
 

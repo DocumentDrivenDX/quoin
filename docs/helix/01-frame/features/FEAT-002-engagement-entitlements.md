@@ -90,6 +90,9 @@ every engagement call is refused as unavailable rather than allowed.
   audit; in the agent session policy as Tether `policy_denied`. (FR-12)
 - **MAT-06a**: Document operations must declare the document id as their resource; the
   engagement is resolved from the record as the caller, never taken from an input. (FR-10)
+- **MAT-06b**: Each entitlement-bearing operation must declare the action it performs: `read`
+  for reads, `write` for mutations, `manage` for entitlement-row writes (ADR-006 table). The
+  document-level access record reflects effective `read` permission only. (FR-10, FR-14)
 
 #### Lock
 - **MAT-07**: After a model has seen the transcript under an engagement, a call on another
@@ -116,7 +119,8 @@ None yet.
 - Allowed read on an entitled engagement succeeds.
 - A person excluded from an engagement reads one of its documents through `Host.invoke`:
   `not_entitled` (the document is hidden, as if absent); a direct read returns no rows.
-- On a readable document with a `write` deny row for that person, a write operation is refused
+- On a readable document with a `write`-only deny row for that person, `annotate_document`
+  (action `write`) is refused
   `excluded` and the read still succeeds.
 - A person entitled to engagements A and B, in a session pinned to A, calls `read_document` on a
   B document: refused at dispatch with `x.batten.denied` (audit `outside_scope`), nothing

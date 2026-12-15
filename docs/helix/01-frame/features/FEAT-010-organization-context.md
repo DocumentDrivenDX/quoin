@@ -102,6 +102,8 @@ None yet.
 
 - **Other features**: FEAT-002, FEAT-003.
 - **External**: UMF 0.10.18; batten UMF binding; batten feature request BFR-11.
+- **Entitlements**: engagement-bound statements declare resource `engagement` with action
+  `read` (ADR-006 decision 2).
 
 ## Out of Scope
 

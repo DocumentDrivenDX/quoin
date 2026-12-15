@@ -105,6 +105,8 @@ None yet.
 
 - **Other features**: FEAT-001, FEAT-003, FEAT-007, FEAT-009.
 - **External**: batten CONTRACT-033, BFR-10, BFR-08.
+- **Entitlements**: `annotate_document` (highlights and notes) declares resource `document`
+  with action `write`; viewing a document declares action `read` (ADR-006 decision 2).
 
 ## Out of Scope
 

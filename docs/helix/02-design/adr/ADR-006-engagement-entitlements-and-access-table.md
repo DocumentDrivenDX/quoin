@@ -56,32 +56,52 @@ We will enforce engagement access in two layers, both batten mechanism, with Quo
 only declarations and data.
 
 1. **Declarations.** Quoin declares `batten.entitlements` with resource kinds `engagement` and
-   `document` (parent `engagement`), actions `read` and `write`, and a `resolve` query operation for
-   `document` that returns `{id, parent_id}` read from the record.
-2. **Operations name the record, not the scope.** Each document operation declares
-   `resource: {kind: document, input: document_id, action: read}`. No operation takes an
-   `engagement` input as its authority. batten reads the id, resolves the document's engagement
+   `document` (parent `engagement`), actions `read`, `write` and `manage`, and a `resolve` query
+   operation for `document` that returns `{id, parent_id}` read from the record.
+2. **Operations name the record, not the scope, and the action they perform.** Each
+   entitlement-bearing operation declares `resource: {kind, input, action}` with the action it
+   actually performs: `read` for reads, `write` for mutations. Every engagement-scoped operation in
+   Quoin's specs:
+
+   | Operation | Spec | Resource (input) | Action |
+   |---|---|---|---|
+   | `list_engagements` | FEAT-012 | none; returns only engagements `EngagementAccess` lets the caller read | — |
+   | `list_documents` | FEAT-012 | `engagement` (`engagement_id`) | `read` |
+   | `read_document` | FEAT-012 | `document` (`document_id`) | `read` |
+   | Corpus and attachment search | FEAT-011 | `engagement` (`engagement_id`) | `read` |
+   | Engagement-bound statements | FEAT-010 | `engagement` (`engagement_id`) | `read` |
+   | `annotate_document` (highlights and notes) | FEAT-017 | `document` (`document_id`) | `write` |
+   | Create or revise an artifact on an engagement | FEAT-009 | `engagement` (`engagement_id`) | `write` |
+   | Write entitlement rows (team membership, exclusions) | FEAT-002 | `engagement` (`engagement_id`) | `manage` |
+
+   `manage` is never granted by team membership; it belongs to the access administrator's role
+   grant plus a `manage` allow row. Records owned by one person (`company-research` subjects and
+   sources, `topic-watch` watches and findings, sessions) are guarded by the `owner` row rule and
+   carry no entitlement declaration. No operation takes an `engagement` input as its authority
+   for a document. batten reads the id, resolves the document's engagement
    **from the record, as the caller**, and decides on that chain (CONTRACT-035 rule 4). A caller
    entitled to engagements A and B therefore cannot read a B document through a session pinned to
    A: at dispatch batten compares the resolved engagement with the held scope and refuses
    `x.batten.denied` (audit `outside_scope`) before anything is invoked.
 3. **Policy data as CONTRACT-035 rows.** Quoin writes entitlement rows through its own operations:
    - team membership: `allow` rows, subject `{kind: person, id}` or `{kind: group, id}`, action
-     `read` or `write`, resource `engagement:<id>`;
+     `read` and, for members who may change content, `write`, resource `engagement:<id>`; never
+     `*`, so membership cannot grant `manage`;
    - an exclusion: a `deny` row, subject `{kind: person, id}`, action `*`, resource
-     `engagement:<id>` (or `document:<id>` for one record).
+     `engagement:<id>` (or `document:<id>` for one record);
+   - a narrower denial: a `deny` row with action `write` only, which leaves reading intact.
    A deny row anywhere in the parent chain wins; no allow row means `not_entitled`.
 4. **Refusals by surface** (CONTRACT-035 error semantics and Tether binding):
 
    | Surface | Condition | Refusal |
    |---|---|---|
    | `Host.invoke` (browser, scripts, GraphQL) | no allow row, or the document is invisible to the caller or absent (the answer does not reveal which) | `not_entitled` |
-   | `Host.invoke` | matching deny row on a record the caller can still resolve, for example a `write` deny on a readable document | `excluded` |
+   | `Host.invoke` | matching deny row on a record the caller can still resolve, for example `annotate_document` (action `write`) under a `write`-only deny on a readable document | `excluded` |
    | `Host.invoke` | `document_id` missing | `resource_required` |
    | `Host.invoke` | resolve or row read fails | `entitlement_unavailable` |
    | Agent dispatch | resolved engagement differs from the held engagement | `x.batten.denied` (audit `outside_scope`) |
    | Agent dispatch | held engagement still entitled, but the document is hidden from the caller (a `read` deny row, or no allow reaches it) | `x.batten.denied` (audit `not_entitled`); the session goes on |
-   | Agent dispatch | a write tool on a readable document that has a `write` deny row | `x.batten.denied` (audit `excluded`) |
+   | Agent dispatch | a tool declaring action `write` on a readable document that has a `write`-only deny row | `x.batten.denied` (audit `excluded`) |
    | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` |
    | Agent session policy | no held engagement where one is required | Tether `scope_required` |
    | Agent session policy | row read fails | Tether `policy_unavailable` |
@@ -97,11 +117,14 @@ only declarations and data.
    document that has its own deny row, so the backstop is per document. Quoin keeps
    `DocumentAccess(login, document_id)`, written only by the batch role from allow rows minus deny
    rows evaluated on each document's chain (engagement and document rows; CONTRACT-035 rules 2
-   and 6), and recomputed when rows or documents change. `Document` uses
+   and 6), and recomputed when rows or documents change. It records **effective `read`
+   permission only**: an allow row counts when its action is `read` or `*`, and a deny row hides
+   the document only when its action is `read` or `*`. A `write`-only deny leaves the document in
+   `DocumentAccess`, so the caller-side resolve still sees it and the write is refused `excluded`. `Document` uses
    `related(DocumentAccess on id, owner(login))`, so a direct read returns only permitted
    documents: an engagement-wide exclusion hides all of them, and a document deny row hides only
-   that document. `EngagementAccess(login, engagement_id)`, built the same way, guards the
-   `Engagement` records.
+   that document. `EngagementAccess(login, engagement_id)`, built the same way from effective
+   `read` permission, guards the `Engagement` records.
 6. The data, its fill timing, engagement resolution and inference, and combinability are Quoin's.
    The decision, resolution from data, refusal mapping, record shape, batch write and `related` rule
    are batten's (ADR-003 refinement 3).
@@ -137,8 +160,9 @@ that does not depend on operation authors.
   record grows with documents × people; that is the price of hiding a single denied document.
 - `related` is untested in batten (plan B.4, risk 2). Fallback `via`, then an app-side guard.
 
-**Drift signals to watch**: a document operation without a resource declaration, or one that
-takes an `engagement` input as its authority; a person
+**Drift signals to watch**: an engagement-scoped operation without a resource declaration, one
+whose declared action differs from what it does (a mutation declared `read`), or one that
+takes an `engagement` input as its authority for a document; a person
 role with write access to `DocumentAccess` or `EngagementAccess`; a deny row honoured by the port
 but not by the access records.
 

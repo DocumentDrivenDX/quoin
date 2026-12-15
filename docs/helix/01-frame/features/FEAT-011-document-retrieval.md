@@ -103,6 +103,9 @@ None yet.
 
 - **Other features**: FEAT-002, FEAT-007, FEAT-010, FEAT-015 (ingestion jobs).
 - **External**: batten feature request BFR-07, BFR-08; CONTRACT-006.
+- **Entitlements**: corpus and attachment search declare resource `engagement` with action
+  `read`; results come only from documents in the caller's effective-read access record
+  (ADR-006 decisions 2 and 5).
 
 ## Out of Scope
 

@@ -522,7 +522,8 @@ Erik LaBianca, answers each.
   a document of another engagement is refused `x.batten.denied` (audit `outside_scope`) in a
   pinned session, a direct read hides only an individually denied document,
   an excluded person gets `not_entitled` on `Host.invoke` while the direct read returns nothing,
-  a `write` deny on a readable document returns `excluded`, a person
+  `annotate_document` (action `write`) under a `write`-only deny on a readable document returns
+  `excluded`, a person
   cannot read another person's session, and the Playwright flow streams an answer.
 - SD-001 assigns every praxis capability an owner and direction.
 - No Quoin module implements a mechanism listed as batten's or Tether's in ADR-003.
