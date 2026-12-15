@@ -11,6 +11,8 @@ import pytest
 from batten.contracts import Actor, OperationCall, OperationOutcome
 from batten.hosting.local import LocalSettings
 from batten.network.egress import Transport
+from batten.notify import Backend
+from batten.notify.memory import Outbox
 from batten.tether import RecordingPort
 from tether.client import ModelPort, ModelRequest, StreamItem
 
@@ -40,7 +42,10 @@ class Switch:
 
 
 def installation(
-    root: Path, model: ModelPort, web: Transport | None = None
+    root: Path,
+    model: ModelPort,
+    web: Transport | None = None,
+    mail: Backend | None = None,
 ) -> tuple[QuoinApplication, LocalSettings]:
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
@@ -49,15 +54,21 @@ def installation(
     settings = LocalSettings(root / "data", free_port(), 4, 60.0, 65536, 64, 3600.0)
     vectors = binding(settings.data)
     web = web or RecordedWeb()
-    return application(assets, demo_binding(model), vectors, web), settings
+    mail = mail or Outbox()
+    return application(assets, demo_binding(model), vectors, web, mail), settings
 
 
 class Quoin:
     def __init__(
-        self, host: Host, switch: Switch, port: RecordingPort, web: RecordedWeb
+        self,
+        host: Host,
+        switch: Switch,
+        port: RecordingPort,
+        web: RecordedWeb,
+        mail: Outbox,
     ) -> None:
         self.host, self.local, self.agents = host, host.local, host.agents
-        self.switch, self.port, self.web = switch, port, web
+        self.switch, self.port, self.web, self.mail = switch, port, web, mail
         self._signed_in: dict[str, Actor] = {}
 
     def person(self, subject: str) -> Actor:
@@ -95,10 +106,10 @@ async def quoin(
 ) -> AsyncGenerator[Quoin]:
     switch = Switch()
     port = RecordingPort(switch)
-    web = RecordedWeb()
-    app, settings = installation(tmp_path_factory.mktemp("quoin"), port, web)
+    web, mail = RecordedWeb(), Outbox()
+    app, settings = installation(tmp_path_factory.mktemp("quoin"), port, web, mail)
     await install(app, settings)
     async with opened(app, settings) as host:
         await host.local.host.start()
         assert await host.local.host.admit(app.artifact)
-        yield Quoin(host, switch, port, web)
+        yield Quoin(host, switch, port, web, mail)

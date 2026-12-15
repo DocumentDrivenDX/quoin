@@ -274,8 +274,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 |---|---|
 | Define, confirm, change and pause a watch (`define`, `watch`) | Built (`watch.py`, `watch_agent.py`, `tests/watch`): the owner confirms the revision they read, any change is a draft again, withheld terms checked on every source address |
 | The collection job: items, findings, coverage, skips (`list_findings`, `read_finding`) | Built (`collect.py`, `tests/watch/test_runs.py`): batten schedules and jobs, run as an identity of its own that nobody can use by signing in; `python -m novirhyza_quoin daily` (or `weekly`) runs one firing |
-| Alerts, once per recipient and item version | Next |
-| The page | Not started |
+| Alerts, once per recipient and item version | Built (`alerts.py`, `tests/watch/test_alerts.py`) on batten notifications; the local host keeps the messages in memory and the `daily` command prints them |
+| The page | Next |
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 

@@ -8,12 +8,13 @@ A watch belongs to the person who started it; nobody else reads it.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 from batten.capabilities import Context, Hook, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome
 
-from . import public_web
+from . import alerts, public_web
 from .records import Records, Refused, choice, fields, ident, line
 from .seed import PEOPLE
 from .withheld import names, parse_terms
@@ -49,6 +50,7 @@ TABLE_COMMANDS = (
     "get_item",
     "list_runs",
     "list_coverage",
+    "list_alerts",
 )
 
 
@@ -250,7 +252,9 @@ class WatchOperations:
                     ],
                 }
             )
-        return {"runs": runs}
+        sent = await self._records.every(call, "list_alerts", al_watch=watch)
+        counts = Counter(row["al_state"] for row in sent.rows)
+        return {"runs": runs, "alerts": {s: counts[s] for s in alerts.STATES}}
 
 
 def _finding(row: Mapping[str, str]) -> dict[str, object]:

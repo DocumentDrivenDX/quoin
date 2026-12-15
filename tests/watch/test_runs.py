@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from dataclasses import replace
-from typing import TYPE_CHECKING, LiteralString
+from typing import TYPE_CHECKING
 
-import psycopg
 import pytest
-from tether.client import ModelRequest, ModelResponse, StreamItem
+from tether.client import ModelRequest, StreamItem
 from turns import ask, frames
-from watches import FEED, revised, running, started
+from watches import FEED, Verdict, revised, rows, running, started
 
 from novirhyza_quoin.collect import JOB, OPERATIONS
 from novirhyza_quoin.demo import DemoModel
@@ -26,21 +24,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
 
 OPENED, PAINT = FEEDS[FEED]
 GONE = "https://nowhere.example/feed"
-
-
-def rows(quoin: Quoin, query: LiteralString, *values: str) -> list[tuple[str, ...]]:
-    """As the database's owner, for what no person may read or do."""
-    with psycopg.connect(quoin.local.tables.server.get_uri()) as connection:
-        done = connection.execute(query, values)
-        return done.fetchall() if done.description else []
-
-
-@pytest.fixture(autouse=True)
-def _usual(quoin: Quoin) -> Iterator[None]:
-    quoin.switch.model = DemoModel()
-    quoin.web.feeds = dict(FEEDS)
-    yield
-    rows(quoin, "UPDATE quoin_app.watches SET wat_status = 'paused'")
 
 
 async def found(
@@ -61,19 +44,6 @@ async def covered(quoin: Quoin, watch: str) -> list[dict[str, object]]:
 
 def asked_of(quoin: Quoin, mark: int) -> int:
     return len(quoin.web.sent) - mark
-
-
-class Verdict:
-    """A screening model that always gives this answer."""
-
-    provider = "verdict"
-
-    def __init__(self, answer: object) -> None:
-        self.answer, self.requests = answer, list[ModelRequest]()
-
-    async def stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
-        self.requests.append(request)
-        yield ModelResponse(content=json.dumps(self.answer), finish_reason="stop")
 
 
 async def test_a_run_finds_what_is_new_once(quoin: Quoin) -> None:

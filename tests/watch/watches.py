@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import json
+from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING, LiteralString
+
+import psycopg
+from tether.client import ModelRequest, ModelResponse, StreamItem
 
 from novirhyza_quoin import watch_agent
 
@@ -56,3 +61,23 @@ async def revised(
         revision=draft.result["revision"],
     )
     assert done.status == "succeeded", done
+
+
+def rows(quoin: Quoin, query: LiteralString, *values: str) -> list[tuple[str, ...]]:
+    """As the database's owner, for what no person may read or do."""
+    with psycopg.connect(quoin.local.tables.server.get_uri()) as connection:
+        done = connection.execute(query, values)
+        return done.fetchall() if done.description else []
+
+
+class Verdict:
+    """A screening model that always gives this answer."""
+
+    provider = "verdict"
+
+    def __init__(self, answer: object) -> None:
+        self.answer, self.requests = answer, list[ModelRequest]()
+
+    async def stream(self, request: ModelRequest) -> AsyncIterator[StreamItem]:
+        self.requests.append(request)
+        yield ModelResponse(content=json.dumps(self.answer), finish_reason="stop")

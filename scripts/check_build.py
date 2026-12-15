@@ -27,6 +27,8 @@ PUBLIC = TETHER | {
     "batten.jobs",
     "batten.model",
     "batten.network.egress",
+    "batten.notify",
+    "batten.notify.memory",
     "batten.tables",
     "batten.tether",
     "batten.vector",

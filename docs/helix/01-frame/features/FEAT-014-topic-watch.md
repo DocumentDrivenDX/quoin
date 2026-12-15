@@ -142,6 +142,13 @@ Choices made on the local prototype, smaller than the text above or not stated t
 - **The first run reports everything the sources show**, not only what is new since confirmation.
 - **A run reads the watch again before each source**, so pausing, changing or the owner leaving stops
   it there; the sources left show as not attempted.
+- **An alert is claimed before it is sent**, as one record for each recipient and item version. When a
+  run is cut off in between, or the provider does not say whether it took the message, the alert
+  stays `unsure`, is never sent again, and is counted beside the coverage. So a provider that is
+  down loses alerts, not findings: WAT-04 asks for at most one, and batten cannot tell the two
+  cases apart. An alert held back by the channel's ceiling waits for the next run.
+- **An alert carries the title, the evidence and the address of the item**, and not the topics or the
+  withheld terms. A recipient who was taken off the watch, or is no longer active, is not told.
 - Findings are for the watch's owner only. A recipient who is not the owner gets alerts, not the
   findings view.
 
