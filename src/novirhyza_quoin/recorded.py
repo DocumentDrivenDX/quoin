@@ -68,7 +68,7 @@ FILINGS = (
     Recorded(
         "https://public-filings.example/example-industries/yearly",
         "Example Industries yearly filing",
-        "The company reports 210 employees and one lawsuit, settled in June.",
+        "The company reports 210 employees and two warehouses, the second opened in June.",
     ),
 )
 

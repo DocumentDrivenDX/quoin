@@ -152,6 +152,18 @@ async def test_the_agent_researches_drafts_and_renders(quoin: Quoin) -> None:
             "fetch_page",
             {"track": "financials", "url": "https://news.example/?q=north%67ate"},
         ),
+        ("web_search", {"query": "xn--northgate"}),
+        ("web_search", {"query": "north%2567ate"}),
+        ("public_filings", {"query": "n\u00f6rthgate"}),
+        ("site_map", {"website": "xn--northgate.example"}),
+        (
+            "fetch_page",
+            {"track": "financials", "url": "https://news.example/?q=xn--northgate"},
+        ),
+        (
+            "fetch_page",
+            {"track": "financials", "url": "https://xn--northgate.example/"},
+        ),
     ],
 )
 async def test_a_withheld_term_never_leaves_the_host(

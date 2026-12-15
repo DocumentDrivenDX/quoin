@@ -16,7 +16,7 @@ from batten.contracts import Operation, OperationCall, OperationOutcome
 
 from . import brief, public_web
 from .records import Records, Refused, ident, line
-from .withheld import comparable, names
+from .withheld import names, readings
 
 TRACKS = tuple(brief.TRACKS)
 KINDS = ("public", "private", "nonprofit")
@@ -67,7 +67,7 @@ def _terms(value: object) -> tuple[str, ...]:
     ):
         raise Refused("invalid", "invalid")
     terms = tuple(line(term) for term in value)
-    if not all(comparable(term) for term in terms):  # nothing in it could be recognised
+    if not all(readings(term) for term in terms):  # nothing in it could be recognised
         raise Refused("invalid", "invalid")
     return terms
 
