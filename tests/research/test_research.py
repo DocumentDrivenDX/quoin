@@ -281,7 +281,7 @@ async def test_a_page_that_cannot_be_read_is_not_archived(quoin: Quoin) -> None:
         "http://example-industries.example/about",
         "https://127.0.0.1/",
         "https://localhost/",
-        "https://name:word@example-industries.example/",
+        f"https://name:word@{SITE}/",
         "https://example-industries.example:8443/",
         "https://example-industries.example/#part",
         "file:///etc/passwd",
@@ -333,6 +333,8 @@ async def test_calls_out_carry_no_person_and_records_hold_no_query(
         assert text not in recorded
     calls = [f for f in frames(quoin) if "public-web" in str(f["operation"])]
     assert calls
+    for headers in quoin.web.headers:
+        assert {name.lower() for name in headers} <= {"accept", "traceparent"}
 
 
 async def test_a_key_proposes_one_subject(quoin: Quoin) -> None:

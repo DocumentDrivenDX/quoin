@@ -78,10 +78,11 @@ def _words(text: str) -> set[str]:
 
 
 class RecordedWeb:
-    """`batten.network.egress.Transport`. `sent` holds each request's host and target."""
+    """`batten.network.egress.Transport`, which keeps what it was sent."""
 
     def __init__(self) -> None:
-        self.sent: list[tuple[str, str]] = []
+        self.sent: list[tuple[str, str]] = []  # host and target
+        self.headers: list[Mapping[str, str]] = []
 
     async def send(
         self,
@@ -95,6 +96,7 @@ class RecordedWeb:
         max_bytes: int,
     ) -> RawResponse:
         self.sent.append((host, target))
+        self.headers.append(headers)
         parts = urlsplit(target)
         query = dict(parse_qsl(parts.query))
         if host != HOST or method != "GET":
