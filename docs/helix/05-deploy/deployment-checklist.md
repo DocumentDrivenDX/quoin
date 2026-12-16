@@ -135,7 +135,10 @@ PR 146). Checked for every operation of the three workflows:
 
 A unit test fails when a tool is added that is tied to nothing. Quoin's own route starts each session
 about one engagement with batten's `start_session`, and batten refuses a call about another one as
-`outside_scope`. It also stops the session when the person loses that engagement.
+`outside_scope`. It also stops the session when the person loses that engagement. The audit record's
+`engagement` attribute comes from a row that a person can add to a session of their own, so it can name
+an engagement the session was not started about. That opens no document; see the known limit in
+[ADR-006](../02-design/adr/ADR-006-engagement-entitlements-and-access-table.md).
 
 ## Dependencies
 
