@@ -81,7 +81,7 @@ async def run(smoke: Smoke) -> tuple[bool, dict[str, str]]:
 
 
 async def test_a_working_quoin_passes_every_check(quoin: Quoin, served: str) -> None:
-    quoin.switch.model = Script(("list_engagements", {}))
+    quoin.switch.model = Script(("list_documents", {"engagement_id": "eng-harbor"}))
     first, second = (person(quoin, served, name) for name in ("lead", "reviewer"))
     held, said = await run(Smoke(first, Gated(served, {}), second, pause=0.05))
     assert held, said
@@ -95,7 +95,7 @@ async def test_a_working_quoin_passes_every_check(quoin: Quoin, served: str) -> 
 async def test_a_run_with_one_person_says_what_it_did_not_check(
     quoin: Quoin, served: str
 ) -> None:
-    quoin.switch.model = Script(("list_engagements", {}))
+    quoin.switch.model = Script(("list_documents", {"engagement_id": "eng-harbor"}))
     first = person(quoin, served, "lead")
     held, said = await run(Smoke(first, Gated(served, {}), pause=0.05))
     assert held
@@ -107,7 +107,7 @@ async def test_a_long_history_is_read_to_its_end(
     quoin: Quoin, served: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(smoke_workspace, "PAGE", 2)
-    quoin.switch.model = Script(("list_engagements", {}))
+    quoin.switch.model = Script(("list_documents", {"engagement_id": "eng-harbor"}))
     held, said = await run(
         Smoke(person(quoin, served, "lead"), Gated(served, {}), pause=0.05)
     )
@@ -117,7 +117,7 @@ async def test_a_long_history_is_read_to_its_end(
 async def test_a_refusal_counts_only_when_the_second_person_can_read_something(
     quoin: Quoin, served: str
 ) -> None:
-    quoin.switch.model = Script(("list_engagements", {}))
+    quoin.switch.model = Script(("list_documents", {"engagement_id": "eng-harbor"}))
     first, second = (person(quoin, served, name) for name in ("lead", "guest"))
     held, said = await run(Smoke(first, Gated(served, {}), second, pause=0.05))
     assert not held

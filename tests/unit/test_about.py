@@ -123,6 +123,6 @@ def test_every_tool_is_tied_to_a_record_of_its_session() -> None:
         if operations[tool["operation"]].resource is None
     }
     assert untied == {"list_engagements"}
-    # It names every engagement of the person: only before one is held, or when there is one.
+    # It names every engagement of the person, so only a session about none has it.
     offering = {s["id"] for s in agent["states"] if untied & set(s["tools"])}
-    assert offering == {"choose", "answer"}
+    assert offering == {"choose"}

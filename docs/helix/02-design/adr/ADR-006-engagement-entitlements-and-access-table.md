@@ -32,8 +32,8 @@ ddx:
 are a batten concept, not Quoin code. The port is batten
 CONTRACT-035 (resource entitlements, Proposed, merged in batten PR 80): typed subjects (kind and id), `policy_denied` for a
 revoked held scope, and `x.batten.denied` for a record refused at dispatch, with the batten reason
-in audit. Batten compares each call with the engagement a session holds since PR 113; Quoin does not
-start such sessions yet.
+in audit. Batten compares each call with the engagement a session holds since PR 113, and Quoin's
+own route starts each session about one (`sessions.py`).
 
 Depends on: batten CONTRACT-035 (Proposed, merged in batten PR 80) and BFR-02 (row-rule
 qualification); batten CONTRACT-033 (policy
@@ -77,7 +77,16 @@ only declarations and data.
 
    `hold_engagement` is a mutation that declares `engagement` (`engagement_id`) and `read`. It adds a
    row to the caller's own session and changes nothing in the engagement, so whoever may read the
-   engagement may hold it. `locate_engagement` and `locate_document` are the `resolve` queries.
+   engagement may hold it. That row is for the page and the audit record only. What batten compares
+   calls with is the scope the host sets when Quoin's route starts the session (`sessions.py`).
+   **Known limit:** a person can call `hold_engagement` themselves on a session of their own that has
+   no such row, for example one started on batten's own route. The page heading and the `engagement`
+   attribute of the audit record then name that engagement, although the session was not started about
+   it. It opens nothing: the session is offered no document tool, and the person must be allowed to
+   read the engagement they name. So that attribute alone does not show what a session could reach;
+   the resource facts and refusals that batten records for each call do.
+   The record of the session's start is made before that row, so it names the session and not the engagement.
+   `locate_engagement` and `locate_document` are the `resolve` queries.
 
    `manage` is never granted by team membership; it belongs to the access administrator's role
    grant plus a `manage` allow row. Records owned by one person (`company-research` subjects and

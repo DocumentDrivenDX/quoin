@@ -123,6 +123,10 @@ citations, a refused document and an audit record that survives a restart all wo
 | The App does not install from `requirements.txt` on the platform's Python 3.11 | It is packaged as a uv project, on 3.13 | `deploy/pyproject.toml` |
 | About five turns wrote 1,269 audit rows | 348 of them were Quoin looking up the session's engagement for every frame. Now it asks once a turn while none is held, and once in all when one is. 513 are batten's own authorization rows | Quoin's part is done |
 
+On 2026-12-16 the stores, the table install, the approvals, the fabricated records, a search, refusals
+and one agent turn also ran in the runbook's new order, on batten's local imitation of Lakebase with
+the platform's roles, functions and pgvector imitated. Nothing ran on the workspace that day.
+
 ## Resources of each operation
 
 Batten compares a tool call with the session's resources only when the operation declares one (batten
@@ -131,13 +135,16 @@ PR 146). Checked for every operation of the three workflows:
 | Operations | Tied to the session by |
 |---|---|
 | `list_documents`, `search_documents`, `read_document`, `hold_engagement` | The engagement each declares. A document is first looked up to find its engagement |
-| `list_engagements` | Nothing: it lists what the person may read, across engagements. So the agent has it only until the session holds an engagement, or when the person has just one |
+| `list_engagements` | Nothing: it lists what the person may read, across engagements. So the agent has it only in a session that holds no engagement, which the page never starts |
 | Company research and topic watch tools | No engagement; these records belong to their owner. `about.py` refuses a subject or watch that is not the session's own. `propose_subject` creates one |
 | `load_fabricated_records` and the scheduled operations | Not tools. They need their own role and write as the batch role |
 
-A unit test fails when a tool is added that is tied to nothing. **Batten does not yet hold the session
-itself to its engagement**: nothing in Quoin calls `start_session`, so this rests on Quoin's own facts
-and checks and on the row rules. Pinning the session is a slice of its own.
+A unit test fails when a tool is added that is tied to nothing. Quoin's own route starts each session
+about one engagement with batten's `start_session`, and batten refuses a call about another one as
+`outside_scope`. It also stops the session when the person loses that engagement. The audit record's
+`engagement` attribute comes from a row that a person can add to a session of their own, so it can name
+an engagement the session was not started about. That opens no document; see the known limit in
+[ADR-006](../02-design/adr/ADR-006-engagement-entitlements-and-access-table.md).
 
 ## Dependencies
 
@@ -182,7 +189,7 @@ Each of these works on the local host and assumes it.
 | The release declares its entitlements and the engagement each operation is about. Written, and batten's preparation script accepts it. The deployed model has no rows | Nothing | QA: typed refusals |
 | The fabricated records are loaded by an operation, `load_fabricated_records`, which only a release written with `--fabricated` has. It needs the role `loader` and five approvals, writes as the batch role, gives the rows to the people who are installed, and can be repeated. Written and tested on the local host and on batten's local imitation of Lakebase | Nothing | QA: something to ask about |
 | The same operation fills the search index when the release has document search, with the installed people as readers | Nothing | Document search |
-| The session is pinned to its engagement with batten's `start_session`, so that batten refuses another one itself | Nothing | Research on real engagements; not the first deployment |
+| The session is pinned to its engagement with batten's `start_session` (`sessions.py`). Written, and tested on the local host | Nothing | QA |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read `ledger-key` and `host-material` from the secret scope and set `BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`, with the App's values | D3, D4 and batten 9 | Watch |
 | Scheduled runs use tables only through batten's batch access, in their hooks. In a job the execution's own table port refuses every call, so that no code can name a person and act as them. Written (`collect.py`, `records.py`), and tested on the local host. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | Nothing | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |

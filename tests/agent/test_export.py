@@ -61,13 +61,15 @@ async def test_a_collector_gets_attributes_and_no_document_text(
         actor = host.local.identities.resolve(host.local.identities.login("analyst"))
         assert actor is not None
         client = host.agents.client(actor)
-        session = await client.create(spec=AGENT_ID)
-        hold = {"session_id": session.id, "engagement_id": "eng-harbor"}
+        session = await host.agents.start_session(
+            actor, AGENT_ID, {"engagement": ["eng-harbor"]}
+        )
+        hold = {"session_id": session, "engagement_id": "eng-harbor"}
         held = await host.local.host.invoke_scoped(
             OperationCall("hold_engagement", hold, actor, "0" * 32)
         )
         assert held.status == "succeeded", held
-        result = await (await client.send(session.id, question)).result()
+        result = await (await client.send(session, question)).result()
         assert "nine percent" in result.messages[-1].content
 
     logs = [

@@ -1,8 +1,7 @@
 """The engagement-qa agent workflow: its prompts, its tools by state, and its facts.
 
 batten reads the declaration and Tether runs it. A state offers tools; the facts decide the
-state from the database, never from what the model said. batten computes them again before
-every tool call.
+state, never what the model said. batten computes them again before every tool call.
 """
 
 from __future__ import annotations
@@ -15,7 +14,8 @@ from batten.tether import FactContext
 ALIAS = "assistant"
 SCREENING = "screening"  # used by scheduled runs, never by an agent
 AGENT_ID = "engagement-qa"
-VERSION = "0.2.2"
+KIND = "engagement"  # of the resource its session is about; see operations.py
+VERSION = "0.3.0"
 WITHOUT_SEARCH = f"{VERSION}-no-search"  # what a release without the search runs
 EVALS = "engagement-qa.evals.jsonl"
 MAX_OUTPUT_TOKENS = 16_384  # a research draft is the longest reply
@@ -107,29 +107,11 @@ AGENT: dict[str, object] = {
             ),
         },
         {
-            # batten cannot yet compare a document's engagement with the session's (batten
-            # gap 2), so nobody who can read a second engagement is offered a document tool.
-            "id": "withheld",
-            "title": "Documents withheld",
-            "when": ["engagement_held"],
-            # Not even the list: no resource ties it to the session, so it would name the others.
-            "tools": [],
-            "prompt": (
-                "Documents are withheld in this session: this person can read more than one "
-                "engagement, and the session cannot yet be limited to one. Say so; you "
-                "cannot read documents here."
-            ),
-        },
-        {
             "id": "answer",
             "title": "Answer from the engagement's documents",
-            "when": ["engagement_held", "only_engagement"],
-            "tools": [
-                "list_engagements",
-                "list_documents",
-                "search_documents",
-                "read_document",
-            ],
+            "when": ["engagement_held"],
+            # Not the list of engagements: it would name the others.
+            "tools": ["list_documents", "search_documents", "read_document"],
             "prompt": (
                 "The person chose an engagement and names it in their message. Find its "
                 "documents that bear on the question, read them, then answer."
@@ -139,27 +121,13 @@ AGENT: dict[str, object] = {
 }
 
 
-async def _held(context: FactContext) -> object:
-    outcome = await context.query("held_engagement", {"session_id": context.session_id})
-    if outcome.status != "succeeded":
-        raise RuntimeError(outcome.code or outcome.status)
-    return outcome.result["engagement"]
-
-
 async def engagement_held(context: FactContext) -> bool:
-    """True when this session has an engagement its owner may still read."""
-    return await _held(context) is not None
+    """True when this session was started about an engagement (`sessions.py`). Batten checks at
+    every gate that its owner may still read it."""
+    return bool(context.held.get(KIND))
 
 
-async def only_engagement(context: FactContext) -> bool:
-    """True when the session's engagement is the only one its owner may read."""
-    outcome = await context.query("list_engagements")
-    if outcome.status != "succeeded":
-        raise RuntimeError(outcome.code or outcome.status)
-    return outcome.result == {"engagements": [await _held(context)], "more": False}
-
-
-FACTS = {"engagement_held": engagement_held, "only_engagement": only_engagement}
+FACTS = {"engagement_held": engagement_held}
 
 
 def cases(name: str) -> str:

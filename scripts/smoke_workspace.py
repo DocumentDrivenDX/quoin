@@ -27,8 +27,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-AGENT = "engagement-qa"
-QUESTION = "Which engagements can I read? List them."
+QUESTION = "Which documents does this engagement have? List them."
 TABLE_COMMAND = "get_watch"  # a command of the model, which nobody may call by name
 DOCUMENT = "doc-harbor-costs"  # the first person reads it; a rule refuses the second
 SCHEDULED = "run-watch"  # what only the application's own identity may run
@@ -197,9 +196,11 @@ class Smoke:
 
     def agent_turn(self) -> str:
         """One question, answered by the model after it used a tool."""
-        session = self._begin()
+        engagement = self._engagement()
+        session = self._begin(engagement)
         path = f"agent/sessions/{session}"
-        asked = {"request_id": str(uuid.uuid4()), "text": QUESTION}
+        text = f"About {engagement}: {QUESTION}"  # the page names it like this too
+        asked = {"request_id": str(uuid.uuid4()), "text": text}
         sent = self.person.ask("POST", f"{path}/turns", asked)
         needs(sent.status == 202, f"the question was answered with {sent.status}")
         self._finish(path)
@@ -260,9 +261,15 @@ class Smoke:
             raise NotRun("both tokens belong to the same person")
         return self.second
 
-    def _begin(self) -> str:
-        wanted = {"request_id": str(uuid.uuid4()), "spec": AGENT}
-        made = self.person.ask("POST", "agent/sessions", wanted)
+    def _engagement(self) -> str:
+        answer = self.person.operation("list_engagements", {})
+        found = answer.get("result", "engagements")
+        needs(found, "the person reads no engagement to ask about")
+        return str(found[0]["id"])
+
+    def _begin(self, engagement: str) -> str:
+        wanted = {"request_id": str(uuid.uuid4()), "engagement_id": engagement}
+        made = self.person.ask("POST", "engagement-sessions", wanted)
         needs(made.status == 201, f"a session was answered with {made.status}")
         self.session = str(made.get("id"))
         return self.session
