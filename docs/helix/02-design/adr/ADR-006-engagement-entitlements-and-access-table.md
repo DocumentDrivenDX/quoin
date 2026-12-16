@@ -26,11 +26,13 @@ ddx:
 
 # ADR-006: Engagement entitlements use batten's resource authorization port with Quoin policy data, and a materialized access table as backstop
 
-**Status**: Proposed. Design only; nothing is built. Owner direction (2026-12-14): entitlements
+**Status**: Proposed. The declarations, the rows and the row-rule backstop are built for reading
+(`operations.py`, `model.py`); the check itself is batten PR 111. Nothing writes yet, so `write` and
+`manage` are declared and unused. Owner direction (2026-12-14): entitlements
 are a batten concept, not Quoin code. The port is batten
 CONTRACT-035 (resource entitlements, Proposed, merged in batten PR 80): typed subjects (kind and id), `policy_denied` for a
 revoked held scope, and `x.batten.denied` for a record refused at dispatch, with the batten reason
-in audit. FEAT-002's enforcement waits until batten builds it.
+in audit. The held engagement's check waits for batten PR 113.
 
 Depends on: batten CONTRACT-035 (Proposed, merged in batten PR 80) and BFR-02 (row-rule
 qualification); batten CONTRACT-033 (policy
@@ -71,6 +73,10 @@ only declarations and data.
    | `annotate_document` (highlights and notes) | FEAT-017 | `document` (`document_id`) | `write` |
    | Create or revise an artifact on an engagement | FEAT-009 | `engagement` (`engagement_id`) | `write` |
    | Write entitlement rows (team membership, exclusions) | FEAT-002 | `engagement` (`engagement_id`) | `manage` |
+
+   `hold_engagement` is a mutation that declares `engagement` (`engagement_id`) and `read`. It adds a
+   row to the caller's own session and changes nothing in the engagement, so whoever may read the
+   engagement may hold it. `locate_engagement` and `locate_document` are the `resolve` queries.
 
    `manage` is never granted by team membership; it belongs to the access administrator's role
    grant plus a `manage` allow row. Records owned by one person (`company-research` subjects and
@@ -167,7 +173,9 @@ but not by the access records.
 
 ## Validation
 
-**Result**: not tested.
+**Result**: partly tested (`tests/engagements`, on batten PR 132): `not_entitled`, `excluded`,
+`resource_required`, `entitlement_unavailable`, and the direct read. Not tested: the agent gates and
+a refused `write`.
 **Evidence**: plan M3 and M8 native tests (`not_entitled` on `Host.invoke` for a document hidden
 by a deny row, `excluded` for a `write` deny on a readable document; `x.batten.denied` with audit
 `outside_scope` or `not_entitled` at dispatch; a direct read that hides

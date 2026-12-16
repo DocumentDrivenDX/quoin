@@ -41,7 +41,7 @@ async function proxied(target: string): Promise<{url: string; cut: () => number;
 test('a release with one workflow offers that one, and the workspace says who is here', async ({page, host}) => {
   const folder = mkdtempSync(join(tmpdir(), 'quoin-release-'));
   try {
-    const made = spawnSync('.venv/bin/python', ['-m', 'novirhyza_quoin.release', join(folder, 'out'), '--page', 'web/dist'], {encoding: 'utf8'});
+    const made = spawnSync('.venv/bin/python', ['-m', 'novirhyza_quoin.release', join(folder, 'out'), '--people', 'deploy/people.example.json', '--page', 'web/dist'], {encoding: 'utf8'});
     expect(made.stderr).toBe('');
     const body = readFileSync(join(folder, 'out/page/index.html'), 'utf8');
     await signIn(page, host, 'analyst'); // the local host stands in for the workspace's sign-in
@@ -52,7 +52,7 @@ test('a release with one workflow offers that one, and the workspace says who is
       called.push(new URL(sent.url()).pathname);
       if (sent.headers()['x-batten-actor']) named.push(sent.url());
     });
-    await page.route('**/apps/quoin/', route => route.fulfill({contentType: 'text/html', body}));
+    await page.route('**/apps/quoin/', route => route.fulfill({contentType: 'text/html', body, headers: {'content-security-policy': "default-src 'self'"}})); // as databricks.py sends it
     await page.goto(`${host.url}/apps/quoin/`);
     await expect(page.locator('#engagements button')).toHaveText(['Harbor warehouse review']);
     await expect(page.getByText(/^Signed in as ./)).toBeVisible();

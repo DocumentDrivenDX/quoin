@@ -11,10 +11,12 @@ entitlement rows; people see only their own rows and nobody changes them through
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
+from dataclasses import astuple
 from pathlib import Path
 from typing import Any
 
-from .policy import readers
+from .policy import Entitlement, readers
 from .seed import DOCUMENTS, ENGAGEMENTS, ENTITLEMENTS, GROUPS, PEOPLE
 
 MODULE = "quoin"
@@ -49,6 +51,7 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
             "ent_resource_kind",
             "ent_resource_id",
             "ent_effect",
+            "ent_expires_at",
         ),
         1,
     ),
@@ -176,6 +179,16 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         1,
     ),
 }
+# Batten reads the entitlement rows by these column names (CONTRACT-035). A value outside
+# `VALUES` would make it refuse every call the row could be about, so the table refuses it.
+EXPIRES = "ent_expires_at"  # empty when the row holds for good; the only such field
+ENTITLEMENT_PREFIX = "ent_"
+VALUES = {
+    "ent_subject_kind": ("person", "group"),
+    "ent_action": ("read", "write", "manage", "*"),
+    "ent_resource_kind": ("engagement", "document"),
+    "ent_effect": ("allow", "deny"),
+}
 WATCH_CONTENT = ("wat_topics", "wat_sources", "wat_recipients", "wat_cadence")
 Rule = dict[str, object]
 DENY: Rule = {"kind": "deny"}
@@ -258,6 +271,18 @@ BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
 BATCH_CHANGES = {"Alert"}  # the one record a scheduled run changes after it added it
 
 
+def _one_of(field: str, values: tuple[str, ...]) -> dict[str, object]:
+    return {
+        "id": field,
+        "name": field,
+        "expression": {
+            "op": "in",
+            "arg": {"op": "field", "field": ref(field)},
+            "values": [{"string": value} for value in values],
+        },
+    }
+
+
 def _table(record: str) -> dict[str, object]:
     name, fields, _keys = RECORDS[record]
     return {
@@ -265,10 +290,15 @@ def _table(record: str) -> dict[str, object]:
         "record": ref(record),
         "name": name,
         "columns": [
-            {"field": ref(f), "name": f, "nativeType": {"kind": "text"}} for f in fields
+            {
+                "field": ref(f),
+                "name": f.removeprefix(ENTITLEMENT_PREFIX),
+                "nativeType": {"kind": "timestamptz" if f == EXPIRES else "text"},
+            }
+            for f in fields
         ],
         "indexes": [],
-        "checks": [],
+        "checks": [_one_of(f, VALUES[f]) for f in fields if f in VALUES],
         "foreignKeys": [],
         "policy": {
             "mode": "native-rls",
@@ -533,7 +563,7 @@ def _commands() -> list[dict[str, object]]:
 
 
 def _rows() -> list[tuple[str, tuple[str, ...]]]:
-    """Every seed row, as (record, values in field order)."""
+    """Every seed row but the entitlements, as (record, values in field order)."""
     people = tuple(PEOPLE)
     rows: list[tuple[str, tuple[str, ...]]] = []
     for ident, title in ENGAGEMENTS.items():
@@ -550,22 +580,24 @@ def _rows() -> list[tuple[str, tuple[str, ...]]]:
             ("DocumentAccess", (doc.id, NATIVE_PEOPLE[person]))
             for person in readers(chain, ENTITLEMENTS, people, GROUPS)
         ]
-    rows += [
-        (
-            "Entitlement",
-            (
-                row.id,
-                row.subject_kind,
-                row.subject,
-                row.action,
-                row.resource_kind,
-                row.resource_id,
-                row.effect,
-            ),
-        )
-        for row in ENTITLEMENTS
-    ]
     return rows
+
+
+def _seed_row(record: str, values: tuple[str, ...]) -> dict[str, object]:
+    """A seeded entitlement never expires, so that field is left out."""
+    fields = [f for f in RECORDS[record][1] if f != EXPIRES]
+    return {
+        "table": RECORDS[record][0],
+        "values": [
+            {"field": ref(field), "value": {"string": value}}
+            for field, value in zip(fields, values, strict=True)
+        ],
+    }
+
+
+def entitlement_rows(rows: Iterable[Entitlement]) -> list[dict[str, object]]:
+    """Policy rows as the model's seed holds them."""
+    return [_seed_row("Entitlement", astuple(row)) for row in rows]
 
 
 def _seed_set() -> dict[str, object]:
@@ -573,14 +605,8 @@ def _seed_set() -> dict[str, object]:
         "id": "fabricated",
         "conflict": "error",
         "rows": [
-            {
-                "table": RECORDS[record][0],
-                "values": [
-                    {"field": ref(field), "value": {"string": value}}
-                    for field, value in zip(RECORDS[record][1], values, strict=True)
-                ],
-            }
-            for record, values in _rows()
+            *(_seed_row(record, values) for record, values in _rows()),
+            *entitlement_rows(ENTITLEMENTS),
         ],
     }
 
@@ -591,9 +617,9 @@ def _elements() -> list[dict[str, object]]:
             "id": name,
             "name": name,
             "kind": "field",
-            "scalarType": "string",
+            "scalarType": "timestamp" if name == EXPIRES else "string",
             "cardinality": "one",
-            "nullability": "required",
+            "nullability": "absent-allowed" if name == EXPIRES else "required",
             "extensions": {},
         }
         for _table_name, names, _keys in RECORDS.values()

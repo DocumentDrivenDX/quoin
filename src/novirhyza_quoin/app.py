@@ -130,6 +130,7 @@ def application(
         GROUPS,
         DATABASE,
         execution,
+        entitlements=operations.ENTITLEMENTS,
         capability_settings={
             "model": MODEL_SETTINGS,
             "agents": AGENTS,

@@ -1,13 +1,16 @@
 """What batten's Databricks preparation reads, written from the same declarations the local host uses.
 
-    python -m novirhyza_quoin.release OUT [--workflows engagement-qa ...] [--page DIST] [--notify FILE]
+    python -m novirhyza_quoin.release OUT --people people.json [--workflows engagement-qa ...] \
+        [--page DIST] [--notify FILE]
 
 It writes `quoin.bab` (the model and who may call what), `capabilities.json` and, when a chosen
 workflow runs on a schedule, `jobs.json`. With `--page` it also copies the built page, set to offer
 those workflows and to show who the workspace signed in. The packaging is the same for one workflow or all three.
-Nothing here is an operator's secret or a workspace's name.
+Nothing here is an operator's secret or a workspace's name, but the model then names the people
+of `people.json`, so it stays out of the repository.
 
-The bundle names Quoin's own operations in the form batten PR 130 reads. It is not merged yet.
+The bundle names Quoin's own operations in the form batten PR 130 reads, and what each is about in
+the form of PR 132. Neither is merged yet.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ import json
 import shutil
 import zipfile
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from batten.contracts import Operation
@@ -26,9 +29,11 @@ from batten.contracts import Operation
 from . import alerts, collect, operations, public_web, research, search, watch
 from .app import ID
 from .collect import CollectHooks
-from .model import PATH
+from .model import NATIVE_PEOPLE, PATH, entitlement_rows
+from .policy import Entitlement
 from .research import WebHooks
 from .research_agent import AGENT as RESEARCH
+from .seed import ENTITLEMENTS, GROUPS
 from .watch import WatchHooks
 from .watch_agent import AGENT as TOPIC_WATCH
 from .workflows import AGENT as ENGAGEMENT_QA
@@ -103,6 +108,17 @@ def _declared(
                 if operation.attributes
                 else {}
             ),
+            **(
+                {
+                    "resource": {
+                        "kind": operation.resource.kind,
+                        "input": operation.resource.input,
+                        "action": operation.resource.action,
+                    }
+                }
+                if operation.resource
+                else {}
+            ),
             **({"job": True} if job else {}),
         }
         for operation in found
@@ -115,6 +131,7 @@ def manifest(parts: Iterable[Workflow], model: bytes) -> dict[str, object]:
     for part in parts:
         declared += _declared(part.operations, MEMBER)
         declared += _declared(part.scheduled, RUNNERS, job=True)
+    entitled = any("resource" in operation for operation in declared)
     return {
         "format": "batten.bundle/1",
         "application": {
@@ -123,7 +140,37 @@ def manifest(parts: Iterable[Workflow], model: bytes) -> dict[str, object]:
             "path": MODEL_FILE,
         },
         "operations": declared,
+        # A release without engagement-qa has no operation to decide about.
+        **({"entitlements": operations.ENTITLEMENTS} if entitled else {}),
     }
+
+
+def for_people(model: bytes, people: Mapping[str, str]) -> bytes:
+    """The model with its entitlement rows about `people`, who each stand in for the fabricated
+    person whose database role they get. The seeded rows name nobody of a workspace, and a
+    workspace has none of the seed's groups, so a group's row becomes one for each member."""
+    standing: dict[str, list[str]] = {person: [] for person in NATIVE_PEOPLE}
+    persona = {native: person for person, native in NATIVE_PEOPLE.items()}
+    for principal, native in sorted(people.items()):
+        if native not in persona or not principal.startswith("user:"):
+            raise ValueError("people.json gives each user: one of the fabricated roles")
+        standing[persona[native]].append(principal)
+    rows = [
+        replace(row, id=f"{row.id}-{n}", subject_kind="person", subject=principal)
+        for row in ENTITLEMENTS
+        for n, principal in enumerate(_subjects(row, standing), 1)
+    ]
+    document = json.loads(model)
+    (module,) = document["modules"]
+    (seed,) = module["extensions"]["umf.tables"]["seedSets"]
+    others = [row for row in seed["rows"] if row["table"] != "entitlements"]
+    seed["rows"] = [*others, *entitlement_rows(rows)]
+    return (json.dumps(document, indent=1) + "\n").encode()
+
+
+def _subjects(row: Entitlement, standing: Mapping[str, list[str]]) -> list[str]:
+    named = [row.subject] if row.subject_kind == "person" else GROUPS[row.subject]
+    return [principal for person in named for principal in standing[person]]
 
 
 def capabilities(
@@ -158,9 +205,13 @@ def _model(*, scheduled: bool) -> dict[str, object]:
 
 
 def write(
-    folder: Path, chosen: Iterable[str], notify: Mapping[str, object] | None = None
+    folder: Path,
+    chosen: Iterable[str],
+    notify: Mapping[str, object] | None = None,
+    people: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """Write the documents into a new or empty folder, and say which."""
+    """Write the documents into a new or empty folder, and say which. Without `people` the model
+    is the local host's, whose entitlements are for the fabricated people only."""
     names = set(chosen)
     if not names or not names <= set(WORKFLOWS):
         raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
@@ -169,10 +220,12 @@ def write(
     jobs = {name: value for part in parts for name, value in part.jobs.items()}
     if jobs:
         documents["jobs.json"] = {**jobs, "prefix": ID, "resource": f"jobs:{ID}"}
+    model = PATH.read_bytes()
+    if people is not None:
+        model = for_people(model, people)
     folder.mkdir(parents=True, exist_ok=True)
     if any(folder.iterdir()):
         raise ValueError("the folder is not empty")
-    model = PATH.read_bytes()
     with zipfile.ZipFile(folder / "quoin.bab", "w", zipfile.ZIP_DEFLATED) as bundle:
         for name, content in (
             ("manifest.json", _json(manifest(parts, model))),
@@ -207,12 +260,16 @@ def main() -> None:
     parser.add_argument(
         "--workflows", nargs="+", choices=list(WORKFLOWS), default=["engagement-qa"]
     )
+    parser.add_argument(
+        "--people", type=Path, required=True, help="the people to install, people.json"
+    )
     parser.add_argument("--page", type=Path, help="the built page, web/dist")
     parser.add_argument("--notify", type=Path, help="the mail channel, for topic-watch")
     args = parser.parse_args()
     notify = json.loads(args.notify.read_text()) if args.notify else None
     try:
-        print("\n".join(write(args.folder, args.workflows, notify)))
+        people = json.loads(args.people.read_text())["people"]
+        print("\n".join(write(args.folder, args.workflows, notify, people)))
         if args.page:
             write_page(args.folder, args.page, args.workflows)
             print("page/")

@@ -279,11 +279,11 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
-1. **Resource entitlements.** Of CONTRACT-035 only rule 7 (deny by default) and the row backstop
-   of rule 6 are built. No operation can declare a resource, and no batten code returns
-   `not_entitled`, `excluded`, `resource_required`, `outside_scope` or
-   `entitlement_unavailable`. Until it is built, the row rules alone decide what a person reads: a
-   forbidden document is hidden, with no typed reason.
+1. **Resource entitlements.** Built in batten PR 111, and for the Databricks hosts in PR 132;
+   neither is merged. Quoin declares the engagement or document each operation is about
+   (`operations.py`), and its tests pass on PR 132's commit: a hidden, absent or malformed document
+   id gives `not_entitled`, an exclusion added later gives `excluded` at the next call, and rows that
+   cannot be read give `entitlement_unavailable`. `outside_scope` waits for PR 113 (gap 2).
 2. **The engagement a session holds.** Partly built: since batten PR 110 a host can start a session
    that holds an engagement, and `AgentRequest` carries the session id. The check that compares each
    call with it is batten PR 113, open. Until it lands, the workflow withholds its document tools
@@ -347,6 +347,13 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    session's person. PR 133, a draft, runs jobs on such a release; its preparation script accepts
    and loads Quoin's documents for all three workflows. Batten's preparation script in PR 130
    accepts the documents `release.py` writes for engagement-qa and company research.
+   `databricks.py` is the App's entry point for engagement-qa, written against PR 132.
+14. **The size of a turn on Databricks.** Tether reads a turn's entries at once. The local host
+   allows 5,000, because a company research turn of fifteen steps made about 1,000. Batten's
+   Databricks host opens the agent store itself, with Tether's default of 1,000 and no setting.
+   Asking for more there fails every question, so `limits.py` asks for the default. That is enough
+   for engagement-qa, which takes at most eight steps. Company research needs the setting, which
+   batten PR 142, open, adds.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.

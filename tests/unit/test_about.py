@@ -32,9 +32,13 @@ class Asked:
 
 
 def call(
-    session: str = "s-1", person: str = "analyst", agent: str = "engagement-qa"
+    session: str = "s-1",
+    person: str = "analyst",
+    agent: str | None = "engagement-qa",
+    turn: str | None = "t-1",
 ) -> AgentCall:
-    return AgentCall(actor=Actor(person), agent=agent, session=session, turn="t-1")
+    """Batten leaves the agent or the turn out when it does not know them."""
+    return AgentCall(Actor(person), agent, session, turn)
 
 
 async def test_the_frames_of_a_turn_cost_one_read() -> None:
@@ -46,13 +50,22 @@ async def test_the_frames_of_a_turn_cost_one_read() -> None:
     assert set(found[0]) == {"workflow", "workflow_version", "engagement"}
 
 
-async def test_nothing_is_remembered_before_a_session_holds_one() -> None:
-    ask = Asked(NONE, "unavailable", HELD)
+async def test_a_session_that_holds_none_costs_one_read_a_turn() -> None:
+    ask = Asked(NONE, NONE, "unavailable", HELD)
     describe = about.attributes(ask)
-    assert "engagement" not in await describe(call())
+    for turn in (None, "t-1", None, "t-1", "t-1"):
+        assert "engagement" not in await describe(call(turn=turn))
+    assert ask.calls == 2
     with pytest.raises(RuntimeError, match="unavailable"):
-        await describe(call())
-    assert (await describe(call()))["engagement"] == "eng-harbor"
+        await describe(call(turn="t-2"))
+    assert (await describe(call(turn="t-2")))["engagement"] == "eng-harbor"
+    assert (await describe(call(turn=None)))["engagement"] == "eng-harbor"
+    assert ask.calls == 4
+
+
+async def test_a_frame_that_names_no_agent_still_names_the_engagement() -> None:
+    found = await about.attributes(Asked(HELD))(call(agent=None, turn=None))
+    assert found == {"engagement": "eng-harbor"}
 
 
 async def test_one_persons_answer_is_not_anothers() -> None:
