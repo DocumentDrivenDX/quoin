@@ -298,6 +298,11 @@ function clear(): void {
 // Show one session, or the list of engagements when there is none.
 async function show(id: string | null, held: Engagement | null): Promise<void> {
   clear();
+  // A failure from here on belongs to the new view, so it is reported there.
+  await attempt(() => load(id, held));
+}
+
+async function load(id: string | null, held: Engagement | null): Promise<void> {
   const mine = view;
   if (!id || !held) {
     if (!actor) return;
