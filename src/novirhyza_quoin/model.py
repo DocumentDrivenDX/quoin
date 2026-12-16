@@ -1,7 +1,8 @@
 """Quoin's UMF model: records, row rules, table commands and the fabricated seed.
 
-`uv run python -m novirhyza_quoin.model` writes `models/quoin.umf.json`, the file the host
-installs. A unit test fails when that file is stale.
+`uv run python -m novirhyza_quoin.model` writes `models/quoin.umf.json`, the file the local host
+installs. A unit test fails when that file is stale. A deployment gets `deployed()`, the same
+model without the seed: UMF refuses to install one that has rows (see `fabricated.py`).
 
 Row rules decide what each person reads (ADR-006 decision 5). `EngagementAccess` and
 `DocumentAccess` hold one row per resource and person who may read it, filled from the
@@ -16,7 +17,7 @@ from dataclasses import astuple
 from pathlib import Path
 from typing import Any
 
-from .policy import Entitlement, readers
+from .policy import readers
 from .seed import DOCUMENTS, ENGAGEMENTS, ENTITLEMENTS, GROUPS, PEOPLE
 
 MODULE = "quoin"
@@ -378,7 +379,8 @@ def _write(name: str, parameters: tuple[str, ...], body: Rule) -> dict[str, obje
 
 def _add(name: str, record: str, owner_field: str = "") -> dict[str, object]:
     """Insert one row. `owner_field` is the caller; every other field is a parameter."""
-    table, fields, _keys = RECORDS[record]
+    table, every, _keys = RECORDS[record]
+    fields = tuple(f for f in every if f != EXPIRES)  # left empty
     mine = {"field": ref(owner_field), "value": {"kind": "currentPrincipal"}}
     return _write(
         name,
@@ -430,6 +432,12 @@ def _commands() -> list[dict[str, object]]:
         ),
         _read("get_document", "Document", RECORDS["Document"][1], "doc_id", one=True),
         _read("get_session", "Session", ("ses_engagement",), "ses_id", one=True),
+        # No row rule lets a person add these. See `fabricated.py`.
+        _add("add_engagement", "Engagement"),
+        _add("add_engagement_reader", "EngagementAccess"),
+        _add("add_document", "Document"),
+        _add("add_document_reader", "DocumentAccess"),
+        _add("add_entitlement", "Entitlement"),
         _add("add_session", "Session", "ses_owner"),
         _add("add_subject", "Subject", "sub_owner"),
         _read("get_subject", "Subject", RECORDS["Subject"][1], "sub_id", one=True),
@@ -562,9 +570,10 @@ def _commands() -> list[dict[str, object]]:
     ]
 
 
-def _rows() -> list[tuple[str, tuple[str, ...]]]:
-    """Every seed row but the entitlements, as (record, values in field order)."""
-    people = tuple(PEOPLE)
+def seed_rows(people: Iterable[str]) -> list[tuple[str, tuple[str, ...]]]:
+    """Every seed row but the entitlements, as (record, values in field order). Only `people`,
+    some of the fabricated ones, get access rows."""
+    people = tuple(people)
     rows: list[tuple[str, tuple[str, ...]]] = []
     for ident, title in ENGAGEMENTS.items():
         rows.append(("Engagement", (ident, title)))
@@ -595,18 +604,13 @@ def _seed_row(record: str, values: tuple[str, ...]) -> dict[str, object]:
     }
 
 
-def entitlement_rows(rows: Iterable[Entitlement]) -> list[dict[str, object]]:
-    """Policy rows as the model's seed holds them."""
-    return [_seed_row("Entitlement", astuple(row)) for row in rows]
-
-
 def _seed_set() -> dict[str, object]:
     return {
         "id": "fabricated",
         "conflict": "error",
         "rows": [
-            *(_seed_row(record, values) for record, values in _rows()),
-            *entitlement_rows(ENTITLEMENTS),
+            *(_seed_row(record, values) for record, values in seed_rows(PEOPLE)),
+            *(_seed_row("Entitlement", astuple(row)) for row in ENTITLEMENTS),
         ],
     }
 
@@ -646,7 +650,7 @@ def _elements() -> list[dict[str, object]]:
     return [*fields, *records]
 
 
-def build() -> dict[str, object]:
+def build(*, seeded: bool = True) -> dict[str, object]:
     return {
         "umf": "0.10.0",
         "id": "quoin.engagements",
@@ -661,7 +665,7 @@ def build() -> dict[str, object]:
                     "umf.tables": {
                         "profile": "postgresql18/0.1",
                         "tables": [_table(record) for record in RECORDS],
-                        "seedSets": [_seed_set()],
+                        "seedSets": [_seed_set()] if seeded else [],
                         "commands": _commands(),
                     }
                 },
@@ -672,6 +676,11 @@ def build() -> dict[str, object]:
 
 def text() -> str:
     return json.dumps(build(), indent=1) + "\n"
+
+
+def deployed() -> bytes:
+    """The model of a release: the same records, rules and commands, and no row."""
+    return (json.dumps(build(seeded=False), indent=1) + "\n").encode()
 
 
 if __name__ == "__main__":
