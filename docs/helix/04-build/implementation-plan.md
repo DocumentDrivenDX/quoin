@@ -257,7 +257,7 @@ State on 2026-12-15. `pyproject.toml` names the batten commit this runs on.
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
 | Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install, as the access records are (batten gap 3) |
-| Typed entitlement refusals and the engagement lock | Built (`operations.py`, `sessions.py`, `tests/agent`) on a batten commit that is not merged (gap 1 below) |
+| Typed entitlement refusals and the engagement lock | Built (`operations.py`, `sessions.py`, `tests/agent`) |
 
 Company research (FEAT-013), on the same local host with fabricated public pages. It reads public
 sources and the person's own research records, so it waits for neither gap 1 nor gap 2.
@@ -280,25 +280,22 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
-1. **Resource entitlements.** Built in batten PR 111, which is merged, and for the Databricks
-   hosts in PR 132, which is not. Quoin declares the engagement or document each operation is about
-   (`operations.py`), and its tests pass on PR 132's commit: a hidden, absent or malformed document
+1. **Resource entitlements.** Closed by batten PRs 111 and 132. Quoin declares the engagement or document each operation is about
+   (`operations.py`), and its tests pass: a hidden, absent or malformed document
    id gives `not_entitled`, an exclusion added later gives `excluded` at the next call, and rows that
    cannot be read give `entitlement_unavailable`.
-2. **The engagement a session holds.** Closed by batten PRs 110 and 113, both merged. Quoin's own route
+2. **The engagement a session holds.** Closed by batten PRs 110 and 113. Quoin's own route
    starts each session about one engagement (`sessions.py`), and batten refuses a call about another
    one (MAT-07, `tests/agent`). A session that a client starts on batten's own route holds nothing
    and is offered no document tool.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
-   install. Batten PRs 114 and 128, open, let a hook run listed table commands as the application's
+   install. Batten PRs 114 and 128 let a hook run listed table commands as the application's
    batch role. Scheduled runs now use that (`collect.py`), and their identity has no database role
    and no row rule of its own. Writing access records at run time is not built in Quoin.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
-   declares, and an agent's model-call frames carry what the host's `attributes` hook returns. The
-   frames for an agent's tool calls, refusals and state changes carry neither (batten CONTRACT-001
-   lists this as not built). So a refusal can be traced to a session but names no engagement or
-   workflow version, and the audit-completeness test of the test plan cannot pass yet.
+   declares, and an agent's model-call frames carry what the host's `attributes` hook returns. Since
+   batten PR 112 the frames for its tool calls, refusals and state changes carry that too.
 5. **Evaluation cases that need an engagement.** `run_cases` creates the session itself and gives
    `setup` no session id, so a case cannot choose an engagement first. It also has no check for a
    refused tool, for text a reply must not contain, or for a citation. Those cases are ordinary
@@ -328,31 +325,29 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 11. **The time a job may take.** A job's operation gets the host's ordinary limit for one call (30
    seconds), even when the operation declares a longer one, because its scope is opened without
    naming it. A first run over full sources with a real model may not finish. It loses nothing: the
-   sources left show as not attempted and the next run continues. Batten PR 124, open, gives a job
+   sources left show as not attempted and the next run continues. Closed: batten PR 124 gives a job
    the time it declares, up to the operator's ceiling.
 12. **A job whose operation has a hook, on Databricks.** The three scheduled operations do their work
    in hooks, because only a hook gets the egress, model, jobs and notification clients. The
    coordinator reports that `batten-databricks job` takes no operator bindings and therefore
-   refuses a release that declares hooks. Batten PR 126, open, lets the application start its jobs
+   refuses a release that declares hooks. Closed: batten PR 126 lets the application start its jobs
    from an entry point with its own bindings. Quoin's entry point for them is not written: it needs
    the research provider (D3) and the mail channel (D4). Scheduled watches run on the local host
    only. Quoin has not tried either command.
-13. **An application's own operations on Databricks.** Both Databricks hosts take their operations
+13. **An application's own operations on Databricks.** Closed. Both Databricks hosts took their operations
    from the release alone, so none of Quoin's 33 operations could be deployed: preparing Quoin's
-   model with batten PR 119 serves its tables and refuses a hook, a grant or a job that names an
-   operation of Quoin. **This stops the deployment.** Batten PR 127 (SD-012, open) designs the answer:
+   model refused a hook, a grant or a job that names an operation of Quoin. With batten PR 130 (SD-012)
    the release names the operations and their roles, and the application supplies the execution, as on
-   the local host. PR 130, a draft, builds it; PR 131 lets `authorize` and `attributes` read as the
-   session's person. PR 133, a draft, runs jobs on such a release; its preparation script accepts
-   and loads Quoin's documents for all three workflows. Batten's preparation script in PR 130
-   accepts the documents `release.py` writes for engagement-qa and company research.
-   `databricks.py` is the App's entry point for engagement-qa, written against PR 132.
+   the local host. PR 131 lets `authorize` and `attributes` read as the
+   session's person. PR 133 runs jobs on such a release, and its preparation script accepts
+   Quoin's documents for all three workflows.
+   `databricks.py` is the App's entry point for engagement-qa.
 14. **The size of a turn on Databricks.** Tether reads a turn's entries at once. The local host
    allows 5,000, because a company research turn of fifteen steps made about 1,000. Batten's
-   Databricks host opens the agent store itself, with Tether's default of 1,000 and no setting.
-   Asking for more there fails every question, so `limits.py` asks for the default. That is enough
-   for engagement-qa, which takes at most eight steps. Company research needs the setting, which
-   batten PR 142, open, adds.
+   Databricks host opens the agent store itself. It allowed 1,000 when `limits.py` was written, so that
+   is what Quoin asks for. That is enough
+   for engagement-qa, which takes at most eight steps. Company research needs more. Since batten PR 142
+   the host allows 2,000 and the operator can set it; Quoin does not ask for that yet.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
@@ -189,8 +190,11 @@ async def test_a_session_stops_when_its_engagement_is_withdrawn(
         with pytest.raises(ExecutionDenied):
             await ask(quoin, "lead", ident, "Read it", script)
         assert script.requests == []
-        found = frames(quoin)[mark:]
-        assert any(str(f["status"]).startswith(recorded) for f in found)
+        async with asyncio.timeout(10):  # batten writes these records in the background
+            while not any(
+                str(f["status"]).startswith(recorded) for f in frames(quoin)[mark:]
+            ):
+                await asyncio.sleep(0.05)
 
 
 async def test_nobody_starts_a_session_about_what_they_may_not_read(

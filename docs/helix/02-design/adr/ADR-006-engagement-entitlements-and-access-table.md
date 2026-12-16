@@ -32,7 +32,8 @@ ddx:
 are a batten concept, not Quoin code. The port is batten
 CONTRACT-035 (resource entitlements, Proposed, merged in batten PR 80): typed subjects (kind and id), `policy_denied` for a
 revoked held scope, and `x.batten.denied` for a record refused at dispatch, with the batten reason
-in audit. The held engagement's check waits for batten PR 113.
+in audit. Batten compares each call with the engagement a session holds since PR 113, and Quoin's
+own route starts each session about one (`sessions.py`).
 
 Depends on: batten CONTRACT-035 (Proposed, merged in batten PR 80) and BFR-02 (row-rule
 qualification); batten CONTRACT-033 (policy
@@ -84,6 +85,7 @@ only declarations and data.
    it. It opens nothing: the session is offered no document tool, and the person must be allowed to
    read the engagement they name. So that attribute alone does not show what a session could reach;
    the resource facts and refusals that batten records for each call do.
+   The record of the session's start is made before that row, so it names the session and not the engagement.
    `locate_engagement` and `locate_document` are the `resolve` queries.
 
    `manage` is never granted by team membership; it belongs to the access administrator's role
@@ -181,7 +183,7 @@ but not by the access records.
 
 ## Validation
 
-**Result**: partly tested (`tests/engagements`, on batten PR 132): `not_entitled`, `excluded`,
+**Result**: partly tested (`tests/engagements`): `not_entitled`, `excluded`,
 `resource_required`, `entitlement_unavailable`, and the direct read. Not tested: the agent gates and
 a refused `write`.
 **Evidence**: plan M3 and M8 native tests (`not_entitled` on `Host.invoke` for a document hidden

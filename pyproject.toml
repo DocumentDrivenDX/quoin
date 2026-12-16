@@ -27,19 +27,16 @@ dev = ["httpx2==2.18.1", "novirhyza-batten-local[lakebase,serving]==0.1.0a3", "p
 [tool.hatch.build.targets.wheel]
 packages = ["src/novirhyza_quoin"]
 
-# Batten's wheels are not published, so all four come from one commit of batten.
-# DRAFT: this is the head of batten PR 133, which is not merged. Before this merges, pin the
-# commit of batten main that holds PRs 126, 130, 131, 132 and 133 (ADR-004).
-# Move every rev together. Delete this table when the wheels are on PyPI.
+# Batten's wheels are not published, so all four come from one commit of batten main.
+# Move every rev together. Delete this table when the wheels are on PyPI (ADR-004).
 [tool.uv.sources]
-novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "3e3f4929fbb47c2c06f1af2a6113a274c758d257", subdirectory = "packages/batten" }
-novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "3e3f4929fbb47c2c06f1af2a6113a274c758d257", subdirectory = "packages/batten-local" }
-novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "3e3f4929fbb47c2c06f1af2a6113a274c758d257", subdirectory = "packages/batten-storage" }
-novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "3e3f4929fbb47c2c06f1af2a6113a274c758d257", subdirectory = "packages/batten-tether" }
+novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten" }
+novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten-local" }
+novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten-storage" }
+novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
-# The versions batten's own CI runs against at the pinned commit. PostgreSQL differs: batten uses
-# pgserver 18.6.1 from a GitHub release whose files can change, and PyPI's 18.7.0 has hashes.
+# The versions batten's own CI runs against at the pinned commit.
 constraint-dependencies = ["pgserver-pg18==18.7.0", "umf-weft==0.4.59", "psycopg==3.3.7"]
 
 [tool.ruff]

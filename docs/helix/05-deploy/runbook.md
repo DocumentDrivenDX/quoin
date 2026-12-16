@@ -18,11 +18,10 @@ ddx:
 
 # Runbook: Quoin on a Databricks workspace
 
-**Status**: Draft, 2026-12-15. One rehearsal on the development workspace ran these steps with
+**Status**: Draft, 2026-12-16. One rehearsal on the development workspace ran these steps with
 temporary changes to batten and Quoin, and everything it created was deleted. This page has its corrections,
-**but nobody has run it as it now stands.** [Two things](deployment-checklist.md#what-the-rehearsal-found)
-still stop a real deployment. The batten commands are taken from batten main at `932e75c` and from the open pull requests named in the
-[checklist](deployment-checklist.md#dependencies). A step marked **(waits)** cannot be done yet.
+**but nobody has run it as it now stands** on a workspace. The batten commands are those of the batten
+commit that `pyproject.toml` names. A step marked **(waits)** cannot be done yet.
 
 ## Service Summary
 
@@ -56,7 +55,7 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a batten checkout at the commit Quoin pins
-export REL=/absolute/path/quoin-release  # the documents of steps 2 and 3
+export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
 
@@ -94,7 +93,7 @@ that is filled in.
 4. `CAN QUERY` on the chosen model endpoint for each test person, and for the App's service
    principal if the topic watch is included.
 
-### 2. Build the release **(waits)**
+### 2. Build the release
 
 1. Check out Quoin at the release commit, with its CI green.
 2. Build Quoin's wheel and, while batten is unpublished, batten's four:
@@ -124,7 +123,7 @@ that is filled in.
    ```sh
    bun install --frozen-lockfile && bun run build
    uv run python -m novirhyza_quoin.release "$REL" --workflows engagement-qa \
-     --fabricated --no-document-search --page web/dist
+     --fabricated --page web/dist
    cp -R "$REL/quoin.bab" "$REL/page" "$SRC/"
    ```
 
@@ -132,44 +131,13 @@ that is filled in.
    with only these workflows on it, and `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
    `--notify FILE`. The operations are already in the bundle, so batten's `--operations` option is not
    needed, and neither is `--job-operation`: the release already writes `job: true` for the three
-   scheduled operations. **Waits** for batten PRs 130 and 132, which read them.
+   scheduled operations.
 
    `--fabricated` adds one operation, which fills the empty tables in step 8. Leave it out of any
-   deployment that is to hold real records. `--no-document-search` leaves out the search and its store,
-   which [Lakebase refuses](deployment-checklist.md#what-the-rehearsal-found); people still list and
-   read documents. The model in `quoin.bab` has no rows and names nobody.
-6. Build the table migration and its binding from the model in `quoin.bab`, and not from the one in
-   this repository. Batten has no command for this yet, so this calls two of its private functions, and
-   may need a change when batten's pin moves. It needs UMF 0.10.20 (batten PR 125); an older
-   compiler refuses the three names of the platform's functions.
+   deployment that is to hold real records. Add `--no-document-search` to leave out the search and its
+   store; people still list and read documents. The model in `quoin.bab` has no rows and names nobody.
 
-   ```sh
-   uv run python - "$REL" <<'PY'
-   import hashlib, json, pathlib, sys, zipfile
-   from batten.umf_postgres.local._deployment import compile_model, raw_binding
-   from umf_access.build.migrations import prepare_table_migrations
-   from novirhyza_quoin.model import DATABASE
-
-   folder = pathlib.Path(sys.argv[1])
-   model = folder / "application.umf.json"
-   model.write_bytes(zipfile.ZipFile(folder / "quoin.bab").read(model.name))
-   platform = ["grant_all_on_new_sequences", "grant_select_on_new_objects", "grant_usage_on_new_schema"]
-   tolerated = {"toleratedFunctions": [f"public.{name}()" for name in platform]}
-   bundle, plan = compile_model(model, DATABASE | tolerated)
-   for name, raw in (
-       ("migration.json", prepare_table_migrations([plan])),
-       ("binding.json", json.dumps(raw_binding(bundle)).encode()),
-   ):
-       (folder / name).write_bytes(raw)
-       print(name, hashlib.sha256(raw).hexdigest())
-   print("plan digest", plan["digest"])
-   PY
-   ```
-
-   It prints the two hashes and the plan digest that step 5 asks for. Every step of the plan runs inside
-   a transaction, and it has no rows; a plan that breaks either rule is refused here.
-
-### 3. Prepare and review the deployment documents **(waits)**
+### 3. Prepare and review the deployment documents
 
 1. Copy `deploy/identities.example.json` to `$REL/identities.json`: each test person as `user:<email>`
    with their user and workspace ids, and the role `member`. Give one of them the role `loader` too;
@@ -197,21 +165,52 @@ As the provisioning identity, inside the workspace. Every command of this step a
 step 3; and `BATTEN_POSTGRES_RESOURCE`, which is `postgres:quoin`.
 
 ```sh
-batten-databricks stores-migrate quoin.bab deployment --login <app role> --login <approver's role>
+batten-databricks stores-migrate quoin.bab deployment --login <app role> --login <approver's role> \
+  --platform-extension vector
 ```
+
+`--platform-extension vector` accepts that every role of the database can run pgvector's functions. On
+Lakebase the platform owns them, so nobody else can close them. They only compute on values the caller
+already has. Give the option on every later run too. Leave it out when the release has no document
+search: it is refused when nothing needs the extension.
 
 The second `--login` lets the approver read the permission requests in step 7; without it their
 command answers `store role membership missing`. `lakebase-probe` is not used here: it reads the
 variables that only the running App has. Do not use `--provision`: it refuses a release with UMF tables, its `--check` and `--create-login-role`
 included.
 
-If it refuses with `store extension functions not owned: vector`, the release has document search.
-Write it again with `--no-document-search`.
+The stores come before the tables. The other order also works, but then no table upgrade is
+possible until the accepted lists below are changed.
 
-### 5. Install the tables **(waits)**
+### 5. Install the tables
 
-Install `umf-migration-runtime` 0.10.20 from UMF's GitHub release `umf-v0.10.20`. Copy
-`$REL-people.json` from step 2 here as `people.json`, unchanged.
+1. Copy `deploy/table-configuration.json` to `$REL`. It holds the schema and role names of Quoin's model
+   and three lists of what the platform owns, which UMF otherwise refuses. Run these two queries in the
+   database and put the reader role's real name in place of `databricks_reader_fill_in`. It ends
+   in the database's own number, so read it every time. Check the other names too, and keep each list in ascending
+   order:
+
+   ```sql
+   SELECT rolname FROM pg_roles WHERE rolname LIKE 'databricks%';
+   SELECT oid FROM pg_database WHERE datname = current_database();
+   ```
+
+   Remove `toleratedExtensions` when the release has no document search. **What this accepts:** the
+   platform's superuser role can change or empty every table, the audit rows included, and its gateway
+   and reader roles can read them.
+2. Build the migration and its binding, on the operator's machine in Quoin's checkout. It reaches no
+   database. It needs `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE`, as in step 4:
+
+   ```sh
+   uv run batten-databricks tables-prepare "$SRC/quoin.bab" "$SRC/deployment" \
+     --configuration "$REL/table-configuration.json" \
+     --prepared-migration "$REL/migration.json" --binding "$REL/binding.json"
+   ```
+
+   It prints `artifact-sha256`, `binding-sha256` and `approve-digest` for the install. Read
+   `migration.json` first: `steps` is the SQL that will run, and `next.configuration` has the three lists.
+3. Install `umf-migration-runtime` 0.10.21 from UMF's GitHub release `umf-v0.10.21` where the next command
+   runs. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
 
 **The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
 can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
@@ -236,10 +235,9 @@ batten-databricks tables-migrate quoin.bab deployment --login <app role> \
 
 Take each hash from the reviewed files, not from the copy you are about to install. **Record the
 `head` it prints**: the next upgrade needs it, and so does a retry after a lost answer
-(`--expected-replay-head`). On Lakebase the binding must accept three functions of the platform by
-name (batten PR 125). That list is fixed at install. **Waits**: even then the install on
-Lakebase ends with `outcome-privilege-mismatch` and leaves nothing behind. The platform grants on each
-new table, and UMF cannot yet be told to accept that.
+(`--expected-replay-head`).
+A list that misses a name is refused with `external-authority-present` or `privilege-mismatch`, and
+nothing is left behind.
 
 Then let the App's login act as the batch role. Run this once, alone, after the install; repeating it is
 safe:
@@ -340,8 +338,9 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
 ### 9. Create the scheduled jobs (topic watch only) **(waits)**
 
 Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts from
-an entry point in Quoin's wheel, which calls batten's `job_main` (batten PR 126). Running such a job
-on a release with its own operations waits for batten PR 133.
+an entry point in Quoin's wheel, which calls batten's `job_main`. That entry point is not written: it
+needs a research provider and a mail channel (D3 and D4). And until a job can ask whether a person is
+still admitted (batten PRs 144 and 160), every scheduled run is skipped.
 
 **The jobs run as the App's own service principal**, and no other. The database has one runtime
 login, the App's, and step 5 let that login act as the batch role.
@@ -390,6 +389,8 @@ locked `protobuf` 7 crashes the kernel. A job avoids that by leaving the package
    reads the ledger key with `WorkspaceClient().secrets.get_secret`, and the password in the connection
    string comes from `WorkspaceClient().postgres.generate_database_credential(endpoint=...)`. **Never
    print either, and never put one in a job parameter.**
+   Set `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` too: on the ARM machines of serverless compute
+   the certificate check fails without it. Verification stays on.
 3. Run it with `databricks jobs submit --no-wait --json @step.json`:
 
    ```json
@@ -529,7 +530,7 @@ own records are there.
 
 | Operation | When | How | Verify |
 |---|---|---|---|
-| Upgrade the tables | A release changes the model | Step 5 with `--expected-head <recorded head>` in place of `--install` and its config | It prints a new head; record it |
+| Upgrade the tables | A release changes the model | Step 5 with `--expected-head <recorded head>` in place of `--install` and its config | It prints a new head; record it. **Waits** for batten PR 161: `tables-prepare` builds only a first install |
 | Add or remove a person | The team changes | New `identities.json`, then steps 3 and 6. A new person must also be installed in the database, or their calls are `unavailable`. How that is done after the first install **waits** for batten | The person can, or can no longer, sign in |
 | Renew approvals | Before 90 days | `permissions list`, then step 7 | None pending |
 | Withdraw a permission | It is no longer wanted | `permissions revoke <id> --as user:<email> --reason "..."` | The next call that needs it is refused |

@@ -192,3 +192,22 @@ def test_example_people_stand_in_for_the_fabricated_ones() -> None:
         assert {people[who] for who in tables["memberships"][group]} == (
             set(members) & set(people.values())
         )
+
+
+def test_the_table_configuration_to_fill_in_is_the_model_and_what_the_platform_owns() -> (
+    None
+):
+    written = json.loads((DEPLOY / "table-configuration.json").read_text())
+    platform = {
+        name: written.pop(name)
+        for name in list(written)
+        if name.startswith("tolerated")
+    }
+    assert written == json.loads(json.dumps(DATABASE))
+    assert set(platform) == {
+        "toleratedFunctions",
+        "toleratedGrantees",
+        "toleratedExtensions",
+    }
+    assert all(names == sorted(set(names)) for names in platform.values())
+    assert platform["toleratedExtensions"] == ["vector"]

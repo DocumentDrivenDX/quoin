@@ -153,7 +153,7 @@ def test_the_bindings_are_what_engagement_qa_declares(tmp_path: Path) -> None:
 
 
 async def test_a_request_that_cannot_be_read_is_not_allowed() -> None:
-    """Without batten PR 131 a request has no `query`, and with it an unbound one refuses."""
+    """A request that batten did not make reads nothing, so the check fails and refuses."""
     agents = databricks.bindings("workspace.example.org", "chat", 100_000).agents
     assert agents is not None and agents.authorize is not None
     request = AgentRequest(
@@ -163,5 +163,5 @@ async def test_a_request_that_cannot_be_read_is_not_allowed() -> None:
         agent=RESEARCH,
         session_id="s-1",
     )
-    with pytest.raises((AttributeError, PermissionError)):
+    with pytest.raises(PermissionError):
         await agents.authorize(request)
