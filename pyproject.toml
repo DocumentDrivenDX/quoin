@@ -28,14 +28,14 @@ dev = ["httpx2==2.18.1", "novirhyza-batten-local[lakebase,serving]==0.1.0a3", "p
 packages = ["src/novirhyza_quoin"]
 
 # Batten's wheels are not published, so all four come from one commit of batten.
-# DRAFT: this is the head of batten PR 132, which is not merged. Before this merges, pin the
-# commit of batten main that holds PRs 111, 130 and 132 (ADR-004).
+# DRAFT: this is the head of batten PR 133, which is not merged. Before this merges, pin the
+# commit of batten main that holds PRs 111, 114, 126, 128, 130, 132 and 133 (ADR-004).
 # Move every rev together. Delete this table when the wheels are on PyPI.
 [tool.uv.sources]
-novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "b39c54975f4125f4a282a3a9f0ab973da566e181", subdirectory = "packages/batten" }
-novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "b39c54975f4125f4a282a3a9f0ab973da566e181", subdirectory = "packages/batten-local" }
-novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "b39c54975f4125f4a282a3a9f0ab973da566e181", subdirectory = "packages/batten-storage" }
-novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "b39c54975f4125f4a282a3a9f0ab973da566e181", subdirectory = "packages/batten-tether" }
+novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc", subdirectory = "packages/batten" }
+novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc", subdirectory = "packages/batten-local" }
+novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc", subdirectory = "packages/batten-storage" }
+novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
 # The versions batten's own CI runs against at the pinned commit. PostgreSQL differs: batten uses

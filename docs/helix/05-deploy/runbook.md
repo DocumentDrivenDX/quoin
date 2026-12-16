@@ -119,7 +119,8 @@ that is filled in.
    It writes `quoin.bab` (the model, each operation and who may call it), `capabilities.json`, the page
    with only these workflows on it, and `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
    `--notify FILE`. The operations are already in the bundle, so batten's `--operations` option is not
-   needed. **Waits** for batten PRs 130 and 132, which read them.
+   needed, and neither is `--job-operation`: the release already writes `job: true` for the three
+   scheduled operations. **Waits** for batten PRs 130 and 132, which read them.
 
    The model in `quoin.bab` now says which engagements each of these people may open, by address.
    Treat it as operational data. Changing who they are means a new release.
@@ -130,8 +131,10 @@ that is filled in.
 ### 3. Prepare and review the deployment documents **(waits)**
 
 1. Copy `deploy/identities.example.json` to `$REL/identities.json`: each test person as `user:<email>`
-   with their user and workspace ids, and the role `member`. With scheduled jobs, add one
-   `service-principal:<application id>` with the role `watch_runner`.
+   with their user and workspace ids, and the role `member`. With scheduled jobs, add the App's own
+   service principal: `principal` is `service-principal:<application id>`, `subject` is the
+   application id alone, and it holds the role `watch_runner`. The release marks the three scheduled
+   operations as jobs, and that is not enough: without the role the preparation is refused.
 2. Copy `deploy/data-binding.json` to `$REL` and fill in the endpoint, host and database that the
    Lakebase project shows.
 3. Run the preparation:
@@ -202,8 +205,10 @@ safe:
 batten-databricks tables-migrate "$SRC/quoin.bab" "$SRC/deployment" --login <app role> --grant-batch
 ```
 
-A release that declares entitlements or batch access to tables does not start without it.
-engagement-qa declares entitlements. No install does this step for you.
+A release that declares entitlements or batch access to tables does not start without it. engagement-qa
+declares entitlements. The topic watch declares batch access, because its scheduled runs write as the
+batch role. The jobs use this same login, so one grant serves them and the App. No
+install does this step for you.
 
 ### 6. Deploy the App
 
@@ -238,7 +243,7 @@ Approve only what this table lists, and report anything else:
 | `model/alias/screening` | The model, called as the application | Watch |
 | `jobs/run-as/run-watch`, `.../start-daily-watches`, `.../start-weekly-watches` | Scheduled runs | Watch |
 | `notify/channel/watch-alerts` | Mail about new findings | Watch |
-| `tables/batch/<command>` | The scheduled run's own writes | Watch |
+| `tables/batch/<command>` | What a scheduled run reads and writes | Watch |
 
 A request that names a secret needs two approvers. Approvals for outside hosts, credentials and
 scheduled runs end after 90 days. Deploy the App again when none is pending.
@@ -268,7 +273,11 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
 ### 9. Create the scheduled jobs (topic watch only) **(waits)**
 
 Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts from
-an entry point in Quoin's wheel, which calls batten's `job_main` (batten PR 126).
+an entry point in Quoin's wheel, which calls batten's `job_main` (batten PR 126). Running such a job
+on a release with its own operations waits for batten PR 133.
+
+**The jobs run as the App's own service principal**, and no other. The database has one runtime
+login, the App's, and step 5 let that login act as the batch role.
 
 1. Print the definitions. There are three: `run-watch`, and the daily and weekly schedules that start
    it. `task.json` is the compute, with Quoin's and batten's wheels in its libraries or environment.
@@ -290,9 +299,10 @@ an entry point in Quoin's wheel, which calls batten's `job_main` (batten PR 126)
      '{"access_control_list": [{"service_principal_name": "<application id>", "permission_level": "CAN_MANAGE_RUN"}]}'
    ```
 
-4. Give the principal `READ` on the secret scope. On serverless compute the job reads the ledger key
-   from there itself. The key cannot be a task parameter, because anyone who can see a job can read
-   those, and batten refuses it.
+4. Give the principal `READ` on the secret scope. On serverless compute the entry point reads two
+   secrets from there itself, `ledger-key` and `host-material`, and sets `BATTEN_LEDGER_KEY` and
+   `BATTEN_HOST_MATERIAL` from them. Both must have the App's values. Neither can be a task
+   parameter, because anyone who can see a job can read those, and batten refuses it.
 5. Confirm one daily watch on the page, start the daily job by hand with
    `databricks jobs run-now <job id>`, and check that a `run-watch` run follows and that the page shows
    it. Only then resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.

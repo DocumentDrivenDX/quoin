@@ -459,7 +459,7 @@ wheels = [
 [[package]]
 name = "novirhyza-batten"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=b39c54975f4125f4a282a3a9f0ab973da566e181#b39c54975f4125f4a282a3a9f0ab973da566e181" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc#657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" }
 dependencies = [
     { name = "novirhyza-batten-storage" },
     { name = "starlette" },
@@ -469,7 +469,7 @@ dependencies = [
 [[package]]
 name = "novirhyza-batten-local"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=b39c54975f4125f4a282a3a9f0ab973da566e181#b39c54975f4125f4a282a3a9f0ab973da566e181" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc#657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" }
 dependencies = [
     { name = "novirhyza-batten" },
     { name = "opentelemetry-instrumentation-psycopg" },
@@ -496,12 +496,12 @@ serving = [
 [[package]]
 name = "novirhyza-batten-storage"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-storage&rev=b39c54975f4125f4a282a3a9f0ab973da566e181#b39c54975f4125f4a282a3a9f0ab973da566e181" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-storage&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc#657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" }
 
 [[package]]
 name = "novirhyza-batten-tether"
 version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=b39c54975f4125f4a282a3a9f0ab973da566e181#b39c54975f4125f4a282a3a9f0ab973da566e181" }
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc#657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" }
 dependencies = [
     { name = "novirhiza-tether" },
     { name = "novirhiza-tether-web-api" },
@@ -545,10 +545,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=b39c54975f4125f4a282a3a9f0ab973da566e181" },
-    { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=b39c54975f4125f4a282a3a9f0ab973da566e181" },
-    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], marker = "extra == 'databricks'", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=b39c54975f4125f4a282a3a9f0ab973da566e181" },
-    { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=b39c54975f4125f4a282a3a9f0ab973da566e181" },
+    { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" },
+    { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" },
+    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], marker = "extra == 'databricks'", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" },
+    { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" },
     { name = "psycopg", specifier = "==3.3.7" },
 ]
 provides-extras = ["databricks"]
@@ -556,7 +556,7 @@ provides-extras = ["databricks"]
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2", specifier = "==2.18.1" },
-    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=b39c54975f4125f4a282a3a9f0ab973da566e181" },
+    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=657fdd09f0e053e4d29b43b54d0c9d0488ef3fdc" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.4.1.post1" },
     { name = "pyyaml", specifier = "==6.0.3" },

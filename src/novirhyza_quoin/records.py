@@ -9,6 +9,7 @@ from typing import cast
 
 from batten.contracts import OperationCall
 from batten.tables import TablePort
+from batten.tables.batch import BatchTables, BatchTablesError
 
 # Record and agent session ids.
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
@@ -135,7 +136,7 @@ class Records:
         answer = await self._tables.execute(
             call.actor,
             command,
-            {name: {"string": value} for name, value in inputs.items()},
+            _values(inputs),
             key=call.key if mutation else None,
             phase=call.phase if mutation else "invoke",
             mutation=mutation,
@@ -148,3 +149,52 @@ class Records:
                 *NATIVE.get(str(code), ("unavailable", "provider_unavailable"))
             )
         return cast("Mapping[str, object]", answer["table"])
+
+
+# What Quoin says for each of batten's codes; anything else is `unavailable`.
+BATCH: dict[str, tuple[str, str]] = {
+    "denied": ("denied", "denied"),
+    "invalid": ("invalid", "invalid"),
+    "uncertain": ("uncertain", "original_outcome_unconfirmed"),
+    "precondition_failed": ("precondition_failed", "conflict"),
+}
+
+
+def _values(inputs: Mapping[str, str]) -> dict[str, object]:
+    return {name: {"string": value} for name, value in inputs.items()}
+
+
+def _refused(error: BatchTablesError) -> Refused:
+    return Refused(*BATCH.get(error.code, ("unavailable", "provider_unavailable")))
+
+
+class BatchRecords(Records):
+    """The same for a scheduled run, which is nobody: the commands the release lists, run as
+    the application's batch role. Only a hook can have it, from its `context.batch_tables()`.
+    It sees everyone's rows, so nothing it reads goes back to a person."""
+
+    def __init__(self, tables: BatchTables) -> None:
+        self._batch = tables
+
+    async def _page(
+        self,
+        call: OperationCall,
+        command: str,
+        inputs: Mapping[str, str],
+        cursor: str | None,
+    ) -> tuple[list[Mapping[str, str]], str | None]:
+        try:
+            found = await self._batch.read(command, _values(inputs), cursor=cursor)
+        except BatchTablesError as error:
+            raise _refused(error) from None
+        return cast("list[Mapping[str, str]]", list(found.rows)), found.cursor
+
+    async def change(self, call: OperationCall, command: str, **inputs: str) -> None:
+        if call.key is None:
+            raise Refused("invalid", "invalid")
+        try:
+            changed = await self._batch.write(command, _values(inputs), key=call.key)
+        except BatchTablesError as error:
+            raise _refused(error) from None
+        if changed != 1:
+            raise Refused("not_found", "not_found")
