@@ -21,8 +21,8 @@ ddx:
 # Deployment checklist: the first deployment to a Databricks workspace
 
 **Status**: Draft, 2026-12-15. **Not ready: Quoin cannot be deployed yet.** Batten's Databricks
-hosts cannot serve Quoin's own operations until [dependency 1](#batten) merges, and nothing below has run on a
-workspace for Quoin.
+hosts cannot serve Quoin's own operations until [dependency 1](#batten) merges, and UMF cannot install
+tables on Lakebase. [A rehearsal](#what-the-rehearsal-found) got past both with temporary changes.
 
 ## Release
 
@@ -95,11 +95,44 @@ list the Apps, Lakebase projects and secret scopes with that prefix. On 2026-12-
 |---|---|
 | The Lakebase project, with every schema, approval and audit record in it | `databricks postgres delete-project "projects/$NAME" --purge`. Without `--purge` it can still be restored |
 | The App, its service principal, and the bundle's own state folder `.bundle/quoin` in the operator's workspace home | `databricks bundle destroy --var name="$NAME" --var source="$SRC"` |
+| The schema and volume that carry files to the database jobs, named after `$NAME` | `databricks volumes delete <catalog>.<schema>.<volume>`, then `databricks schemas delete <catalog>.<schema>` |
+| The runs of the database jobs | `databricks jobs delete-run <run id>` for each |
 | The secret scope, with two generated values | `databricks secrets delete-scope "$NAME"` |
 | The App's source folder in the operator's workspace home | `databricks workspace delete "/Workspace/Users/<you>/$NAME" --recursive` |
 
 Then list the prefix again in each place. Nothing may be left. Save the smoke test's output and what
 is wanted of the audit record first, outside this repository.
+
+## What the rehearsal found
+
+On 2026-12-15 a rehearsal deployed engagement-qa to the development workspace, with unmerged batten
+branches and temporary changes, and then deleted everything. Sign-in, an answer with
+citations, a refused document and an audit record that survives a restart all worked.
+
+| Found | What it means | State |
+|---|---|---|
+| The table install ends with `outcome-privilege-mismatch`. The platform grants on each new table to its own roles, and UMF accepts named functions but not those grants | **Blocks the deployment** | UMF needs a setting for it |
+| `stores-migrate` refuses pgvector: the platform owns the extension's functions, so nobody else can close them | No document search | The first release is written with `--no-document-search` |
+| A prepared migration may not carry rows | The fabricated rows cannot come with the model | The deployed model has none, and [an operation](#quoins-own-work) loads them |
+| A prepared migration may not have a step that runs outside a transaction | Nothing for Quoin. Its model declares no index, and every step of its plan runs in a transaction. Batten's document store has a plain index on words and none on vectors | Checked against the plan |
+| The App does not install from `requirements.txt` on the platform's Python 3.11 | It is packaged as a uv project, on 3.13 | `deploy/pyproject.toml` |
+| About five turns wrote 1,269 audit rows | 348 of them were Quoin looking up the session's engagement for every frame. Now it asks once a turn while none is held, and once in all when one is. 513 are batten's own authorization rows | Quoin's part is done |
+
+## Resources of each operation
+
+Batten compares a tool call with the session's resources only when the operation declares one (batten
+PR 146). Checked for every operation of the three workflows:
+
+| Operations | Tied to the session by |
+|---|---|
+| `list_documents`, `search_documents`, `read_document`, `hold_engagement` | The engagement each declares. A document is first looked up to find its engagement |
+| `list_engagements` | Nothing: it lists what the person may read, across engagements. So the agent has it only until the session holds an engagement, or when the person has just one |
+| Company research and topic watch tools | No engagement; these records belong to their owner. `about.py` refuses a subject or watch that is not the session's own. `propose_subject` creates one |
+| `load_fabricated_records` and the scheduled operations | Not tools. They need their own role and write as the batch role |
+
+A unit test fails when a tool is added that is tied to nothing. **Batten does not yet hold the session
+itself to its engagement**: nothing in Quoin calls `start_session`, so this rests on Quoin's own facts
+and checks and on the row rules. Pinning the session is a slice of its own, after batten 5 merges.
 
 ## Dependencies
 
@@ -119,7 +152,7 @@ alone needs; "Watch" is the topic watch.
 | 7 | Attributes on every agent frame | PR 112 | Open | QA: a complete audit record |
 | 8 | PostgreSQL wheel 18.7.0 | PR 115 | Open | QA, only to match Quoin's pin |
 | 9 | A job with the application's own bindings | PR 126 | Open | Watch |
-| 10 | Jobs on a release with its own operations | PR 133; design in PR 127 | **Draft**; builds on 1, 4, 9 and 11 | Watch |
+| 10 | Jobs on a release with its own operations | PR 133; design in PR 127 | **Draft**; builds on 1, 4, 9 and 11 | Watch. QA: the loader needs its batch access |
 | 11 | More than 30 seconds for a job | PR 124 | Open | Watch |
 | 12 | Whether another person is still active | none | Waits for D8 | Watch |
 | 13 | Streams that end on shutdown; decisions reused at read gates | PR 122, PR 116 | Open | None; they improve operation |
@@ -133,8 +166,8 @@ alone needs; "Watch" is the topic watch.
 |---|---|---|
 | `umf-core`, `umf-access`, `umf-codegen` 0.10.20 | On PyPI; batten's pin moves in PR 125 | QA |
 | `umf-migration-runtime` 0.10.20 | Attached to UMF's GitHub release, not on PyPI. The operator downloads it | QA |
-| A UMF install on Lakebase (umf issue 201) | Issue open. The setting that answers it is in UMF 0.10.20, and no install has run on Lakebase with it | QA |
-| UMF tables and pgvector in one Lakebase database | **Unproved.** Only the owner of pgvector's functions can close them, and nobody has checked who that is. If it is the platform, document search is left out of the first deployment | QA: document search |
+| A UMF install on Lakebase (umf issue 201) | Issue open. UMF 0.10.20 accepts the platform's functions by name, and the install then stops at the grants they make. UMF must accept named grantees too | QA: **blocks** |
+| UMF tables and pgvector in one Lakebase database | **Not possible today.** The platform owns pgvector's functions, and only their owner can close them. The first deployment leaves document search out | Document search |
 | `novirhiza-tether` 0.3.2 | On PyPI | QA |
 | Tether accepts a tool call whose arguments are an empty string | **Not reported to Tether yet.** The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
 | `@tether/client`, `@tether/react`, `@tether/ui` | **Not on npm.** The page Quoin has does not use them; the later web application does | Quoin's first release (ADR-004) |
@@ -148,8 +181,10 @@ Each of these works on the local host and assumes it.
 |---|---|---|
 | The App's entry point: it opens batten's embedded host with Quoin's execution, hook, agent and page. Written for engagement-qa (`databricks.py`), against PR 132. With PR 131 merged in, it served the page, refusals and one agent turn on batten's local imitation of Lakebase. Company research and the topic watch need their parts bound too, and batten refuses to start a release that declares them without | batten 1 and 6 | QA |
 | The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written. Without batten 6 the App runs, and its audit record has no attributes | batten 6 | QA: a complete audit record |
-| The release declares its entitlements and the engagement each operation is about. Written against PR 132, and batten's preparation script there accepts it. `--people` writes the entitlement rows for the people who will be installed, because the seeded rows name only the fabricated ones | batten 5 | QA: typed refusals |
-| The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
+| The release declares its entitlements and the engagement each operation is about. Written against PR 132, and batten's preparation script there accepts it. The deployed model has no rows | batten 5 |
+| The fabricated records are loaded by an operation, `load_fabricated_records`, which only a release written with `--fabricated` has. It needs the role `loader` and five approvals, writes as the batch role, gives the rows to the people who are installed, and can be repeated. Written and tested on the local host and on batten's local imitation of Lakebase | batten 4 and 10: batch access on the App's host came with PR 133 | QA: something to ask about | QA: typed refusals |
+| The same operation fills the search index when the release has document search, with the installed people as readers | pgvector, above | Document search |
+| The session is pinned to its engagement with batten's `start_session`, so that batten refuses another one itself | batten 5 | Research on real engagements; not the first deployment |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read `ledger-key` and `host-material` from the secret scope and set `BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`, with the App's values | batten 1, 9 and 10 | Watch |
 | Scheduled runs use tables only through batten's batch access, in their hooks. In a job the execution's own table port refuses every call, so that no code can name a person and act as them. Written (`collect.py`, `records.py`) against PR 133, and tested on the local host. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | batten 4 and 10 | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |
@@ -160,12 +195,12 @@ Each of these works on the local host and assumes it.
 - **Plan reviewed**: read the deployment documents, the migration plan and the output of
   `databricks bundle validate`. The preparation script names each operation nobody may call; compare
   that list with the release.
-- **Order of operations**: secrets, stores, tables, App, permission approvals, App again, then the
-  jobs. The App never migrates, so a missing schema stops it.
+- **Order of operations**: secrets, stores, tables, App, permission approvals, App again, the
+  fabricated records, then the jobs. The App never migrates, so a missing schema stops it.
 - **Config is complete**: every name in the
   [settings table](runbook.md#settings) has a value. `BATTEN_HOST_MATERIAL` must be the same on every
   instance, or page cursors fail without a clear cause.
-- **Access verified**: `lakebase-probe` passes as the provisioning identity. The runtime login
+- **Access verified**: `stores-migrate` connected as the provisioning identity. The runtime login
   owns no schema. Each test person has `CAN QUERY` on the endpoint. With the topic watch, the
   App's service principal can start the `run-watch` job and read the secret scope. Batten expects
   `CAN_MANAGE_RUN` to be enough to start it; nobody has checked that on a workspace.
@@ -178,8 +213,8 @@ Each of these works on the local host and assumes it.
 - **A new scheduled operation has a name the jobs accept**: lowercase letters, digits and hyphens
   only. Today's three pass, and a unit test checks it. A name with an underscore is refused.
 - **The roster and the installed people agree**: the same people are in `identities.json` and
-  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits). The release was
-  written from that same `people.json`: a person it did not name is `not_entitled` everywhere.
+  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits). They are installed
+  before the fabricated records are loaded: a person who was not is `not_entitled` everywhere.
 - **Code that writes was read with the row rules beside it**: on Databricks the operation roles decide
   who reaches Quoin's code. Behind it, only UMF's row rules limit a table command, not a role.
 - **Data**: fabricated only.

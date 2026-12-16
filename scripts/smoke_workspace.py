@@ -32,6 +32,7 @@ QUESTION = "Which engagements can I read? List them."
 TABLE_COMMAND = "get_watch"  # a command of the model, which nobody may call by name
 DOCUMENT = "doc-harbor-costs"  # the first person reads it; a rule refuses the second
 SCHEDULED = "run-watch"  # what only the application's own identity may run
+PAGE = 100  # entries of a session's history in one answer
 LOCAL = {"127.0.0.1", "localhost"}
 
 
@@ -184,10 +185,14 @@ class Smoke:
         second = self._two()
         inputs = {"document_id": DOCUMENT}
         read = self.person.operation("read_document", inputs)
-        needs(read.get("status") == "succeeded", f"the first person: {self._code(read)}")
+        needs(
+            read.get("status") == "succeeded", f"the first person: {self._code(read)}"
+        )
         listed = second.operation("list_engagements", {})
         found = listed.get("result", "engagements")
-        needs(found, "the second person reads no engagement, so a refusal shows nothing")
+        needs(
+            found, "the second person reads no engagement, so a refusal shows nothing"
+        )
         return refused(second.operation("read_document", inputs), "the document")
 
     def agent_turn(self) -> str:
@@ -201,12 +206,7 @@ class Smoke:
         turn = self.person.ask("GET", f"{path}/turns/{sent.get('turn_id')}")
         reason = turn.get("stop_reason")
         needs(reason == "final", f"session {session} stopped: {reason or turn.status}")
-        page = self.person.ask("GET", f"{path}/history?start=0&limit=100")
-        messages = [
-            item["value"]["record"]["message"]
-            for item in page.get("items") or []
-            if (item["value"].get("record") or {}).get("message")
-        ]
+        messages = self._messages(path)
         tools = [m for m in messages if m["role"] == "tool"]
         needs(tools, f"session {session}: the model called no tool")
         needs(
@@ -277,6 +277,18 @@ class Smoke:
                 return
             needs(time.monotonic() < ends, f"still running after {self.wait:.0f} s")
             time.sleep(self.pause)
+
+    def _messages(self, path: str) -> list[dict[str, Any]]:
+        """Every message of the session. One turn can fill more than one page."""
+        found: list[dict[str, Any]] = []
+        start: object = 0
+        while start is not None:
+            page = self.person.ask("GET", f"{path}/history?start={start}&limit={PAGE}")
+            needs(page.status == 200, f"the history was answered with {page.status}")
+            records = [item["value"].get("record") or {} for item in page.get("items")]
+            found += [one["message"] for one in records if one.get("message")]
+            start = page.get("next_start")
+        return found
 
     @staticmethod
     def _code(answer: Answer) -> str:

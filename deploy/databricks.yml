@@ -2,14 +2,14 @@
 # It creates no schema, no secret, no permission approval and no scheduled job; those are steps
 # of docs/helix/05-deploy/runbook.md. Run it from a copy beside the App's source directory.
 bundle:
-  name: quoin
+  name: quoin  # fixed text: a second deployment by the same person needs another name in its copy
 
 variables:
   name:
     description: The name of every resource, and of the secret scope made before it
     default: quoin
   source:
-    description: The App's source directory, with app.yaml, requirements.txt, wheels and deployment
+    description: The App's source directory, with app.yaml, pyproject.toml, uv.lock, wheels and deployment
     default: ./quoin-app
 
 resources:

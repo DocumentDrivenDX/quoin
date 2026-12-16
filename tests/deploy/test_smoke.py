@@ -10,6 +10,7 @@ import asyncio
 from collections.abc import AsyncGenerator
 
 import pytest
+import smoke_workspace
 import uvicorn
 from conftest import Quoin
 from smoke_workspace import Answer, App, Smoke
@@ -100,6 +101,17 @@ async def test_a_run_with_one_person_says_what_it_did_not_check(
     assert held
     for check in ("refused document", "other people's sessions"):
         assert said[check].startswith("not run"), said
+
+
+async def test_a_long_history_is_read_to_its_end(
+    quoin: Quoin, served: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(smoke_workspace, "PAGE", 2)
+    quoin.switch.model = Script(("list_engagements", {}))
+    held, said = await run(
+        Smoke(person(quoin, served, "lead"), Gated(served, {}), pause=0.05)
+    )
+    assert held, said
 
 
 async def test_a_refusal_counts_only_when_the_second_person_can_read_something(

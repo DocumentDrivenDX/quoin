@@ -251,6 +251,7 @@ State at batten main `932e75c`, the commit `pyproject.toml` pins (2026-12-15).
 | Import and CI-wiring gate | Built (`scripts/check_build.py`) |
 | Package on the pinned batten commit | Built |
 | Engagement records, seed and row rules | Built (`tests/engagements`) |
+| The deployed model without rows, an operation that loads the fabricated ones, and a release without document search | Built (`fabricated.py`, `release.py`, `tests/engagements/test_loaded.py`). See the [deployment checklist](../05-deploy/deployment-checklist.md#what-the-rehearsal-found) |
 | Agent workflow with its states, audit attributes on model calls, evals, restart recovery | Built (`tests/agent`), on an offline demo model |
 | Audit export | Checked (`tests/agent/test_export.py`): batten's OTLP copy carries the engagement, workflow and version of each model call, and no document text. Tool and refusal frames wait for batten gap 4 |
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |

@@ -91,7 +91,7 @@ test('a person who reads two engagements is told why no document opens', async (
   await begin(page, host, 'lead', 'Harbor warehouse review');
   await ask(page, 'What does the cost summary say?');
   await expect(answers(page)).toContainText(['I cannot open documents here, because you can read more than one engagement']);
-  await expect(tools(page)).toHaveText(['Listing your engagements']);
+  await expect(tools(page)).toHaveCount(0);
 });
 
 test('changing the person or the session removes the old view and the draft at once', async ({page, host}) => {
