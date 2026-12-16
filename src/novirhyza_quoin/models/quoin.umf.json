@@ -166,6 +166,15 @@
      "extensions": {}
     },
     {
+     "id": "ent_expires_at",
+     "name": "ent_expires_at",
+     "kind": "field",
+     "scalarType": "timestamp",
+     "cardinality": "one",
+     "nullability": "absent-allowed",
+     "extensions": {}
+    },
+    {
      "id": "ses_id",
      "name": "ses_id",
      "kind": "field",
@@ -950,6 +959,10 @@
       {
        "module": "quoin",
        "element": "ent_effect"
+      },
+      {
+       "module": "quoin",
+       "element": "ent_expires_at"
       }
      ],
      "keys": [
@@ -1805,7 +1818,7 @@
           "module": "quoin",
           "element": "ent_id"
          },
-         "name": "ent_id",
+         "name": "id",
          "nativeType": {
           "kind": "text"
          }
@@ -1815,7 +1828,7 @@
           "module": "quoin",
           "element": "ent_subject_kind"
          },
-         "name": "ent_subject_kind",
+         "name": "subject_kind",
          "nativeType": {
           "kind": "text"
          }
@@ -1825,7 +1838,7 @@
           "module": "quoin",
           "element": "ent_subject"
          },
-         "name": "ent_subject",
+         "name": "subject",
          "nativeType": {
           "kind": "text"
          }
@@ -1835,7 +1848,7 @@
           "module": "quoin",
           "element": "ent_action"
          },
-         "name": "ent_action",
+         "name": "action",
          "nativeType": {
           "kind": "text"
          }
@@ -1845,7 +1858,7 @@
           "module": "quoin",
           "element": "ent_resource_kind"
          },
-         "name": "ent_resource_kind",
+         "name": "resource_kind",
          "nativeType": {
           "kind": "text"
          }
@@ -1855,7 +1868,7 @@
           "module": "quoin",
           "element": "ent_resource_id"
          },
-         "name": "ent_resource_id",
+         "name": "resource_id",
          "nativeType": {
           "kind": "text"
          }
@@ -1865,14 +1878,119 @@
           "module": "quoin",
           "element": "ent_effect"
          },
-         "name": "ent_effect",
+         "name": "effect",
          "nativeType": {
           "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "ent_expires_at"
+         },
+         "name": "expires_at",
+         "nativeType": {
+          "kind": "timestamptz"
          }
         }
        ],
        "indexes": [],
-       "checks": [],
+       "checks": [
+        {
+         "id": "ent_subject_kind",
+         "name": "ent_subject_kind",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           }
+          },
+          "values": [
+           {
+            "string": "person"
+           },
+           {
+            "string": "group"
+           }
+          ]
+         }
+        },
+        {
+         "id": "ent_action",
+         "name": "ent_action",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           }
+          },
+          "values": [
+           {
+            "string": "read"
+           },
+           {
+            "string": "write"
+           },
+           {
+            "string": "manage"
+           },
+           {
+            "string": "*"
+           }
+          ]
+         }
+        },
+        {
+         "id": "ent_resource_kind",
+         "name": "ent_resource_kind",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           }
+          },
+          "values": [
+           {
+            "string": "engagement"
+           },
+           {
+            "string": "document"
+           }
+          ]
+         }
+        },
+        {
+         "id": "ent_effect",
+         "name": "ent_effect",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           }
+          },
+          "values": [
+           {
+            "string": "allow"
+           },
+           {
+            "string": "deny"
+           }
+          ]
+         }
+        }
+       ],
        "foreignKeys": [],
        "policy": {
         "mode": "native-rls",
@@ -2557,20 +2675,11 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "wat_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "wat_owner"
+          }
          },
          "insert": {
           "kind": "owner",
@@ -2682,24 +2791,14 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "run_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "run_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -2820,24 +2919,14 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "cov_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "cov_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -2948,43 +3037,33 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
+          "kind": "related",
+          "record": {
+           "module": "quoin",
+           "element": "Finding"
+          },
+          "matches": [
            {
-            "kind": "related",
-            "record": {
+            "source": {
              "module": "quoin",
-             "element": "Finding"
+             "element": "ver_id"
             },
-            "matches": [
-             {
-              "source": {
-               "module": "quoin",
-               "element": "ver_id"
-              },
-              "target": {
-               "module": "quoin",
-               "element": "fin_item"
-              }
-             }
-            ],
-            "rule": {
-             "kind": "owner",
-             "field": {
-              "module": "quoin",
-              "element": "fin_owner"
-             }
+            "target": {
+             "module": "quoin",
+             "element": "fin_item"
             }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
            }
-          ]
+          ],
+          "rule": {
+           "kind": "owner",
+           "field": {
+            "module": "quoin",
+            "element": "fin_owner"
+           }
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -3115,24 +3194,14 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "fin_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "fin_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -3233,28 +3302,17 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "al_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "al_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "delete": {
           "kind": "deny"
@@ -3268,7 +3326,7 @@
           "kind": "allow"
          },
          "update": {
-          "kind": "deny"
+          "kind": "allow"
          },
          "delete": {
           "kind": "allow"

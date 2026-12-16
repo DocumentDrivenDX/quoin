@@ -279,11 +279,11 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
-1. **Resource entitlements.** Of CONTRACT-035 only rule 7 (deny by default) and the row backstop
-   of rule 6 are built. No operation can declare a resource, and no batten code returns
-   `not_entitled`, `excluded`, `resource_required`, `outside_scope` or
-   `entitlement_unavailable`. Until it is built, the row rules alone decide what a person reads: a
-   forbidden document is hidden, with no typed reason.
+1. **Resource entitlements.** Built in batten PR 111, and for the Databricks hosts in PR 132;
+   neither is merged. Quoin declares the engagement or document each operation is about
+   (`operations.py`), and its tests pass on PR 132's commit: a hidden, absent or malformed document
+   id gives `not_entitled`, an exclusion added later gives `excluded` at the next call, and rows that
+   cannot be read give `entitlement_unavailable`. `outside_scope` waits for PR 113 (gap 2).
 2. **The engagement a session holds.** Partly built: since batten PR 110 a host can start a session
    that holds an engagement, and `AgentRequest` carries the session id. The check that compares each
    call with it is batten PR 113, open. Until it lands, the workflow withholds its document tools
@@ -292,9 +292,9 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    `withheld` state and the `only_engagement` fact go when it lands.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
-   install. Scheduled runs do not wait for this: the identity they run as is a declared identity with
-   its own database role, and a group role in the row rules lets it read watches and add what it
-   finds. Writing other people's access records is a wider right and still waits.
+   install. Batten PRs 114 and 128, open, let a hook run listed table commands as the application's
+   batch role. Scheduled runs now use that (`collect.py`), and their identity has no database role
+   and no row rule of its own. Writing access records at run time is not built in Quoin.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. The
    frames for an agent's tool calls, refusals and state changes carry neither (batten CONTRACT-001
@@ -335,7 +335,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    in hooks, because only a hook gets the egress, model, jobs and notification clients. The
    coordinator reports that `batten-databricks job` takes no operator bindings and therefore
    refuses a release that declares hooks. Batten PR 126, open, lets the application start its jobs
-   from an entry point with its own bindings. Until it lands, scheduled watches run on the local host
+   from an entry point with its own bindings. Quoin's entry point for them is not written: it needs
+   the research provider (D3) and the mail channel (D4). Scheduled watches run on the local host
    only. Quoin has not tried either command.
 13. **An application's own operations on Databricks.** Both Databricks hosts take their operations
    from the release alone, so none of Quoin's 33 operations could be deployed: preparing Quoin's
@@ -343,8 +344,16 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    operation of Quoin. **This stops the deployment.** Batten PR 127 (SD-012, open) designs the answer:
    the release names the operations and their roles, and the application supplies the execution, as on
    the local host. PR 130, a draft, builds it; PR 131 lets `authorize` and `attributes` read as the
-   session's person. Jobs on such a release are not built. Batten's preparation script in PR 130
+   session's person. PR 133, a draft, runs jobs on such a release; its preparation script accepts
+   and loads Quoin's documents for all three workflows. Batten's preparation script in PR 130
    accepts the documents `release.py` writes for engagement-qa and company research.
+   `databricks.py` is the App's entry point for engagement-qa, written against PR 132.
+14. **The size of a turn on Databricks.** Tether reads a turn's entries at once. The local host
+   allows 5,000, because a company research turn of fifteen steps made about 1,000. Batten's
+   Databricks host opens the agent store itself, with Tether's default of 1,000 and no setting.
+   Asking for more there fails every question, so `limits.py` asks for the default. That is enough
+   for engagement-qa, which takes at most eight steps. Company research needs the setting, which
+   batten PR 142, open, adds.
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.

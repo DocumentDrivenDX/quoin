@@ -119,12 +119,13 @@ alone needs; "Watch" is the topic watch.
 | 7 | Attributes on every agent frame | PR 112 | Open | QA: a complete audit record |
 | 8 | PostgreSQL wheel 18.7.0 | PR 115 | Open | QA, only to match Quoin's pin |
 | 9 | A job with the application's own bindings | PR 126 | Open | Watch |
-| 10 | Jobs on a release with its own operations | PR 127, slice 2 | Not built; waits for 1, 4 and 9 | Watch |
+| 10 | Jobs on a release with its own operations | PR 133; design in PR 127 | **Draft**; builds on 1, 4, 9 and 11 | Watch |
 | 11 | More than 30 seconds for a job | PR 124 | Open | Watch |
 | 12 | Whether another person is still active | none | Waits for D8 | Watch |
 | 13 | Streams that end on shutdown; decisions reused at read gates | PR 122, PR 116 | Open | None; they improve operation |
 | 14 | Steadier tests | PR 123 | Open | None; batten's own CI |
 | 15 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
+| 16 | A setting for how many entries one agent turn may have in the store. It is 1,000; a full company research turn reaches that | PR 142 | Open | Research |
 
 ### UMF, Tether and the platform
 
@@ -145,12 +146,12 @@ Each of these works on the local host and assumes it.
 
 | What changes | Waits for | Needed by |
 |---|---|---|
-| The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents and the page for it are ready (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
-| The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written; a workspace still needs batten 6 to ask as the person | batten 6 | QA: a complete audit record |
-| The release declares its entitlements and the engagement each operation is about | batten 5 | QA: typed refusals |
+| The App's entry point: it opens batten's embedded host with Quoin's execution, hook, agent and page. Written for engagement-qa (`databricks.py`), against PR 132. With PR 131 merged in, it served the page, refusals and one agent turn on batten's local imitation of Lakebase. Company research and the topic watch need their parts bound too, and batten refuses to start a release that declares them without | batten 1 and 6 | QA |
+| The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written. Without batten 6 the App runs, and its audit record has no attributes | batten 6 | QA: a complete audit record |
+| The release declares its entitlements and the engagement each operation is about. Written against PR 132, and batten's preparation script there accepts it. `--people` writes the entitlement rows for the people who will be installed, because the seeded rows name only the fabricated ones | batten 5 | QA: typed refusals |
 | The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
-| The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read the ledger key from the secret scope | batten 1, 9 and 10 | Watch |
-| Scheduled runs write through batten's batch access. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | batten 4 | Watch |
+| The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read `ledger-key` and `host-material` from the secret scope and set `BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`, with the App's values | batten 1, 9 and 10 | Watch |
+| Scheduled runs use tables only through batten's batch access, in their hooks. In a job the execution's own table port refuses every call, so that no code can name a person and act as them. Written (`collect.py`, `records.py`) against PR 133, and tested on the local host. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | batten 4 and 10 | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |
 | A real provider behind `public_web.py` | D3 | Research, Watch |
 
@@ -168,8 +169,17 @@ Each of these works on the local host and assumes it.
   owns no schema. Each test person has `CAN QUERY` on the endpoint. With the topic watch, the
   App's service principal can start the `run-watch` job and read the secret scope. Batten expects
   `CAN_MANAGE_RUN` to be enough to start it; nobody has checked that on a workspace.
+- **The jobs' identity is complete** (topic watch only): the jobs run as the App's own service
+  principal; that principal is in `identities.json` with the role `watch_runner`; and
+  `tables-migrate --grant-batch` was run once for the App's login. Each is needed, and the release's
+  `job: true` replaces none of them.
+- **The jobs get both secrets** (topic watch only): the ledger key and the host material, with the
+  App's values, from the secret scope and never as task parameters.
+- **A new scheduled operation has a name the jobs accept**: lowercase letters, digits and hyphens
+  only. Today's three pass, and a unit test checks it. A name with an underscore is refused.
 - **The roster and the installed people agree**: the same people are in `identities.json` and
-  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits).
+  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits). The release was
+  written from that same `people.json`: a person it did not name is `not_entitled` everywhere.
 - **Code that writes was read with the row rules beside it**: on Databricks the operation roles decide
   who reaches Quoin's code. Behind it, only UMF's row rules limit a table command, not a role.
 - **Data**: fabricated only.

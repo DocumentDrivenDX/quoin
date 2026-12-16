@@ -1,26 +1,52 @@
 """Quoin's operations over batten's table port. The database's row rules decide what is seen.
 
-A record the caller may not read and one that does not exist give the same answer,
-`not_found`. Batten's entitlement check will refuse such calls first, with a typed reason, once
-it is built (CONTRACT-035; see the implementation plan's batten gaps).
+Each operation that works on an engagement or a document names it as its `resource`. Batten finds
+the record as the caller, decides from the entitlement rows before the operation runs, and
+refuses with a reason (CONTRACT-035). A record the caller may not read and one that does not
+exist get the same answer, `not_entitled`. The row rules stay behind it as the second layer.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from batten.contracts import Operation, OperationCall, OperationOutcome
+from batten.contracts import Operation, OperationCall, OperationOutcome, Resource
 
 from .records import Records, Refused, ident
 
 MAX_FOUND = 10  # documents one search returns
+LOCATE_ENGAGEMENT, LOCATE_DOCUMENT = "locate_engagement", "locate_document"
+# What batten decides about (ADR-006). `resolve` is the query that finds a record for it.
+ENTITLEMENTS: dict[str, object] = {
+    "kinds": [
+        {"id": "engagement", "resolve": LOCATE_ENGAGEMENT},
+        {"id": "document", "parent": "engagement", "resolve": LOCATE_DOCUMENT},
+    ],
+    "actions": ["read", "write", "manage"],
+}
+
+
+def _about(name: str, kind: str, *, mutation: bool = False) -> Operation:
+    """An operation on the engagement or document that its input names."""
+    field = f"{kind}_id"
+    return Operation(
+        name,
+        mutation,
+        attributes=((kind, field),),
+        resource=Resource(kind, field, "read"),
+    )
+
+
 OPERATIONS = (
     Operation("list_engagements", False),
-    Operation("list_documents", False, attributes=(("engagement", "engagement_id"),)),
-    Operation("search_documents", False, attributes=(("engagement", "engagement_id"),)),
-    Operation("read_document", False, attributes=(("document", "document_id"),)),
+    _about("list_documents", "engagement"),
+    _about("search_documents", "engagement"),
+    _about("read_document", "document"),
     Operation("held_engagement", False),
-    Operation("hold_engagement", True, attributes=(("engagement", "engagement_id"),)),
+    # It writes the caller's own session and changes nothing in the engagement.
+    _about("hold_engagement", "engagement", mutation=True),
+    Operation(LOCATE_ENGAGEMENT, False),
+    Operation(LOCATE_DOCUMENT, False),
 )
 INPUTS = {
     "list_engagements": frozenset[str](),
@@ -29,6 +55,8 @@ INPUTS = {
     "read_document": frozenset({"document_id"}),
     "held_engagement": frozenset({"session_id"}),
     "hold_engagement": frozenset({"session_id", "engagement_id"}),
+    LOCATE_ENGAGEMENT: frozenset({"id"}),
+    LOCATE_DOCUMENT: frozenset({"id"}),
 }
 # The table commands each person's grants name, beside the operations above.
 TABLE_COMMANDS = (
@@ -63,7 +91,13 @@ class EngagementOperations:
             inputs = _inputs(call)
             result = await self._answer(call, inputs)
         except Refused as error:
-            return OperationOutcome(error.status, call.key or "", {}, error.code)
+            status, code = error.status, error.code
+            if status == "invalid" and call.operation in {
+                LOCATE_ENGAGEMENT,
+                LOCATE_DOCUMENT,
+            }:
+                status = code = "not_found"  # no record has such an id
+            return OperationOutcome(status, call.key or "", {}, code)
         return OperationOutcome("succeeded", call.key or "", result)
 
     async def _answer(
@@ -97,6 +131,12 @@ class EngagementOperations:
                     "title": row["doc_title"],
                     "text": row["doc_body"],
                 }
+            case "locate_engagement":
+                await self._records.one(call, "get_engagement", eng_id=inputs["id"])
+                return {"id": inputs["id"]}
+            case "locate_document":
+                row = await self._records.one(call, "get_document", doc_id=inputs["id"])
+                return {"id": row["doc_id"], "parent_id": row["doc_engagement"]}
             case "held_engagement":
                 return await self._held(call, inputs["session_id"])
             case _:
