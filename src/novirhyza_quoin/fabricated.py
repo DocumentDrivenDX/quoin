@@ -2,12 +2,14 @@
 
 UMF installs a deployed model only without seed rows, and a model for real use must not name
 fabricated people. So a test release adds one operation that loads them. Its hook writes as the
-application's batch role, because no row rule lets a person write these tables. A release made
+application's batch role, because no row rule lets a person write these tables. It removes nothing: when
+somebody is replaced, their entitlement row stays. A release made
 without `--fabricated` has neither the operation nor the right to run these table commands.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from dataclasses import astuple, replace
 
@@ -35,13 +37,18 @@ WRITES = tuple(COMMANDS.values())
 Row = tuple[str, tuple[str, ...]]
 
 
+def _short(principal: str) -> str:
+    return hashlib.sha256(principal.encode()).hexdigest()[:12]
+
+
 def entitlements(principals: Mapping[str, str]) -> list[Entitlement]:
     """The seed's rows about these people. A workspace has none of the seed's groups, so a
-    group's row becomes one for each member."""
+    group's row becomes one for each member. The id depends on who that is: when a fabricated
+    person is later somebody else, they get a row of their own. It does not show the address."""
     return [
         replace(
             row,
-            id=f"{row.id}-{person}",
+            id=f"{row.id}-{person}-{_short(principals[person])}",
             subject_kind="person",
             subject=principals[person],
         )

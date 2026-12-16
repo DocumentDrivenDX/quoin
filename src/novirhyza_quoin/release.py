@@ -48,7 +48,7 @@ from .research_agent import AGENT as RESEARCH
 from .watch import WatchHooks
 from .watch_agent import AGENT as TOPIC_WATCH
 from .workflows import AGENT as ENGAGEMENT_QA
-from .workflows import MODEL_SETTINGS, SCREENING
+from .workflows import MODEL_SETTINGS, SCREENING, WITHOUT_SEARCH
 
 MEMBER = (
     "member"  # the role of every person; the row rules decide which records they see
@@ -114,6 +114,7 @@ def without_search(part: Workflow) -> Workflow:
     agent = cast("dict[str, Any]", part.agent)
     kept = {
         **agent,
+        "version": WITHOUT_SEARCH,
         "tools": [t for t in agent["tools"] if t["operation"] not in search.HOOKS],
         "states": [
             {**state, "tools": [t for t in state["tools"] if t not in search.HOOKS]}

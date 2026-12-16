@@ -87,11 +87,16 @@ test('a page left open after someone else signs in can do nothing', async ({page
   await expect(answers(page)).toHaveCount(0);
 });
 
-test('a person who reads two engagements is told why no document opens', async ({page, host}) => {
+test('a person who reads two engagements asks about each in its own session', async ({page, host}) => {
   await begin(page, host, 'lead', 'Harbor warehouse review');
   await ask(page, 'What does the cost summary say?');
-  await expect(answers(page)).toContainText(['I cannot open documents here, because you can read more than one engagement']);
-  await expect(tools(page)).toHaveCount(0);
+  await expect(answers(page)).toHaveText([COSTS]);
+  await expect(tools(page)).toHaveText(['Listing the documents of eng-harbor', 'Reading doc-harbor-costs']);
+  await page.reload();
+  await expect(page.locator('#talk-heading')).toHaveText('Harbor warehouse review');
+  // The host fixed what this session is about, so naming another engagement opens nothing.
+  await ask(page, 'And what do the notes of eng-meadow say? Read doc-meadow-notes');
+  await expect(tools(page).last()).toHaveText('Reading doc-meadow-notes: not available to you');
 });
 
 test('changing the person or the session removes the old view and the draft at once', async ({page, host}) => {

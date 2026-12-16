@@ -48,7 +48,7 @@ two workflows.
 | D4 | Which mail provider, and from which sender address? | The organization's SMTP relay if the App can reach it, else a mail service with an HTTPS API. For the first run, send only to the two test people | No alerts; findings still show on the page |
 | D5 | Which workspace, and who may create an App, a Lakebase project, a secret scope and a service principal there? | **Settled 2026-12-15: the development workspace of batten's live checks**, with a Lakebase project used by Quoin alone. The operator of those checks could create all of these there but a service principal. The App's own principal serves instead | Nothing waits |
 | D6 | Who provisions the database, and who approves permission requests? | **Settled 2026-12-15: as in batten's live checks.** The operator's own login provisions and approves. It is not an administrator. The release names an invented author, as theirs did, so this deployment does not show that an author is kept from approving. A release for real use needs two people | Nothing waits |
-| D7 | Who are the test people? | **Settled 2026-12-15: two identities that the owner owns**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
+| D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run is skipped |
 | D9 | May the first deployment use batten wheels built from one pinned commit? | **Settled 2026-12-15: yes, in the development workspace only.** All four wheels come from the same commit, the one Quoin's `uv.lock` pins | Nothing waits |
 
@@ -74,17 +74,20 @@ workspace.
 
 ### What the second test person does
 
-The owner does these with the second identity. Nothing else is needed from them.
+The second person, named by the owner, signs in themselves, at a time the owner arranges. The operator
+does not contact them, and no name or address goes into this repository.
 
-1. Name an identity that can already sign in to the workspace. Only an administrator can add one, and
-   the operator is not one.
-2. Sign in once on the operator's machine, in a private browser window, for a few minutes:
-   `databricks auth login --host <workspace> --profile person-two`. The operator then reads the
-   identity's address and user id for the roster, checks `CAN QUERY` with one short call, and later gets
-   the smoke test's token from this profile.
-3. After the App is deployed, open its address once as that identity and accept the consent page.
+1. Before that, the owner says whether they can already sign in to the workspace. Only an administrator
+   can add them, and the operator is not one.
+2. They sign in on their own machine: `databricks auth login --host <workspace> --profile person-two`.
+   They give the operator what the roster needs, the address and user id that
+   `databricks current-user me --profile person-two` shows, and confirm `CAN QUERY` with one short call.
+3. After the App is deployed, they open its address once and accept the consent page.
+4. They run the smoke test with their own token. On separate machines the two checks that need both
+   people are `not run`, so each is tried by hand at the same sitting: they ask for the document that
+   only the first person may read, and for the first person's session. Nobody passes on a token.
 
-After the checks the operator removes that profile with `databricks auth logout --profile person-two --delete`.
+Afterwards they remove the profile with `databricks auth logout --profile person-two --delete`.
 
 ### What is created, and removed afterwards
 
@@ -126,45 +129,45 @@ PR 146). Checked for every operation of the three workflows:
 | Operations | Tied to the session by |
 |---|---|
 | `list_documents`, `search_documents`, `read_document`, `hold_engagement` | The engagement each declares. A document is first looked up to find its engagement |
-| `list_engagements` | Nothing: it lists what the person may read, across engagements. So the agent has it only until the session holds an engagement, or when the person has just one |
+| `list_engagements` | Nothing: it lists what the person may read, across engagements. So the agent has it only in a session that holds no engagement, which the page never starts |
 | Company research and topic watch tools | No engagement; these records belong to their owner. `about.py` refuses a subject or watch that is not the session's own. `propose_subject` creates one |
 | `load_fabricated_records` and the scheduled operations | Not tools. They need their own role and write as the batch role |
 
-A unit test fails when a tool is added that is tied to nothing. **Batten does not yet hold the session
-itself to its engagement**: nothing in Quoin calls `start_session`, so this rests on Quoin's own facts
-and checks and on the row rules. Pinning the session is a slice of its own, after batten 5 merges.
+A unit test fails when a tool is added that is tied to nothing. Quoin's own route starts each session
+about one engagement with batten's `start_session`, and batten refuses a call about another one as
+`outside_scope`. It also stops the session when the person loses that engagement.
 
 ## Dependencies
 
-State on 2026-12-15, with batten main at `932e75c`. "QA" marks what a deployment of engagement-qa
+State at the end of 2026-12-15. "QA" marks what a deployment of engagement-qa
 alone needs; "Watch" is the topic watch.
 
 ### Batten
 
 | # | What Quoin needs | batten record | State | Needed by |
 |---|---|---|---|---|
-| 1 | An application's own operations on the Databricks hosts, with the application's execution. It also exports `AgentOperator`, `DatabricksBindings` and `serving_alias` | PR 130; design in PR 127 (SD-012) | **Draft** | QA |
-| 2 | UMF tables served on Databricks | PR 119 | Open | QA |
-| 3 | Named platform functions accepted at install, for Lakebase | PR 125 | Open | QA |
-| 4 | Batch access to tables. Dependency 1 builds on it. A read that a scheduled run and a page share needs one command, not two | PR 114, PR 128 | Open | QA: PR 114. Watch: both |
-| 5 | Resource entitlements, their check at each agent gate, and both on Databricks | PR 111, PR 113, PR 132 | Open; PR 132 is a draft | QA: typed refusals and a session held to one engagement. Without them the row rules still decide, and the document tools serve only people with one engagement |
+| 1 | An application's own operations on the Databricks hosts, with the application's execution. It also exports `AgentOperator`, `DatabricksBindings` and `serving_alias` | PR 130; design in PR 127 (SD-012) | Open | QA |
+| 2 | UMF tables served on Databricks | PR 119 | Merged | QA |
+| 3 | Named platform functions accepted at install, for Lakebase | PR 125 | Merged | QA |
+| 4 | Batch access to tables. Dependency 1 builds on it. A read that a scheduled run and a page share needs one command, not two | PR 114, PR 128 | Merged | QA: PR 114. Watch: both |
+| 5 | Resource entitlements, their check at each agent gate, and both on Databricks | PR 111, PR 113, PR 132 | PR 111 and PR 113 are merged, PR 132 is open | QA: typed refusals, and each session held to one engagement |
 | 6 | Facts and attributes that read as the session's person | PR 131 | Open | QA |
 | 7 | Attributes on every agent frame | PR 112 | Open | QA: a complete audit record |
-| 8 | PostgreSQL wheel 18.7.0 | PR 115 | Open | QA, only to match Quoin's pin |
+| 8 | PostgreSQL wheel 18.7.0 | PR 115 | Merged | QA, only to match Quoin's pin |
 | 9 | A job with the application's own bindings | PR 126 | Open | Watch |
 | 10 | Jobs on a release with its own operations | PR 133; design in PR 127 | **Draft**; builds on 1, 4, 9 and 11 | Watch. QA: the loader needs its batch access |
-| 11 | More than 30 seconds for a job | PR 124 | Open | Watch |
+| 11 | More than 30 seconds for a job | PR 124 | Merged | Watch |
 | 12 | Whether another person is still active | none | Waits for D8 | Watch |
-| 13 | Streams that end on shutdown; decisions reused at read gates | PR 122, PR 116 | Open | None; they improve operation |
-| 14 | Steadier tests | PR 123 | Open | None; batten's own CI |
+| 13 | Streams that end on shutdown; decisions reused at read gates | PR 122, PR 116 | PR 116 is merged, PR 122 is open | None; they improve operation |
+| 14 | Steadier tests | PR 123 | Merged | None; batten's own CI |
 | 15 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
-| 16 | A setting for how many entries one agent turn may have in the store. It is 1,000; a full company research turn reaches that | PR 142 | Open | Research |
+| 16 | A setting for how many entries one agent turn may have in the store. It is 1,000; a full company research turn reaches that | PR 142 | Merged | Research |
 
 ### UMF, Tether and the platform
 
 | What Quoin needs | State | Needed by |
 |---|---|---|
-| `umf-core`, `umf-access`, `umf-codegen` 0.10.20 | On PyPI; batten's pin moves in PR 125 | QA |
+| `umf-core`, `umf-access`, `umf-codegen` 0.10.20 | On PyPI; batten main pins it since PR 125 | QA |
 | `umf-migration-runtime` 0.10.20 | Attached to UMF's GitHub release, not on PyPI. The operator downloads it | QA |
 | A UMF install on Lakebase (umf issue 201) | Issue open. UMF 0.10.20 accepts the platform's functions by name, and the install then stops at the grants they make. UMF must accept named grantees too | QA: **blocks** |
 | UMF tables and pgvector in one Lakebase database | **Not possible today.** The platform owns pgvector's functions, and only their owner can close them. The first deployment leaves document search out | Document search |
@@ -184,7 +187,7 @@ Each of these works on the local host and assumes it.
 | The release declares its entitlements and the engagement each operation is about. Written against PR 132, and batten's preparation script there accepts it. The deployed model has no rows | batten 5 |
 | The fabricated records are loaded by an operation, `load_fabricated_records`, which only a release written with `--fabricated` has. It needs the role `loader` and five approvals, writes as the batch role, gives the rows to the people who are installed, and can be repeated. Written and tested on the local host and on batten's local imitation of Lakebase | batten 4 and 10: batch access on the App's host came with PR 133 | QA: something to ask about | QA: typed refusals |
 | The same operation fills the search index when the release has document search, with the installed people as readers | pgvector, above | Document search |
-| The session is pinned to its engagement with batten's `start_session`, so that batten refuses another one itself | batten 5 | Research on real engagements; not the first deployment |
+| The session is pinned to its engagement with batten's `start_session` (`sessions.py`). Written, and tested on the local host | batten 5 | QA |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read `ledger-key` and `host-material` from the secret scope and set `BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`, with the App's values | batten 1, 9 and 10 | Watch |
 | Scheduled runs use tables only through batten's batch access, in their hooks. In a job the execution's own table port refuses every call, so that no code can name a person and act as them. Written (`collect.py`, `records.py`) against PR 133, and tested on the local host. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | batten 4 and 10 | Watch |
 | Watch recipients and alert addresses come from the roster | Nothing | Watch |
@@ -229,7 +232,7 @@ Each of these works on the local host and assumes it.
 | Documents are the reviewed ones | Deploying | The environment SHA-256 in `app.yaml` equals the one the preparation script printed |
 | Schemas installed by the provisioning identity | Deploying | `tables-migrate` printed a head, and it is recorded |
 | Every required permission approved | Letting people in | `permissions list --status pending` is empty |
-| The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line |
+| The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line, or the two checks that need both people were tried by hand |
 | The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it) |
 
 ## Rollout Stages

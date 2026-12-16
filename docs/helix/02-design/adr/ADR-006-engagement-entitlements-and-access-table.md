@@ -76,7 +76,9 @@ only declarations and data.
 
    `hold_engagement` is a mutation that declares `engagement` (`engagement_id`) and `read`. It adds a
    row to the caller's own session and changes nothing in the engagement, so whoever may read the
-   engagement may hold it. `locate_engagement` and `locate_document` are the `resolve` queries.
+   engagement may hold it. That row is for the page and the audit record only. What batten compares
+   calls with is the scope the host sets when Quoin's route starts the session (`sessions.py`).
+   `locate_engagement` and `locate_document` are the `resolve` queries.
 
    `manage` is never granted by team membership; it belongs to the access administrator's role
    grant plus a `manage` allow row. Records owned by one person (`company-research` subjects and

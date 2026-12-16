@@ -244,7 +244,7 @@ deferred request: person-acting jobs and leases (BFR-03), MCP (BFR-06), the SPA 
 
 ## Progress
 
-State at batten main `932e75c`, the commit `pyproject.toml` pins (2026-12-15).
+State on 2026-12-15. `pyproject.toml` names the batten commit this runs on.
 
 | Slice of K13 | State |
 |---|---|
@@ -257,7 +257,7 @@ State at batten main `932e75c`, the commit `pyproject.toml` pins (2026-12-15).
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
 | Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install, as the access records are (batten gap 3) |
-| Typed entitlement refusals and the engagement lock | **Stopped**: batten gaps 1 and 2 below |
+| Typed entitlement refusals and the engagement lock | Built (`operations.py`, `sessions.py`, `tests/agent`) on a batten commit that is not merged (gap 1 below) |
 
 Company research (FEAT-013), on the same local host with fabricated public pages. It reads public
 sources and the person's own research records, so it waits for neither gap 1 nor gap 2.
@@ -280,17 +280,15 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 
 **Batten gaps.** Reported to batten on 2026-12-15. Quoin does not build around them.
 
-1. **Resource entitlements.** Built in batten PR 111, and for the Databricks hosts in PR 132;
-   neither is merged. Quoin declares the engagement or document each operation is about
+1. **Resource entitlements.** Built in batten PR 111, which is merged, and for the Databricks
+   hosts in PR 132, which is not. Quoin declares the engagement or document each operation is about
    (`operations.py`), and its tests pass on PR 132's commit: a hidden, absent or malformed document
    id gives `not_entitled`, an exclusion added later gives `excluded` at the next call, and rows that
-   cannot be read give `entitlement_unavailable`. `outside_scope` waits for PR 113 (gap 2).
-2. **The engagement a session holds.** Partly built: since batten PR 110 a host can start a session
-   that holds an engagement, and `AgentRequest` carries the session id. The check that compares each
-   call with it is batten PR 113, open. Until it lands, the workflow withholds its document tools
-   from a person who can read more than one engagement, whichever one the session holds, so no
-   session reads a second engagement (MAT-07). People with exactly one engagement are served. The
-   `withheld` state and the `only_engagement` fact go when it lands.
+   cannot be read give `entitlement_unavailable`.
+2. **The engagement a session holds.** Closed by batten PRs 110 and 113, both merged. Quoin's own route
+   starts each session about one engagement (`sessions.py`), and batten refuses a call about another
+   one (MAT-07, `tests/agent`). A session that a client starts on batten's own route holds nothing
+   and is offered no document tool.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
    install. Batten PRs 114 and 128, open, let a hook run listed table commands as the application's

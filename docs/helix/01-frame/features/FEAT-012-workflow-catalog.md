@@ -58,8 +58,8 @@ local and the Databricks host.
 
 ### `engagement-qa` state table
 
-Agent tools: `list_engagements`, `list_documents`, `read_document` (CONTRACT-032 operation
-tools). `list_documents` declares resource `engagement` from its `engagement_id` input and
+Agent tools: `list_engagements`, `list_documents`, `search_documents`, `read_document`
+(CONTRACT-032 operation tools). `list_documents` and `search_documents` declare resource `engagement` from its `engagement_id` input and
 `read_document` declares resource `document` from its `document_id` input, both with action
 `read` (the workflow has no mutating tool); batten resolves a
 document's engagement from the record and refuses one outside the held engagement
@@ -68,12 +68,13 @@ document's engagement from the record and refuses one outside the held engagemen
 | State | `when` | Tools | Prompt section |
 |---|---|---|---|
 | `choose` | — | `list_engagements` | Ask which engagement the question is about; list only engagements the person may access. |
-| `answer` | `engagement_held` | `list_engagements`, `list_documents`, `read_document` | Answer only from the held engagement's documents and cite each document id used. |
+| `answer` | `engagement_held` | `list_documents`, `search_documents`, `read_document` | Answer only from the held engagement's documents and cite each document id used. |
 
-Fact `engagement_held` is true when the session's held scope names an engagement and the
-entitlement check (FEAT-002) allows the session's actor on it. Quoin computes it from its
-records; the model cannot set it. If access is withdrawn mid-session the fact turns false and
-the session returns to `choose`.
+Fact `engagement_held` is true when the session's held scope names an engagement. Only the host
+sets that scope, when Quoin's own route starts the session for an engagement the person chose on
+the page; nothing changes it afterwards. `list_engagements` is not offered in `answer`, because no
+resource ties it to the session and it would name the person's other engagements. If access is
+withdrawn mid-session, the entitlement check (FEAT-002) refuses every further request of the session.
 
 ## Traceability
 
@@ -130,8 +131,8 @@ None yet.
 
 ## Edge Cases and Error Handling
 
-- **Engagement the person may not access**: `engagement_held` stays false; the entitlement
-  denial is typed (FEAT-002).
+- **Engagement the person may not access**: no session is started about it; the route answers
+  `denied` (FEAT-002).
 - **Fact raises or times out**: the step fails closed with `state_unavailable`.
 
 ## Constraints and Assumptions

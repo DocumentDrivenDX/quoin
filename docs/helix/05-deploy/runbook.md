@@ -117,7 +117,8 @@ that is filled in.
 4. Copy `deploy/people.example.json` to `$REL-people.json` and fill in the test people. It gives each one
    the database role of one of the fabricated people, and with it that person's engagements. In the
    example the first person reads one engagement, and the second is refused one of its documents.
-   Step 5 installs these people. The release does not contain them.
+   Step 5 installs these people. The release does not contain them. The second is named by the
+   owner, and the filled-in file stays outside this repository.
 5. Write the release documents. Name the other workflows here to add them:
 
    ```sh

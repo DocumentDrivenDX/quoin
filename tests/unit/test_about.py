@@ -65,6 +65,18 @@ async def test_a_session_that_holds_none_costs_one_read_a_turn() -> None:
     assert ask.calls == 4
 
 
+async def test_outside_a_turn_a_session_is_asked_about_again_after_a_while() -> None:
+    """Frames outside a turn come before the person chooses, and after."""
+    ask, now = Asked(NONE, NONE, HELD), [0.0]
+    describe = about.attributes(ask, clock=lambda: now[0])
+    for seconds, calls in ((0.0, 1), (4.0, 1), (6.0, 2)):
+        now[0] = seconds
+        assert "engagement" not in await describe(call(turn=None))
+        assert ask.calls == calls
+    now[0] = 12.0
+    assert (await describe(call(turn=None)))["engagement"] == "eng-harbor"
+
+
 async def test_a_frame_that_names_no_agent_still_names_the_engagement() -> None:
     found = await about.attributes(Asked(HELD))(call(agent=None, turn=None))
     assert found == {"engagement": "eng-harbor"}

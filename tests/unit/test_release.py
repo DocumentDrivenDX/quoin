@@ -13,7 +13,7 @@ import yaml
 from batten.contracts import Resource
 from batten.notify.memory import Outbox
 
-from novirhyza_quoin import app, collect, databricks, fabricated, release
+from novirhyza_quoin import app, collect, databricks, fabricated, release, workflows
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.host import demo_binding
 from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, deployed
@@ -121,6 +121,7 @@ def test_a_release_can_leave_the_document_search_out(tmp_path: Path) -> None:
     tools = {tool["operation"] for tool in agent["tools"]}
     assert tools == {"list_engagements", "list_documents", "read_document"}
     assert all(set(state["tools"]) <= tools for state in agent["states"])
+    assert agent["version"] == workflows.WITHOUT_SEARCH != workflows.VERSION
     bound = databricks.bindings(
         "workspace.example.org",
         "chat",

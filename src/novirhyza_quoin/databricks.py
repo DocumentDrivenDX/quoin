@@ -35,10 +35,9 @@ from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import about, fabricated, search, sessions
+from . import about, fabricated, search, sessions, workflows
 from .app import QuoinOperations
 from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
-from .workflows import ALIAS
 
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
 TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
@@ -79,7 +78,9 @@ def bindings(
     """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
     budget for a day, and `transport` replaces the network in a test. `operations`
     are the release's: batten wants exactly the hooks that it declares."""
-    loader = fabricated.Loader(indexes=operations >= set(search.HOOKS))
+    searches = operations >= set(search.HOOKS)
+    loader = fabricated.Loader(indexes=searches)
+    version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
     hooks = {**search.HOOKS, **loader.hooks()}
 
     def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
@@ -97,7 +98,7 @@ def bindings(
     return DatabricksBindings(
         execution=execution,
         hooks={name: hook for name, hook in hooks.items() if name in operations},
-        model=ModelBindingConfig({ALIAS: assistant}),
+        model=ModelBindingConfig({workflows.ALIAS: assistant}),
         agents=AgentOperator(
             agent_binding(
                 endpoint,
@@ -106,7 +107,7 @@ def bindings(
             ),
             about.FACTS,
             about.authorize(_ask),
-            about.attributes(_ask),
+            about.attributes(_ask, {**about.VERSIONS, workflows.AGENT_ID: version}),
         ),
     )
 
