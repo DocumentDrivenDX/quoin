@@ -81,10 +81,10 @@ async def run(smoke: Smoke) -> tuple[bool, dict[str, str]]:
 
 async def test_a_working_quoin_passes_every_check(quoin: Quoin, served: str) -> None:
     quoin.switch.model = Script(("list_engagements", {}))
-    first, second = (person(quoin, served, name) for name in ("lead", "guest"))
+    first, second = (person(quoin, served, name) for name in ("lead", "reviewer"))
     held, said = await run(Smoke(first, Gated(served, {}), second, pause=0.05))
     assert held, said
-    assert len(said) == 10
+    assert len(said) == 11
     assert all(line.startswith("pass ") for line in said.values()), said
     everything = "\n".join(said.values())
     for hidden in ("lead", "Harbor", "eng-harbor", "batten_local"):
@@ -98,7 +98,19 @@ async def test_a_run_with_one_person_says_what_it_did_not_check(
     first = person(quoin, served, "lead")
     held, said = await run(Smoke(first, Gated(served, {}), pause=0.05))
     assert held
-    assert said["other people's sessions"].startswith("not run")
+    for check in ("refused document", "other people's sessions"):
+        assert said[check].startswith("not run"), said
+
+
+async def test_a_refusal_counts_only_when_the_second_person_can_read_something(
+    quoin: Quoin, served: str
+) -> None:
+    quoin.switch.model = Script(("list_engagements", {}))
+    first, second = (person(quoin, served, name) for name in ("lead", "guest"))
+    held, said = await run(Smoke(first, Gated(served, {}), second, pause=0.05))
+    assert not held
+    failed = [name for name, line in said.items() if line.startswith("FAIL")]
+    assert failed == ["refused document"], said
 
 
 async def test_each_thing_that_is_wrong_fails_its_own_check(

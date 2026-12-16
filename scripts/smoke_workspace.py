@@ -3,8 +3,9 @@
     QUOIN_TOKEN=... python3 scripts/smoke_workspace.py https://the-app-host
 
 The token is one person's own workspace token (`databricks auth token`). A second person's, in
-QUOIN_SECOND_TOKEN, adds the check that nobody reads another person's session. Tokens are read from
-the environment only and are never printed.
+QUOIN_SECOND_TOKEN, adds two checks: they are refused a document that the first person reads, and
+the first person's session. Give the two people the roles of `deploy/people.example.json`, in its
+order. Tokens are read from the environment only and are never printed.
 
 It prints one line for each check, with codes and ids but no record text and no name, and ends with
 status 1 when one fails. It starts one agent session, asks one question in it, and changes nothing
@@ -29,6 +30,7 @@ from urllib.parse import urlsplit
 AGENT = "engagement-qa"
 QUESTION = "Which engagements can I read? List them."
 TABLE_COMMAND = "get_watch"  # a command of the model, which nobody may call by name
+DOCUMENT = "doc-harbor-costs"  # the first person reads it; a rule refuses the second
 SCHEDULED = "run-watch"  # what only the application's own identity may run
 LOCAL = {"127.0.0.1", "localhost"}
 
@@ -177,6 +179,17 @@ class Smoke:
         answer = self.person.operation("read_document", {"document_id": "smoke-test"})
         return refused(answer, "a document that does not exist")
 
+    def refused_document(self) -> str:
+        """Two people on one engagement, and one document that only the first may read."""
+        second = self._two()
+        inputs = {"document_id": DOCUMENT}
+        read = self.person.operation("read_document", inputs)
+        needs(read.get("status") == "succeeded", f"the first person: {self._code(read)}")
+        listed = second.operation("list_engagements", {})
+        found = listed.get("result", "engagements")
+        needs(found, "the second person reads no engagement, so a refusal shows nothing")
+        return refused(second.operation("read_document", inputs), "the document")
+
     def agent_turn(self) -> str:
         """One question, answered by the model after it used a tool."""
         session = self._begin()
@@ -203,16 +216,11 @@ class Smoke:
         return f"session {session}"
 
     def other_peoples_sessions(self) -> str:
-        if self.second is None:
-            raise NotRun("QUOIN_SECOND_TOKEN is not set")
+        second = self._two()
         if self.session is None:
             raise NotRun("there is no session to try")
-        both = [app.ask("GET", "session") for app in (self.person, self.second)]
-        needs(both[1].status == 200, f"the second person got {both[1].status}")
-        if both[0].get("actor") == both[1].get("actor"):
-            raise NotRun("both tokens belong to the same person")
         path = f"agent/sessions/{self.session}/snapshot"
-        return refused(self.second.ask("GET", path), "another person's session")
+        return refused(second.ask("GET", path), "another person's session")
 
     def run(self, show: Callable[[str], None] = print) -> bool:
         """Every check, in order. Whether all that could be made held."""
@@ -226,6 +234,7 @@ class Smoke:
             ("table commands", self.table_commands),
             ("scheduled operation", self.scheduled_operation),
             ("unknown document", self.unknown_document),
+            ("refused document", self.refused_document),
             ("agent turn", self.agent_turn),
             ("other people's sessions", self.other_peoples_sessions),
         ):
@@ -240,6 +249,16 @@ class Smoke:
                 held = False
                 show(f"FAIL     {name}: unexpected answer ({type(error).__name__})")
         return held
+
+    def _two(self) -> App:
+        """The second person, when there is one and it is somebody else."""
+        if self.second is None:
+            raise NotRun("QUOIN_SECOND_TOKEN is not set")
+        both = [app.ask("GET", "session") for app in (self.person, self.second)]
+        needs(both[1].status == 200, f"the second person got {both[1].status}")
+        if both[0].get("actor") == both[1].get("actor"):
+            raise NotRun("both tokens belong to the same person")
+        return self.second
 
     def _begin(self) -> str:
         wanted = {"request_id": str(uuid.uuid4()), "spec": AGENT}
