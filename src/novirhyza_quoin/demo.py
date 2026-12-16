@@ -73,12 +73,19 @@ async def _started(request: ModelRequest) -> AttemptIdentity | None:
 
 
 def answer(request: ModelRequest) -> ModelResponse:
-    """Each workflow is known by a tool it offers in every state, or by neither of the two."""
+    """Each workflow is known by a tool it offers, or by neither of the two. An engagement session
+    whose documents are withheld offers none."""
     offered = {tool.name for tool in request.tools}
     if request.tags.spec_id == "batten.model":  # asked by a scheduled run, not an agent
         return demo_watch.screen(request)
     if "draft_watch" in offered:
         return demo_watch.answer(request)
+    if "Documents are withheld" in request.system:
+        return say(
+            request,
+            "I cannot open documents here, because you can read more than one "
+            "engagement and this session cannot yet be limited to one.",
+        )
     if "list_engagements" in offered:
         return _engagement(request, offered)
     return demo_research.answer(request)
@@ -100,12 +107,6 @@ def _engagement(request: ModelRequest, offered: set[str]) -> ModelResponse:
         if "list_documents" in offered:
             best = _best(found, question)
             return call(request, "list_documents", engagement_id=best)
-        if "Documents are withheld" in request.system:
-            return say(
-                request,
-                "I cannot open documents here, because you can read more than one "
-                "engagement and this session cannot yet be limited to one.",
-            )
         titles = ", ".join(item["title"] for item in found)
         return say(request, f"You can ask about: {titles}. Choose one on the page.")
     if "documents" in result:

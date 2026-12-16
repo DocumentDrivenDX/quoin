@@ -138,9 +138,9 @@ async def test_another_person_cannot_open_the_session(quoin: Quoin) -> None:
 
 
 async def test_the_step_limit_stops_a_loop(quoin: Quoin) -> None:
-    ident = await session(quoin, "lead", HARBOR)
+    ident = await session(quoin, "analyst", HARBOR)
     script = Script(("list_engagements", {}), loop=True)
-    result = await ask(quoin, "lead", ident, "Go on", script)
+    result = await ask(quoin, "analyst", ident, "Go on", script)
     assert result.stop_reason == "step_limit"
     assert len(script.requests) == workflows.AGENT["max_steps"]
 
