@@ -1,0 +1,24 @@
+{
+  "module": "quoin",
+  "schema": "quoin_app",
+  "ownerRole": "quoin_owner",
+  "personRole": "quoin_person",
+  "batchRole": "quoin_batch",
+  "groupRoles": {
+    "harbor_team": "quoin_harbor_team",
+    "meadow_team": "quoin_meadow_team"
+  },
+  "toleratedFunctions": [
+    "public.grant_all_on_new_sequences()",
+    "public.grant_select_on_new_objects()",
+    "public.grant_usage_on_new_schema()"
+  ],
+  "toleratedGrantees": [
+    "databricks_gateway",
+    "databricks_reader_fill_in",
+    "databricks_superuser"
+  ],
+  "toleratedExtensions": [
+    "vector"
+  ]
+}

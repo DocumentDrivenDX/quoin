@@ -12,8 +12,7 @@ The model has no row. `--fabricated` adds the operation that loads the fabricate
 deployment only. `--no-document-search` leaves the search out where its store cannot be installed:
 the documents are still listed and read.
 
-The bundle names Quoin's own operations in the form batten PR 130 reads, and what each is about in
-the form of PR 132. Neither is merged yet.
+The bundle names Quoin's own operations and what each is about, in the form batten reads.
 """
 
 from __future__ import annotations
