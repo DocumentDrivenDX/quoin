@@ -84,3 +84,15 @@ def test_what_lets_somebody_read_is_written_last() -> None:
     effect = RECORDS["Entitlement"][1].index("ent_effect")
     effects = [values[effect] for record, values in rows if record == "Entitlement"]
     assert effects == sorted(effects, reverse=True)  # each deny before any allow
+
+
+def test_a_new_person_in_a_place_gets_rows_of_their_own() -> None:
+    """Each row is written once by its id, so one id for two people would leave the second
+    without the row."""
+    first = {row.id for row in fabricated.entitlements(PAIR)}
+    other = "user:kim@example.org"
+    moved = {person: other if who == ROBIN else who for person, who in PAIR.items()}
+    later = fabricated.entitlements(moved)
+    assert {row.subject for row in later if row.id in first} == {SAM}
+    assert {row.subject for row in later if row.id not in first} == {other}
+    assert not any("@" in row.id or "example" in row.id for row in later)

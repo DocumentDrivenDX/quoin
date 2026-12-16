@@ -15,7 +15,8 @@ from batten.tether import FactContext
 ALIAS = "assistant"
 SCREENING = "screening"  # used by scheduled runs, never by an agent
 AGENT_ID = "engagement-qa"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
+WITHOUT_SEARCH = f"{VERSION}-no-search"  # what a release without the search runs
 EVALS = "engagement-qa.evals.jsonl"
 MAX_OUTPUT_TOKENS = 16_384  # a research draft is the longest reply
 MODEL_SETTINGS: dict[str, object] = {
@@ -130,8 +131,8 @@ AGENT: dict[str, object] = {
                 "read_document",
             ],
             "prompt": (
-                "The person chose an engagement and names it in their message. List or "
-                "search its documents, read the ones that bear on the question, then answer."
+                "The person chose an engagement and names it in their message. Find its "
+                "documents that bear on the question, read them, then answer."
             ),
         },
     ],

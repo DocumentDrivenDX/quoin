@@ -244,7 +244,7 @@ deferred request: person-acting jobs and leases (BFR-03), MCP (BFR-06), the SPA 
 
 ## Progress
 
-State at batten main `932e75c`, the commit `pyproject.toml` pins (2026-12-15).
+State on 2026-12-15. `pyproject.toml` names the batten commit this runs on.
 
 | Slice of K13 | State |
 |---|---|

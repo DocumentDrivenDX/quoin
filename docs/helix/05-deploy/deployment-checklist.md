@@ -48,7 +48,7 @@ two workflows.
 | D4 | Which mail provider, and from which sender address? | The organization's SMTP relay if the App can reach it, else a mail service with an HTTPS API. For the first run, send only to the two test people | No alerts; findings still show on the page |
 | D5 | Which workspace, and who may create an App, a Lakebase project, a secret scope and a service principal there? | **Settled 2026-12-15: the development workspace of batten's live checks**, with a Lakebase project used by Quoin alone. The operator of those checks could create all of these there but a service principal. The App's own principal serves instead | Nothing waits |
 | D6 | Who provisions the database, and who approves permission requests? | **Settled 2026-12-15: as in batten's live checks.** The operator's own login provisions and approves. It is not an administrator. The release names an invented author, as theirs did, so this deployment does not show that an author is kept from approving. A release for real use needs two people | Nothing waits |
-| D7 | Who are the test people? | **Settled 2026-12-15: two identities that the owner owns**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
+| D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run is skipped |
 | D9 | May the first deployment use batten wheels built from one pinned commit? | **Settled 2026-12-15: yes, in the development workspace only.** All four wheels come from the same commit, the one Quoin's `uv.lock` pins | Nothing waits |
 
@@ -74,17 +74,20 @@ workspace.
 
 ### What the second test person does
 
-The owner does these with the second identity. Nothing else is needed from them.
+The second person, named by the owner, signs in themselves, at a time the owner arranges. The operator
+does not contact them, and no name or address goes into this repository.
 
-1. Name an identity that can already sign in to the workspace. Only an administrator can add one, and
-   the operator is not one.
-2. Sign in once on the operator's machine, in a private browser window, for a few minutes:
-   `databricks auth login --host <workspace> --profile person-two`. The operator then reads the
-   identity's address and user id for the roster, checks `CAN QUERY` with one short call, and later gets
-   the smoke test's token from this profile.
-3. After the App is deployed, open its address once as that identity and accept the consent page.
+1. Before that, the owner says whether they can already sign in to the workspace. Only an administrator
+   can add them, and the operator is not one.
+2. They sign in on their own machine: `databricks auth login --host <workspace> --profile person-two`.
+   They give the operator what the roster needs, the address and user id that
+   `databricks current-user me --profile person-two` shows, and confirm `CAN QUERY` with one short call.
+3. After the App is deployed, they open its address once and accept the consent page.
+4. They run the smoke test with their own token. On separate machines the two checks that need both
+   people are `not run`, so each is tried by hand at the same sitting: they ask for the document that
+   only the first person may read, and for the first person's session. Nobody passes on a token.
 
-After the checks the operator removes that profile with `databricks auth logout --profile person-two --delete`.
+Afterwards they remove the profile with `databricks auth logout --profile person-two --delete`.
 
 ### What is created, and removed afterwards
 
@@ -229,7 +232,7 @@ Each of these works on the local host and assumes it.
 | Documents are the reviewed ones | Deploying | The environment SHA-256 in `app.yaml` equals the one the preparation script printed |
 | Schemas installed by the provisioning identity | Deploying | `tables-migrate` printed a head, and it is recorded |
 | Every required permission approved | Letting people in | `permissions list --status pending` is empty |
-| The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line |
+| The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line, or the two checks that need both people were tried by hand |
 | The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it) |
 
 ## Rollout Stages
