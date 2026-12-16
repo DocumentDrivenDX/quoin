@@ -158,8 +158,10 @@ def test_the_app_gets_each_setting_of_the_runbook() -> None:
 def test_example_people_stand_in_for_the_fabricated_ones() -> None:
     found = json.loads((DEPLOY / "identities.example.json").read_text())
     roster = {one["principal"] for one in found["identityBindings"]}
-    assert [role["role"] for role in found["roles"]] == [release.MEMBER]
-    assert set(found["roles"][0]["principals"]) == roster
+    roles = {role["role"]: role["principals"] for role in found["roles"]}
+    assert set(roles) == {release.MEMBER, release.LOADER}
+    assert set(roles[release.MEMBER]) == roster
+    assert len(roles[release.LOADER]) == 1
 
     tables = json.loads((DEPLOY / "people.example.json").read_text())
     persona = {native: person for person, native in NATIVE_PEOPLE.items()}

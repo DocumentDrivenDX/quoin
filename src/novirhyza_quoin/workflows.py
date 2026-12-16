@@ -15,7 +15,7 @@ from batten.tether import FactContext
 ALIAS = "assistant"
 SCREENING = "screening"  # used by scheduled runs, never by an agent
 AGENT_ID = "engagement-qa"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 EVALS = "engagement-qa.evals.jsonl"
 MAX_OUTPUT_TOKENS = 16_384  # a research draft is the longest reply
 MODEL_SETTINGS: dict[str, object] = {
@@ -111,7 +111,8 @@ AGENT: dict[str, object] = {
             "id": "withheld",
             "title": "Documents withheld",
             "when": ["engagement_held"],
-            "tools": ["list_engagements"],
+            # Not even the list: no resource ties it to the session, so it would name the others.
+            "tools": [],
             "prompt": (
                 "Documents are withheld in this session: this person can read more than one "
                 "engagement, and the session cannot yet be limited to one. Say so; you "

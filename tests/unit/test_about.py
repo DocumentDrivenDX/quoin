@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from typing import Any, cast
 
 import pytest
 from batten.contracts import Actor, OperationOutcome
 from batten.tether import AgentCall, AgentRequest
 
-from novirhyza_quoin import about
+from novirhyza_quoin import about, release, workflows
 
 HELD = {"engagement": {"id": "eng-harbor", "title": "Harbor warehouse review"}}
 NONE = {"engagement": None}
@@ -79,3 +80,23 @@ async def test_a_workflow_without_engagements_reads_nothing(agent: str) -> None:
     ask = Asked()
     found = await about.attributes(ask)(call(agent=agent))
     assert found == {"workflow": agent, "workflow_version": about.VERSIONS[agent]}
+
+
+def test_every_tool_is_tied_to_a_record_of_its_session() -> None:
+    """Batten compares a tool with its session only by the operation's `resource`, so a tool
+    without one could reach other records. `authorize` checks the research and watch tools."""
+    operations = {
+        operation.id: operation
+        for workflow in release.WORKFLOWS.values()
+        for operation in workflow.operations
+    }
+    agent = cast("dict[str, Any]", workflows.AGENT)
+    untied = {
+        tool["operation"]
+        for tool in agent["tools"]
+        if operations[tool["operation"]].resource is None
+    }
+    assert untied == {"list_engagements"}
+    # It names every engagement of the person: only before one is held, or when there is one.
+    offering = {s["id"] for s in agent["states"] if untied & set(s["tools"])}
+    assert offering == {"choose", "answer"}

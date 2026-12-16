@@ -88,7 +88,7 @@ async def test_a_session_cannot_reach_another_engagement(quoin: Quoin) -> None:
         mark = len(frames(quoin))
         result = await ask(quoin, "lead", ident, "Read it", script)
         assert result.stop_reason == "model_unavailable"
-        assert offered(script.requests[0]) == {"list_engagements"}
+        assert offered(script.requests[0]) == set()
         assert not any(f["operation"] == tool for f in frames(quoin)[mark:])
     result = await ask(quoin, "lead", ident, f"About {HARBOR}: what is the plan?")
     assert result.messages[-1].content.startswith("I cannot open documents here")
