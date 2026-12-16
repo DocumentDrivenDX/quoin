@@ -52,7 +52,7 @@ test('a release with one workflow offers that one, and the workspace says who is
       called.push(new URL(sent.url()).pathname);
       if (sent.headers()['x-batten-actor']) named.push(sent.url());
     });
-    await page.route('**/apps/quoin/', route => route.fulfill({contentType: 'text/html', body}));
+    await page.route('**/apps/quoin/', route => route.fulfill({contentType: 'text/html', body, headers: {'content-security-policy': "default-src 'self'"}})); // as databricks.py sends it
     await page.goto(`${host.url}/apps/quoin/`);
     await expect(page.locator('#engagements button')).toHaveText(['Harbor warehouse review']);
     await expect(page.getByText(/^Signed in as ./)).toBeVisible();

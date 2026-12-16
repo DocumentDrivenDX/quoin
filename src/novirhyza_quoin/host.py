@@ -17,7 +17,6 @@ from batten.contracts import Actor, OperationCall, OperationOutcome
 from batten.hosting.local import LocalApplication, LocalRuntime, LocalSettings
 from batten.model import AliasBinding, Budget, parse_aliases
 from batten.tether import (
-    AgentBindingConfig,
     AgentCall,
     AgentRequest,
     AgentRuntime,
@@ -33,41 +32,19 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from starlette.requests import Request
 from tether.client import (
-    ClientLimits,
-    ContextConfig,
-    ExecutionLimits,
-    ModelExecutionLimits,
-    ModelLimits,
     ModelPort,
-    ModelRequest,
-    TokenEstimate,
 )
 from tether.client.postgres import PostgresResources, StorageLimits
 
 from . import about, search
 from .app import AGENTS, QuoinApplication
 from .collect import JOB, STARTS
+from .limits import TURN_ENTRIES, agent_binding
 from .model import SERVICE
-from .workflows import ALIAS, MAX_OUTPUT_TOKENS, MODEL_SETTINGS, SCREENING
+from .workflows import ALIAS, MODEL_SETTINGS, SCREENING
 
 # The agent's database in the local server, and the login that runs it and owns nothing in it.
 STORE = "quoin_agent"
-HOOK_SECONDS = 10.0
-# Tether reads a whole turn at once, with every permission check in it. Fifteen steps of
-# company research made about 1,000 entries, which is its default limit.
-TURN_ENTRIES = 5_000
-
-
-class Estimator:
-    """About four characters a token: enough for a demo model with no real window."""
-
-    async def estimate(self, request: ModelRequest) -> TokenEstimate:
-        return TokenEstimate(
-            tokens=len(request.model_dump_json()) // 4 + 1,
-            method="characters",
-            revision="1",
-            quality="approximate",
-        )
 
 
 def demo_binding(model: ModelPort) -> ModelBindingConfig:
@@ -77,31 +54,6 @@ def demo_binding(model: ModelPort) -> ModelBindingConfig:
             alias: AliasBinding("demo", backend, Budget(10**7))
             for alias in (ALIAS, SCREENING)
         }
-    )
-
-
-def _limits() -> AgentBindingConfig:
-    window = ModelLimits(
-        profile_id="demo",
-        revision="1",
-        context_window_tokens=100_000,
-        output_tokens=MAX_OUTPUT_TOKENS,
-        safety_margin_tokens=1024,
-    )
-    return AgentBindingConfig(
-        context=ContextConfig(limits={ALIAS: window}),
-        estimator=Estimator(),
-        # A closed page keeps its place until Tether's next heartbeat, so leave room for reloads.
-        client_limits=ClientLimits(max_followers=64, max_lookup_entries=TURN_ENTRIES),
-        model_limits=ModelExecutionLimits(
-            max_response_bytes=131_072,
-            max_tool_argument_bytes=65_536,  # a whole research draft
-            max_attempts=1,
-            request_timeout_seconds=30,
-            max_retry_delay_seconds=1,
-        ),
-        execution_limits=ExecutionLimits(hook_timeout_seconds=HOOK_SECONDS + 5),
-        fact_timeout_seconds=HOOK_SECONDS,
     )
 
 
@@ -227,7 +179,10 @@ async def _agents(
         model=models,
         aliases=aliases,
         capture=local.observations,
-        binding=replace(_limits(), storage=sessions.storage),
+        binding=replace(
+            agent_binding("demo", model_seconds=30, turn_entries=TURN_ENTRIES),
+            storage=sessions.storage,
+        ),
         guard=local.capabilities.permissions.operation_guard
         or declared_grants(parse_agents(AGENTS), aliases),
         facts=about.FACTS,
