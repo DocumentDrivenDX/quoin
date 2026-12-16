@@ -14,7 +14,7 @@ import os
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Protocol
 
 from batten.capabilities import ModelBindingConfig
 from batten.contracts import OperationOutcome
@@ -51,19 +51,11 @@ HEADERS = {
 }
 
 
-class _Reads(Protocol):
-    """What batten PR 131 adds to `AgentCall` and `AgentRequest`. Remove this when it is in."""
-
-    async def query(
-        self, operation: str, inputs: Mapping[str, object] | None = None
-    ) -> OperationOutcome: ...
-
-
 async def _ask(
     of: AgentCall | AgentRequest, operation: str, inputs: Mapping[str, object]
 ) -> OperationOutcome:
     """As the session's person, through the host's own checks."""
-    return await cast(_Reads, of).query(operation, inputs)
+    return await of.query(operation, inputs)
 
 
 def _execution(tables: TablePort, _people: Mapping[str, str]) -> QuoinOperations:

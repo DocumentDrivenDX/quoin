@@ -24,6 +24,12 @@ FACTS = {**workflows.FACTS, **research_agent.FACTS, **watch_agent.FACTS}
 MAX_REMEMBERED = 4096  # sessions; the oldest is asked for again
 
 
+def _remember[K, V](kept: dict[K, V], key: K, value: V) -> None:
+    if len(kept) >= MAX_REMEMBERED:
+        del kept[next(iter(kept))]
+    kept[key] = value
+
+
 def authorize(ask: Ask) -> Callable[[AgentRequest], Awaitable[bool]]:
     async def authorize(request: AgentRequest) -> bool:
         """Research and watch tools work on the session's own subject or watch only. Tether
@@ -48,35 +54,39 @@ def attributes(ask: Ask) -> Callable[[AgentCall], Awaitable[Mapping[str, object]
 
     Batten asks for each frame, about thirty in a short turn. A session holds one engagement and
     no rule lets anyone change that, so it is read once and then remembered. A record made after
-    the person lost access still names it. A session that holds none yet is asked about again."""
+    the person lost access still names it. A session that holds none is asked about again in its
+    next turn, because the person chooses between turns."""
     held: dict[tuple[str, str], str] = {}
+    none: dict[tuple[str, str, str | None], None] = {}  # held nothing in that turn
     reading = asyncio.Lock()  # frames that come together wait for one answer
 
     async def engagement(call: AgentCall) -> str | None:
         about = (call.actor.subject, call.session)
-        if about in held:
-            return held[about]
+        now = (*about, call.turn)
+        if about in held or now in none:
+            return held.get(about)
         async with reading:
-            if about in held:
-                return held[about]
+            if about in held or now in none:
+                return held.get(about)
             outcome = await ask(call, "held_engagement", {"session_id": call.session})
             if outcome.status != "succeeded":
                 raise RuntimeError(outcome.status)
             found = outcome.result["engagement"]
-            if not isinstance(found, Mapping):
-                return None
-            if len(held) >= MAX_REMEMBERED:
-                del held[next(iter(held))]
-            held[about] = str(found["id"])
-            return held[about]
+            if isinstance(found, Mapping):
+                _remember(held, about, str(found["id"]))
+            else:
+                _remember(none, now, None)
+            return held.get(about)
 
     async def attributes(call: AgentCall) -> Mapping[str, object]:
-        found: dict[str, object] = {
-            "workflow": call.agent,
-            "workflow_version": VERSIONS[call.agent],
-        }
+        # Batten does not know the agent of a request about a session that it checks outside a
+        # turn.
+        agent = call.agent
+        found: dict[str, object] = {}
+        if agent is not None:
+            found = {"workflow": agent, "workflow_version": VERSIONS[agent]}
         # Only this workflow's sessions hold an engagement.
-        if call.agent == workflows.AGENT_ID and (about := await engagement(call)):
+        if agent in {None, workflows.AGENT_ID} and (about := await engagement(call)):
             found["engagement"] = about
         return found
 
