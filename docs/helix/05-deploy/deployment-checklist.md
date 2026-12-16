@@ -22,9 +22,8 @@ ddx:
 
 **Status**: Draft, 2026-12-16. Nothing in batten or UMF blocks the first deployment any more: the batten
 commit that `pyproject.toml` names has every part that engagement-qa needs. What remains is the
-deployment itself, as the runbook now describes it, and the
-[second sign-in](#what-the-second-test-person-does). [A rehearsal](#what-the-rehearsal-found) on
-2026-12-15 got this far only with temporary changes.
+[second sign-in](#what-the-second-test-person-does) and the recorded run with both people.
+[A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace.
 
 ## Release
 
@@ -123,9 +122,26 @@ citations, a refused document and an audit record that survives a restart all wo
 | The App does not install from `requirements.txt` on the platform's Python 3.11 | It is packaged as a uv project, on 3.13 | `deploy/pyproject.toml` |
 | About five turns wrote 1,269 audit rows | 348 of them were Quoin looking up the session's engagement for every frame. Now it asks once a turn while none is held, and once in all when one is. 513 are batten's own authorization rows | Quoin's part is done |
 
-On 2026-12-16 the stores, the table install, the approvals, the fabricated records, a search, refusals
-and one agent turn also ran in the runbook's new order, on batten's local imitation of Lakebase with
-the platform's roles, functions and pgvector imitated. Nothing ran on the workspace that day.
+On 2026-12-16 a second rehearsal followed the runbook on the workspace, on batten main with nothing
+changed, and then deleted everything. It had one real person and an invented second one.
+
+| Checked | Result |
+|---|---|
+| Stores, then tables, then `--grant-batch`; the first and the last also a second time | Passed, with pgvector and the tables in one database. The App's login owns no schema |
+| Permissions | 12 requests, all in the runbook's table. The first start was refused until they were approved |
+| Fabricated records, loaded twice | 15 records and 2 indexed documents each time |
+| Reading and search | The person's one engagement is listed and searched. A document of another engagement and an unknown one are both `not_entitled` |
+| The agent | Cited answers, with and without search. Asked for another engagement's document, the tool was refused |
+| After a restart | The smoke test passed again, and the audit record had kept the rows from before |
+
+| Found | What it means | State |
+|---|---|---|
+| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checks the session's engagement at every gate, and each check runs `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | For batten. It does not stop the first deployment |
+| A database command in a child process cannot sign in | The runbook's recipe was wrong | Corrected |
+| Nobody can be added to the tables after the install | The second person must be known before step 3 | In the runbook |
+
+**Not checked:** the checks that need a second real person, the page in a signed-in browser, and any
+scheduled job.
 
 ## Resources of each operation
 
