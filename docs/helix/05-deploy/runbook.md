@@ -18,10 +18,11 @@ ddx:
 
 # Runbook: Quoin on a Databricks workspace
 
-**Status**: Draft, 2026-12-16. One rehearsal on the development workspace ran these steps with
-temporary changes to batten and Quoin, and everything it created was deleted. This page has its corrections,
-**but nobody has run it as it now stands** on a workspace. The batten commands are those of the batten
-commit that `pyproject.toml` names. A step marked **(waits)** cannot be done yet.
+**Status**: Draft, 2026-12-16. A rehearsal on the development workspace ran steps 1 to 8 as written, with
+engagement-qa, document search and one person, apart from the corrections to
+[database steps](#running-a-database-step-inside-the-workspace) that this page now has. Everything it
+created was deleted. The checks that need a second person have not run. The batten commands are those of
+the batten commit that `pyproject.toml` names. A step marked **(waits)** cannot be done yet.
 
 ## Service Summary
 
@@ -187,8 +188,8 @@ possible until the accepted lists below are changed.
 1. Copy `deploy/table-configuration.json` to `$REL`. It holds the schema and role names of Quoin's model
    and three lists of what the platform owns, which UMF otherwise refuses. Run these two queries in the
    database and put the reader role's real name in place of `databricks_reader_fill_in`. It ends
-   in the database's own number, so read it every time. Check the other names too, and keep each list in ascending
-   order:
+   in the database's own number, so read it every time. Check that the other two names exist, and keep each list in ascending
+   order. The query shows more roles of the platform; they get no rights on the tables, so leave them out:
 
    ```sql
    SELECT rolname FROM pg_roles WHERE rolname LIKE 'databricks%';
@@ -211,6 +212,9 @@ possible until the accepted lists below are changed.
    `migration.json` first: `steps` is the SQL that will run, and `next.configuration` has the three lists.
 3. Install `umf-migration-runtime` 0.10.21 from UMF's GitHub release `umf-v0.10.21` where the next command
    runs. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
+
+**Everyone must be known now.** Nobody can be added to the tables after this install until batten has a way
+to do it, so wait for the second person's address and user id.
 
 **The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
 can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
@@ -384,8 +388,10 @@ locked `protobuf` 7 crashes the kernel. A job avoids that by leaving the package
    `migration.json`, `binding.json` and `people.json`.
 2. Put a short Python script in your workspace folder with
    `databricks workspace import <path> --file step.py --format RAW`. It changes to the volume's folder,
-   sets the variables of the step and runs the command with
-   `subprocess.run([sys.executable, "-m", "batten.hosting.databricks", ...], check=True)`. For step 7 it
+   sets the variables of the step, puts the command's arguments in `sys.argv` and calls `main()` of
+   `batten.hosting.databricks.__main__`. Two things matter. Run the command in the script's own process:
+   a child process cannot sign in to the workspace and ends with `credential_unavailable`. And import
+   `psycopg` before `databricks.sdk`: the other order aborted the process at its first query. For step 7 it
    reads the ledger key with `WorkspaceClient().secrets.get_secret`, and the password in the connection
    string comes from `WorkspaceClient().postgres.generate_database_credential(endpoint=...)`. **Never
    print either, and never put one in a job parameter.**
