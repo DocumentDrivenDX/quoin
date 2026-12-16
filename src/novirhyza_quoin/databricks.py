@@ -35,7 +35,7 @@ from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import about, fabricated, search
+from . import about, fabricated, search, sessions
 from .app import QuoinOperations
 from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
 from .workflows import ALIAS
@@ -111,7 +111,7 @@ def bindings(
     )
 
 
-class Embedded(Protocol):
+class Embedded(sessions.Starts, Protocol):
     """The part of `EmbeddedHost` the App uses."""
 
     async def api(self, scope: Scope, receive: Receive, send: Send) -> None: ...
@@ -120,7 +120,8 @@ class Embedded(Protocol):
 
 
 def create_app(batten: Embedded, page: Path) -> Starlette:
-    """The page at `/`, batten's routes at `/api`. Nobody gets either without signing in."""
+    """The page at `/`, batten's routes at `/api` with the one Quoin adds. Nobody gets any of them
+    without signing in."""
 
     async def home(_request: Request) -> Response:
         return FileResponse(page / "index.html", headers=HEADERS)
@@ -141,6 +142,7 @@ def create_app(batten: Embedded, page: Path) -> Starlette:
         routes=[
             Route("/", home),
             Route("/assets/{name}", asset),
+            sessions.route(batten),
             Mount("/api", app=batten.api),
         ],
     )

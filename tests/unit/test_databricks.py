@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx2 as httpx
 import pytest
-from batten.contracts import Actor
+from batten.contracts import Actor, OperationOutcome
 from batten.tether import AgentRequest
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -25,9 +26,33 @@ class Batten:
 
     def __init__(self) -> None:
         self.opened = False
+        self.started: list[object] = []
+        self.invoked: list[object] = []
 
     async def api(self, scope: Scope, receive: Receive, send: Send) -> None:
         await JSONResponse({"api": scope["path"]})(scope, receive, send)
+
+    async def start_session(
+        self,
+        request: Request,
+        agent: str,
+        held: Mapping[str, Sequence[str]],
+        *,
+        ref: str | None = None,
+    ) -> str:
+        self.started.append((agent, held))
+        return "s-1"
+
+    async def invoke(
+        self,
+        request: Request,
+        operation: str,
+        inputs: dict[str, object],
+        *,
+        key: str | None = None,
+    ) -> OperationOutcome:
+        self.invoked.append((operation, inputs, key))
+        return OperationOutcome("succeeded", "", {})
 
     def gate(self, app: ASGIApp) -> ASGIApp:
         async def gated(scope: Scope, receive: Receive, send: Send) -> None:
@@ -46,13 +71,17 @@ class Batten:
 
 
 @pytest.fixture
-async def client(tmp_path: Path) -> AsyncGenerator[httpx.AsyncClient]:
+def batten() -> Batten:
+    return Batten()
+
+
+@pytest.fixture
+async def client(tmp_path: Path, batten: Batten) -> AsyncGenerator[httpx.AsyncClient]:
     for name in (*databricks.ASSETS, "index.html"):
         source = WEB / name
         text = source.read_text() if source.exists() else "// built"
         (tmp_path / name).write_text(text)
     (tmp_path / "other.txt").write_text("not for the page")
-    batten = Batten()
     app = databricks.create_app(batten, tmp_path)
     async with (
         app.router.lifespan_context(app),
@@ -79,6 +108,28 @@ async def test_the_page_and_the_api_are_behind_the_gate(
             assert "default-src 'self'" in found.headers["content-security-policy"]
     for path in ("/assets/other.txt", "/assets/index.html", "/assets/..%2Fquoin.bab"):
         assert (await client.get(path)).status_code == 404
+
+
+async def test_the_app_starts_an_engagement_session_itself(
+    client: httpx.AsyncClient, batten: Batten
+) -> None:
+    path, ref = "/api/engagement-sessions", "11111111-1111-1111-1111-111111111111"
+    body = {"request_id": ref, "engagement_id": "eng-harbor"}
+    assert (await client.post(path, json=body)).status_code == 401
+    client.headers["x-forwarded-email"] = "robin@example.org"
+    made = await client.post(path, json=body)
+    assert (made.status_code, made.json()) == (201, {"id": "s-1"})
+    assert batten.started == [("engagement-qa", {"engagement": ["eng-harbor"]})]
+    hold = {"session_id": "s-1", "engagement_id": "eng-harbor"}
+    assert batten.invoked == [("hold_engagement", hold, ref.replace("-", ""))]
+    for wrong in (
+        {},
+        {**body, "held": {"engagement": ["eng-meadow"]}},
+        {**body, "engagement_id": "x" * 2000},
+        {**body, "request_id": "r-1"},
+    ):
+        assert (await client.post(path, json=wrong)).status_code == 400, wrong
+    assert len(batten.started) == 1
 
 
 def test_the_bindings_are_what_engagement_qa_declares(tmp_path: Path) -> None:

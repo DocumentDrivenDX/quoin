@@ -345,10 +345,13 @@ function choice(text: string, work: () => Promise<void>): HTMLLIElement {
 
 async function begin(item: Engagement): Promise<void> {
   const mine = view;
-  const created = await request('POST', 'agent/sessions', {request_id: crypto.randomUUID(), spec: panels.has(item) ? item.id : AGENT});
+  // The host fixes what a session about an engagement may reach, so it starts that one itself.
+  const own = panels.has(item);
+  const created = await request('POST', own ? 'agent/sessions' : 'engagement-sessions', {
+    request_id: crypto.randomUUID(), ...(own ? {spec: item.id} : {engagement_id: item.id}),
+  });
   if (created.status !== 201) throw new Error('A conversation could not be started.');
   const id: string = (await created.json()).id;
-  if (!panels.has(item)) await operation('hold_engagement', {session_id: id, engagement_id: item.id}, true);
   if (mine !== view) return;
   await show(id, item);
   if (!question.form?.hidden) question.focus();

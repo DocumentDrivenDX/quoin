@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections import Counter
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -32,6 +32,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from starlette.requests import Request
 from tether.client import (
+    ExecutionDenied,
     ModelPort,
 )
 from tether.client.postgres import PostgresResources, StorageLimits
@@ -41,6 +42,7 @@ from .app import AGENTS, QuoinApplication
 from .collect import JOB, STARTS
 from .limits import TURN_ENTRIES, agent_binding
 from .model import SERVICE
+from .sessions import route
 from .workflows import ALIAS, MODEL_SETTINGS, SCREENING
 
 # The agent's database in the local server, and the login that runs it and owns nothing in it.
@@ -194,8 +196,54 @@ async def _agents(
         return local.identities.resolve(request.cookies.get("batten_local"))
 
     origin = f"http://127.0.0.1:{local.settings.port}"
-    local.mount(mount_api(runtime, HostAuthenticator(person), origin=origin))
+    local.mount(
+        route(_Starts(local, runtime, person)),  # first: it is under /api too
+        mount_api(runtime, HostAuthenticator(person), origin=origin),
+    )
     return runtime
+
+
+@dataclass(frozen=True)
+class _Starts:
+    """What batten's embedded host does for `sessions.py`, with the local sign-in."""
+
+    local: LocalRuntime
+    agents: AgentRuntime
+    resolve: Callable[[Request], Actor | None]
+
+    def _person(self, request: Request) -> Actor:
+        """As batten's own local routes do: a page that was opened by someone else is refused."""
+        found = self.resolve(request)
+        sent = request.headers.getlist("x-batten-actor")
+        if found is None:
+            raise ExecutionDenied("unauthenticated")
+        if sent and sent != [found.subject]:
+            raise ExecutionDenied("actor_changed")
+        return found
+
+    async def start_session(
+        self,
+        request: Request,
+        agent: str,
+        held: Mapping[str, Sequence[str]],
+        *,
+        ref: str | None = None,
+    ) -> str:
+        return await self.agents.start_session(
+            self._person(request), agent, held, ref=ref
+        )
+
+    async def invoke(
+        self,
+        request: Request,
+        operation: str,
+        inputs: dict[str, object],
+        *,
+        key: str | None = None,
+    ) -> OperationOutcome:
+        return await self.local.host.invoke_scoped(
+            OperationCall(operation, inputs, self._person(request), key)
+        )
 
 
 async def _recover(
