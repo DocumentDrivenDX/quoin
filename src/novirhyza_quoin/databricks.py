@@ -10,7 +10,9 @@ and the jobs' entry point, and batten refuses to start a release that declares w
 
 from __future__ import annotations
 
+import json
 import os
+import zipfile
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
@@ -33,10 +35,9 @@ from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import about, search
+from . import about, fabricated, search, workflows
 from .app import QuoinOperations
 from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
-from .workflows import ALIAS
 
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
 TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
@@ -58,15 +59,26 @@ async def _ask(
     return await of.query(operation, inputs)
 
 
-def _execution(tables: TablePort, _people: Mapping[str, str]) -> QuoinOperations:
-    return QuoinOperations(tables)
-
-
 def bindings(
-    workspace: str, endpoint: str, tokens: int, *, transport: Any = None
+    workspace: str,
+    endpoint: str,
+    tokens: int,
+    *,
+    operations: frozenset[str] = frozenset(search.HOOKS),
+    transport: Any = None,
 ) -> DatabricksBindings:
     """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
-    budget for a day, and `transport` replaces the network in a test."""
+    budget for a day, and `transport` replaces the network in a test. `operations`
+    are the release's: batten wants exactly the hooks that it declares."""
+    searches = operations >= set(search.HOOKS)
+    loader = fabricated.Loader(indexes=searches)
+    version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
+    hooks = {**search.HOOKS, **loader.hooks()}
+
+    def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
+        loader.people = people
+        return QuoinOperations(tables)
+
     assistant = serving_alias(
         endpoint,
         Budget(tokens),
@@ -76,9 +88,9 @@ def bindings(
         transport=transport,
     )
     return DatabricksBindings(
-        execution=_execution,
-        hooks=search.HOOKS,
-        model=ModelBindingConfig({ALIAS: assistant}),
+        execution=execution,
+        hooks={name: hook for name, hook in hooks.items() if name in operations},
+        model=ModelBindingConfig({workflows.ALIAS: assistant}),
         agents=AgentOperator(
             agent_binding(
                 endpoint,
@@ -87,7 +99,7 @@ def bindings(
             ),
             about.FACTS,
             about.authorize(_ask),
-            about.attributes(_ask),
+            about.attributes(_ask, {**about.VERSIONS, workflows.AGENT_ID: version}),
         ),
     )
 
@@ -129,6 +141,14 @@ def create_app(batten: Embedded, page: Path) -> Starlette:
     return app
 
 
+def declared(bundle: Path) -> frozenset[str]:
+    """The operations of this release. It may leave out the search, or add the one that loads
+    the fabricated records."""
+    with zipfile.ZipFile(bundle) as release:
+        found = json.loads(release.read("manifest.json"))["operations"]
+    return frozenset(operation["id"] for operation in found)
+
+
 def main() -> None:
     source = Path.cwd()
     # Apps sets DATABRICKS_HOST, with or without the scheme.
@@ -136,7 +156,12 @@ def main() -> None:
     batten = EmbeddedHost.from_environment(
         source / "quoin.bab",
         source / "deployment",
-        bindings=bindings(workspace, os.environ[ENDPOINT], int(os.environ[TOKENS])),
+        bindings=bindings(
+            workspace,
+            os.environ[ENDPOINT],
+            int(os.environ[TOKENS]),
+            operations=declared(source / "quoin.bab"),
+        ),
     )
     batten.serve(create_app(batten, source / "page"))
 

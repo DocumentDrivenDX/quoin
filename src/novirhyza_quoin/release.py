@@ -1,16 +1,18 @@
 """What batten's Databricks preparation reads, written from the same declarations the local host uses.
 
-    python -m novirhyza_quoin.release OUT --people people.json [--workflows engagement-qa ...] \
-        [--page DIST] [--notify FILE]
+    python -m novirhyza_quoin.release OUT [--workflows engagement-qa ...] [--page DIST] \
+        [--notify FILE] [--fabricated] [--no-document-search]
 
 It writes `quoin.bab` (the model and who may call what), `capabilities.json` and, when a chosen
 workflow runs on a schedule, `jobs.json`. With `--page` it also copies the built page, set to offer
 those workflows and to show who the workspace signed in. The packaging is the same for one workflow or all three.
-Nothing here is an operator's secret or a workspace's name, but the model then names the people
-of `people.json`, so it stays out of the repository.
+Nothing here is an operator's secret, a workspace's name or a person's address.
 
-The bundle names Quoin's own operations in the form batten PR 130 reads, and what each is about in
-the form of PR 132. Neither is merged yet.
+The model has no row. `--fabricated` adds the operation that loads the fabricated ones, for a test
+deployment only. `--no-document-search` leaves the search out where its store cannot be installed:
+the documents are still listed and read.
+
+The bundle names Quoin's own operations and what each is about, in the form batten reads.
 """
 
 from __future__ import annotations
@@ -23,21 +25,29 @@ import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any, cast
 
 from batten.contracts import Operation
 
-from . import alerts, collect, operations, public_web, research, search, watch
+from . import (
+    alerts,
+    collect,
+    fabricated,
+    operations,
+    public_web,
+    research,
+    search,
+    watch,
+)
 from .app import ID
 from .collect import CollectHooks
-from .model import NATIVE_PEOPLE, PATH, entitlement_rows
-from .policy import Entitlement
+from .model import deployed
 from .research import WebHooks
 from .research_agent import AGENT as RESEARCH
-from .seed import ENTITLEMENTS, GROUPS
 from .watch import WatchHooks
 from .watch_agent import AGENT as TOPIC_WATCH
 from .workflows import AGENT as ENGAGEMENT_QA
-from .workflows import MODEL_SETTINGS, SCREENING
+from .workflows import MODEL_SETTINGS, SCREENING, WITHOUT_SEARCH
 
 MEMBER = (
     "member"  # the role of every person; the row rules decide which records they see
@@ -45,6 +55,7 @@ MEMBER = (
 # The role of the identity that scheduled runs have. The manifest marks their operations as jobs,
 # and batten still wants that identity to hold one of their roles.
 RUNNERS = "watch_runner"
+LOADER = "loader"  # who may load the fabricated records, in a release that can
 MODEL_FILE = "application.umf.json"
 # The page's own setting for the local host, where a person is chosen from a list.
 LOCAL_PAGE = (
@@ -95,6 +106,30 @@ WORKFLOWS = {
 }
 
 
+def without_search(part: Workflow) -> Workflow:
+    """The same workflow with no search: its tool, operation, hook, settings and store."""
+    if "vector_search" not in part.settings:
+        return part
+    agent = cast("dict[str, Any]", part.agent)
+    kept = {
+        **agent,
+        "version": WITHOUT_SEARCH,
+        "tools": [t for t in agent["tools"] if t["operation"] not in search.HOOKS],
+        "states": [
+            {**state, "tools": [t for t in state["tools"] if t not in search.HOOKS]}
+            for state in agent["states"]
+        ],
+    }
+    return replace(
+        part,
+        agent=kept,
+        operations=tuple(o for o in part.operations if o.id not in search.HOOKS),
+        hooks=tuple(hook for hook in part.hooks if hook not in search.HOOKS),
+        settings={k: v for k, v in part.settings.items() if k != "vector_search"},
+        stores=tuple(store for store in part.stores if store != "vector"),
+    )
+
+
 def _declared(
     found: Iterable[Operation], role: str, *, job: bool = False
 ) -> list[dict[str, object]]:
@@ -125,12 +160,16 @@ def _declared(
     ]
 
 
-def manifest(parts: Iterable[Workflow], model: bytes) -> dict[str, object]:
+def manifest(
+    parts: Iterable[Workflow], model: bytes, *, loads: bool = False
+) -> dict[str, object]:
     """An operation that no chosen workflow has is not in the release, so nobody can call it."""
     declared: list[dict[str, object]] = []
     for part in parts:
         declared += _declared(part.operations, MEMBER)
         declared += _declared(part.scheduled, RUNNERS, job=True)
+    if loads:
+        declared += _declared((fabricated.OPERATION,), LOADER)
     entitled = any("resource" in operation for operation in declared)
     return {
         "format": "batten.bundle/1",
@@ -145,36 +184,11 @@ def manifest(parts: Iterable[Workflow], model: bytes) -> dict[str, object]:
     }
 
 
-def for_people(model: bytes, people: Mapping[str, str]) -> bytes:
-    """The model with its entitlement rows about `people`, who each stand in for the fabricated
-    person whose database role they get. The seeded rows name nobody of a workspace, and a
-    workspace has none of the seed's groups, so a group's row becomes one for each member."""
-    standing: dict[str, list[str]] = {person: [] for person in NATIVE_PEOPLE}
-    persona = {native: person for person, native in NATIVE_PEOPLE.items()}
-    for principal, native in sorted(people.items()):
-        if native not in persona or not principal.startswith("user:"):
-            raise ValueError("people.json gives each user: one of the fabricated roles")
-        standing[persona[native]].append(principal)
-    rows = [
-        replace(row, id=f"{row.id}-{n}", subject_kind="person", subject=principal)
-        for row in ENTITLEMENTS
-        for n, principal in enumerate(_subjects(row, standing), 1)
-    ]
-    document = json.loads(model)
-    (module,) = document["modules"]
-    (seed,) = module["extensions"]["umf.tables"]["seedSets"]
-    others = [row for row in seed["rows"] if row["table"] != "entitlements"]
-    seed["rows"] = [*others, *entitlement_rows(rows)]
-    return (json.dumps(document, indent=1) + "\n").encode()
-
-
-def _subjects(row: Entitlement, standing: Mapping[str, list[str]]) -> list[str]:
-    named = [row.subject] if row.subject_kind == "person" else GROUPS[row.subject]
-    return [principal for person in named for principal in standing[person]]
-
-
 def capabilities(
-    parts: Iterable[Workflow], notify: Mapping[str, object] | None
+    parts: Iterable[Workflow],
+    notify: Mapping[str, object] | None,
+    *,
+    loads: bool = False,
 ) -> dict[str, object]:
     """`notify` is the operator's mail channel. Only the topic watch sends mail, and needs it."""
     parts = tuple(parts)
@@ -182,8 +196,16 @@ def capabilities(
     if ("notify" in components) != (notify is not None):
         raise ValueError("a mail channel goes with topic-watch, and only with it")
     settings = {name: value for part in parts for name, value in part.settings.items()}
+    hooks = [hook for part in parts for hook in part.hooks]
+    if loads:
+        if ENGAGEMENT_QA["id"] not in {part.agent["id"] for part in parts}:
+            raise ValueError("the fabricated records are for engagement-qa")
+        hooks.append(fabricated.OPERATION.id)
+        batch = cast("Mapping[str, list[str]]", settings.get("batch_tables", {}))
+        writes = [*batch.get("writes", []), *fabricated.WRITES]
+        settings["batch_tables"] = {**batch, "writes": writes}
     return {
-        "hooks": [hook for part in parts for hook in part.hooks],
+        "hooks": hooks,
         **settings,
         "model": _model(scheduled=any(part.scheduled for part in parts)),
         "agents": {"agents": [part.agent for part in parts]},
@@ -208,27 +230,31 @@ def write(
     folder: Path,
     chosen: Iterable[str],
     notify: Mapping[str, object] | None = None,
-    people: Mapping[str, str] | None = None,
+    *,
+    loads: bool = False,
+    searches: bool = True,
 ) -> list[str]:
-    """Write the documents into a new or empty folder, and say which. Without `people` the model
-    is the local host's, whose entitlements are for the fabricated people only."""
+    """Write the documents into a new or empty folder, and say which. With `loads` the release
+    can fill its own empty tables with the fabricated records."""
     names = set(chosen)
     if not names or not names <= set(WORKFLOWS):
         raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
     parts = [part for name, part in WORKFLOWS.items() if name in names]
-    documents: dict[str, object] = {"capabilities.json": capabilities(parts, notify)}
+    if not searches:
+        parts = [without_search(part) for part in parts]
+    documents: dict[str, object] = {
+        "capabilities.json": capabilities(parts, notify, loads=loads)
+    }
     jobs = {name: value for part in parts for name, value in part.jobs.items()}
     if jobs:
         documents["jobs.json"] = {**jobs, "prefix": ID, "resource": f"jobs:{ID}"}
-    model = PATH.read_bytes()
-    if people is not None:
-        model = for_people(model, people)
+    model = deployed()
     folder.mkdir(parents=True, exist_ok=True)
     if any(folder.iterdir()):
         raise ValueError("the folder is not empty")
     with zipfile.ZipFile(folder / "quoin.bab", "w", zipfile.ZIP_DEFLATED) as bundle:
         for name, content in (
-            ("manifest.json", _json(manifest(parts, model))),
+            ("manifest.json", _json(manifest(parts, model, loads=loads))),
             (MODEL_FILE, model),
         ):
             # A fixed time, so the same release gives the same bytes and the same digest.
@@ -261,15 +287,28 @@ def main() -> None:
         "--workflows", nargs="+", choices=list(WORKFLOWS), default=["engagement-qa"]
     )
     parser.add_argument(
-        "--people", type=Path, required=True, help="the people to install, people.json"
+        "--fabricated",
+        action="store_true",
+        help="let the release load the fabricated records; never for real use",
+    )
+    parser.add_argument(
+        "--no-document-search",
+        action="store_true",
+        help="for a database where the search store cannot be installed",
     )
     parser.add_argument("--page", type=Path, help="the built page, web/dist")
     parser.add_argument("--notify", type=Path, help="the mail channel, for topic-watch")
     args = parser.parse_args()
     notify = json.loads(args.notify.read_text()) if args.notify else None
     try:
-        people = json.loads(args.people.read_text())["people"]
-        print("\n".join(write(args.folder, args.workflows, notify, people)))
+        written = write(
+            args.folder,
+            args.workflows,
+            notify,
+            loads=args.fabricated,
+            searches=not args.no_document_search,
+        )
+        print("\n".join(written))
         if args.page:
             write_page(args.folder, args.page, args.workflows)
             print("page/")

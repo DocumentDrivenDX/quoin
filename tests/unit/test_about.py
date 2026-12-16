@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from typing import Any, cast
 
 import pytest
 from batten.contracts import Actor, OperationOutcome
 from batten.tether import AgentCall, AgentRequest
 
-from novirhyza_quoin import about
+from novirhyza_quoin import about, release, workflows
 
 HELD = {"engagement": {"id": "eng-harbor", "title": "Harbor warehouse review"}}
 NONE = {"engagement": None}
@@ -37,8 +38,9 @@ def call(
     agent: str | None = "engagement-qa",
     turn: str | None = "t-1",
 ) -> AgentCall:
-    """Batten leaves the agent or the turn out when it does not know them."""
-    return AgentCall(Actor(person), agent, session, turn)
+    """Batten PR 112 leaves the agent or the turn out when it does not know them."""
+    known = (cast(str, agent), cast(str, turn))
+    return AgentCall(Actor(person), known[0], session, known[1])
 
 
 async def test_the_frames_of_a_turn_cost_one_read() -> None:
@@ -61,6 +63,18 @@ async def test_a_session_that_holds_none_costs_one_read_a_turn() -> None:
     assert (await describe(call(turn="t-2")))["engagement"] == "eng-harbor"
     assert (await describe(call(turn=None)))["engagement"] == "eng-harbor"
     assert ask.calls == 4
+
+
+async def test_outside_a_turn_a_session_is_asked_about_again_after_a_while() -> None:
+    """Frames outside a turn come before the person chooses, and after."""
+    ask, now = Asked(NONE, NONE, HELD), [0.0]
+    describe = about.attributes(ask, clock=lambda: now[0])
+    for seconds, calls in ((0.0, 1), (4.0, 1), (6.0, 2)):
+        now[0] = seconds
+        assert "engagement" not in await describe(call(turn=None))
+        assert ask.calls == calls
+    now[0] = 12.0
+    assert (await describe(call(turn=None)))["engagement"] == "eng-harbor"
 
 
 async def test_a_frame_that_names_no_agent_still_names_the_engagement() -> None:
@@ -92,3 +106,23 @@ async def test_a_workflow_without_engagements_reads_nothing(agent: str) -> None:
     ask = Asked()
     found = await about.attributes(ask)(call(agent=agent))
     assert found == {"workflow": agent, "workflow_version": about.VERSIONS[agent]}
+
+
+def test_every_tool_is_tied_to_a_record_of_its_session() -> None:
+    """Batten compares a tool with its session only by the operation's `resource`, so a tool
+    without one could reach other records. `authorize` checks the research and watch tools."""
+    operations = {
+        operation.id: operation
+        for workflow in release.WORKFLOWS.values()
+        for operation in workflow.operations
+    }
+    agent = cast("dict[str, Any]", workflows.AGENT)
+    untied = {
+        tool["operation"]
+        for tool in agent["tools"]
+        if operations[tool["operation"]].resource is None
+    }
+    assert untied == {"list_engagements"}
+    # It names every engagement of the person: only before one is held, or when there is one.
+    offering = {s["id"] for s in agent["states"] if untied & set(s["tools"])}
+    assert offering == {"choose", "answer"}

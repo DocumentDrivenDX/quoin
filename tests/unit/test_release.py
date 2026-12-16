@@ -6,16 +6,17 @@ import hashlib
 import json
 import zipfile
 from pathlib import Path
+from typing import cast
 
 import pytest
 import yaml
 from batten.contracts import Resource
 from batten.notify.memory import Outbox
 
-from novirhyza_quoin import app, collect, release
+from novirhyza_quoin import app, collect, databricks, fabricated, release, workflows
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.host import demo_binding
-from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, PATH
+from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, deployed
 from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.search import binding
 from novirhyza_quoin.seed import GROUPS
@@ -30,7 +31,7 @@ def read(folder: Path) -> tuple[dict, dict]:
     with zipfile.ZipFile(folder / "quoin.bab") as bundle:
         manifest = json.loads(bundle.read("manifest.json"))
         model = bundle.read(manifest["application"]["path"])
-    assert model == PATH.read_bytes()
+    assert model == deployed()
     assert manifest["application"]["sha256"] == hashlib.sha256(model).hexdigest()
     return manifest, json.loads((folder / "capabilities.json").read_text())
 
@@ -90,35 +91,44 @@ def test_one_workflow_carries_only_its_own(name: str, tmp_path: Path) -> None:
     assert ("connections" in declared) == (name != "engagement-qa")
 
 
-def seeded(model: bytes) -> list[dict[str, str]]:
-    tables = json.loads(model)["modules"][0]["extensions"]["umf.tables"]
-    return [
-        {v["field"]["element"]: v["value"]["string"] for v in row["values"]}
-        for row in tables["seedSets"][0]["rows"]
-        if row["table"] == "entitlements"
-    ]
+def test_only_a_test_release_can_load_the_fabricated_records(tmp_path: Path) -> None:
+    load = fabricated.OPERATION.id
+    release.write(tmp_path / "real", ["engagement-qa"])
+    manifest, declared = read(tmp_path / "real")
+    assert load not in {o["id"] for o in manifest["operations"]}
+    assert load not in declared["hooks"] and "batch_tables" not in declared
+    assert load not in databricks.declared(tmp_path / "real/quoin.bab")
+
+    release.write(tmp_path / "test", EVERY, MAIL, loads=True)
+    manifest, declared = read(tmp_path / "test")
+    (found,) = [o for o in manifest["operations"] if o["id"] == load]
+    assert found["roles"] == [release.LOADER] and found["mutation"]
+    assert load in declared["hooks"]
+    scheduled = cast("list[str]", collect.BATCH_TABLES["writes"])
+    assert declared["batch_tables"]["writes"] == [*scheduled, *fabricated.WRITES]
+    assert load in databricks.declared(tmp_path / "test/quoin.bab")
+    with pytest.raises(ValueError, match="engagement-qa"):
+        release.write(tmp_path / "new", ["company-research"], loads=True)
 
 
-def test_the_people_to_install_get_the_entitlements_of_those_they_stand_in_for() -> (
-    None
-):
-    people = json.loads((DEPLOY / "people.example.json").read_text())["people"]
-    rows = seeded(release.for_people(PATH.read_bytes(), people))
-    assert {row["ent_subject_kind"] for row in rows} == {"person"}
-    assert len({row["ent_id"] for row in rows}) == len(rows)
-    robin, sam = "user:robin@example.org", "user:sam@example.org"
-    assert {
-        (row["ent_subject"], row["ent_resource_id"], row["ent_effect"]) for row in rows
-    } == {
-        (robin, "eng-harbor", "allow"),
-        (sam, "eng-harbor", "allow"),
-        (robin, "eng-meadow", "allow"),
-        (robin, "eng-meadow", "deny"),
-        (sam, "doc-harbor-costs", "deny"),
-    }
-    for wrong in ({"user:a@example.org": "other_role"}, {"a": "quoin_lead"}):
-        with pytest.raises(ValueError, match=r"people\.json"):
-            release.for_people(PATH.read_bytes(), wrong)
+def test_a_release_can_leave_the_document_search_out(tmp_path: Path) -> None:
+    release.write(tmp_path, ["engagement-qa"], loads=True, searches=False)
+    manifest, declared = read(tmp_path)
+    assert "search" not in json.dumps([manifest, declared["hooks"]])
+    assert "vector_search" not in declared
+    assert "vector" not in declared["stores"]["components"]
+    (agent,) = declared["agents"]["agents"]
+    tools = {tool["operation"] for tool in agent["tools"]}
+    assert tools == {"list_engagements", "list_documents", "read_document"}
+    assert all(set(state["tools"]) <= tools for state in agent["states"])
+    assert agent["version"] == workflows.WITHOUT_SEARCH != workflows.VERSION
+    bound = databricks.bindings(
+        "workspace.example.org",
+        "chat",
+        100_000,
+        operations=databricks.declared(tmp_path / "quoin.bab"),
+    )
+    assert set(bound.hooks) == set(declared["hooks"]) == {fabricated.OPERATION.id}
 
 
 def test_the_same_release_gives_the_same_bytes(tmp_path: Path) -> None:
@@ -168,8 +178,10 @@ def test_the_app_gets_each_setting_of_the_runbook() -> None:
 def test_example_people_stand_in_for_the_fabricated_ones() -> None:
     found = json.loads((DEPLOY / "identities.example.json").read_text())
     roster = {one["principal"] for one in found["identityBindings"]}
-    assert [role["role"] for role in found["roles"]] == [release.MEMBER]
-    assert set(found["roles"][0]["principals"]) == roster
+    roles = {role["role"]: role["principals"] for role in found["roles"]}
+    assert set(roles) == {release.MEMBER, release.LOADER}
+    assert set(roles[release.MEMBER]) == roster
+    assert len(roles[release.LOADER]) == 1
 
     tables = json.loads((DEPLOY / "people.example.json").read_text())
     persona = {native: person for person, native in NATIVE_PEOPLE.items()}
@@ -180,3 +192,22 @@ def test_example_people_stand_in_for_the_fabricated_ones() -> None:
         assert {people[who] for who in tables["memberships"][group]} == (
             set(members) & set(people.values())
         )
+
+
+def test_the_table_configuration_to_fill_in_is_the_model_and_what_the_platform_owns() -> (
+    None
+):
+    written = json.loads((DEPLOY / "table-configuration.json").read_text())
+    platform = {
+        name: written.pop(name)
+        for name in list(written)
+        if name.startswith("tolerated")
+    }
+    assert written == json.loads(json.dumps(DATABASE))
+    assert set(platform) == {
+        "toleratedFunctions",
+        "toleratedGrantees",
+        "toleratedExtensions",
+    }
+    assert all(names == sorted(set(names)) for names in platform.values())
+    assert platform["toleratedExtensions"] == ["vector"]

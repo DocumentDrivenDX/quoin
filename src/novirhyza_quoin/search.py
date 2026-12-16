@@ -8,6 +8,7 @@ that check, so a match the caller may not read takes no readable one's place.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from batten.capabilities import Context, Proceed, VectorBindingConfig
@@ -37,20 +38,28 @@ def binding(data: Path) -> VectorBindingConfig:
     return VectorBindingConfig(SqliteVectorStore(data / "search.sqlite3"))
 
 
-async def index(target: VectorBindingConfig) -> None:
-    """Fill the index of a fresh installation from the seed."""
-    (spec,) = parse_collections(SETTINGS)
+def items(principals: Mapping[str, str]) -> list[Item]:
+    """The seed's documents for the index. `principals` gives the person who stands in for each
+    fabricated one; on the local host they are their own."""
     if len(DOCUMENTS) > MAX_DOCUMENTS:
         raise ValueError(f"document search holds at most {MAX_DOCUMENTS} documents")
-    items = []
+    found = []
     for doc in DOCUMENTS:
         chain = (("document", doc.id), ("engagement", doc.engagement))
-        people = readers(chain, ENTITLEMENTS, PEOPLE, GROUPS)
+        people = readers(chain, ENTITLEMENTS, principals, GROUPS)
         if people:  # a document nobody may read is not indexed
+            who = tuple(principals[person] for person in people)
             fields = {"engagement": doc.engagement}
             text = f"{doc.title}\n{doc.body}"
-            items.append(Item(doc.id, (1.0,), people, fields, text))
-    await target.backend.upsert(spec, items, "quoin-install")
+            found.append(Item(doc.id, (1.0,), who, fields, text))
+    return found
+
+
+async def index(target: VectorBindingConfig) -> None:
+    """Fill the index of a fresh local installation from the seed."""
+    (spec,) = parse_collections(SETTINGS)
+    found = items({person: person for person in PEOPLE})
+    await target.backend.upsert(spec, found, "quoin-install")
 
 
 async def search_documents(

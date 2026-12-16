@@ -4,6 +4,7 @@ which record a tool may touch, and what each audit record names."""
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable, Mapping
 
 from batten.contracts import OperationOutcome
@@ -22,6 +23,7 @@ VERSIONS = {
 }
 FACTS = {**workflows.FACTS, **research_agent.FACTS, **watch_agent.FACTS}
 MAX_REMEMBERED = 4096  # sessions; the oldest is asked for again
+NONE_SECONDS = 5.0  # how long a session that holds none is believed to, outside a turn
 
 
 def _remember[K, V](kept: dict[K, V], key: K, value: V) -> None:
@@ -49,24 +51,35 @@ def authorize(ask: Ask) -> Callable[[AgentRequest], Awaitable[bool]]:
     return authorize
 
 
-def attributes(ask: Ask) -> Callable[[AgentCall], Awaitable[Mapping[str, object]]]:
+def attributes(
+    ask: Ask,
+    versions: Mapping[str, str] = VERSIONS,
+    clock: Callable[[], float] = time.monotonic,
+) -> Callable[[AgentCall], Awaitable[Mapping[str, object]]]:
     """What every record of an agent's work names besides the person: ids, never text.
 
     Batten asks for each frame, about thirty in a short turn. A session holds one engagement and
     no rule lets anyone change that, so it is read once and then remembered. A record made after
     the person lost access still names it. A session that holds none is asked about again in its
-    next turn, because the person chooses between turns."""
+    next turn, because the person chooses between turns, and outside a turn after a few seconds."""
     held: dict[tuple[str, str], str] = {}
-    none: dict[tuple[str, str, str | None], None] = {}  # held nothing in that turn
+    none: dict[
+        tuple[str, str, str | None], float
+    ] = {}  # held nothing in that turn, when
     reading = asyncio.Lock()  # frames that come together wait for one answer
+
+    def known(about: tuple[str, str], turn: str | None) -> bool:
+        asked = none.get((*about, turn))
+        return about in held or (
+            asked is not None and (turn is not None or clock() - asked < NONE_SECONDS)
+        )
 
     async def engagement(call: AgentCall) -> str | None:
         about = (call.actor.subject, call.session)
-        now = (*about, call.turn)
-        if about in held or now in none:
+        if known(about, call.turn):
             return held.get(about)
         async with reading:
-            if about in held or now in none:
+            if known(about, call.turn):
                 return held.get(about)
             outcome = await ask(call, "held_engagement", {"session_id": call.session})
             if outcome.status != "succeeded":
@@ -75,7 +88,7 @@ def attributes(ask: Ask) -> Callable[[AgentCall], Awaitable[Mapping[str, object]
             if isinstance(found, Mapping):
                 _remember(held, about, str(found["id"]))
             else:
-                _remember(none, now, None)
+                _remember(none, (*about, call.turn), clock())
             return held.get(about)
 
     async def attributes(call: AgentCall) -> Mapping[str, object]:
@@ -84,7 +97,7 @@ def attributes(ask: Ask) -> Callable[[AgentCall], Awaitable[Mapping[str, object]
         agent = call.agent
         found: dict[str, object] = {}
         if agent is not None:
-            found = {"workflow": agent, "workflow_version": VERSIONS[agent]}
+            found = {"workflow": agent, "workflow_version": versions[agent]}
         # Only this workflow's sessions hold an engagement.
         if agent in {None, workflows.AGENT_ID} and (about := await engagement(call)):
             found["engagement"] = about
