@@ -35,20 +35,71 @@ workspace for Quoin.
 
 ## Owner decisions
 
-D1 is settled. It takes D3, D4 and D8 off the path to the first deployment; they are still needed
-for the other two workflows.
+The owner settled D1, D2, D5, D6, D7 and D9 on 2026-12-15. No decision
+holds up the first deployment now; the [dependencies](#dependencies) and the
+[second sign-in](#what-the-second-test-person-does) do. D3, D4 and D8 are still needed for the other
+two workflows.
 
 | # | Decision | Recommendation | Until it is made |
 |---|---|---|---|
 | D1 | Which workflows does the first deployment carry? | **Settled 2026-12-15: engagement-qa only, as a milestone.** The goal stays all three workflows. The packaging is the same for one or three, so the others are added by configuration and the scheduled-job path | Nothing waits |
-| D2 | Which model serving endpoint? | One Databricks chat endpoint that supports tool calls and streaming. Each person needs `CAN QUERY` on it, because interactive calls use the person's own token. The topic watch also needs it for the application's identity | No deployment |
+| D2 | Which model serving endpoint? | **Settled 2026-12-15: any development endpoint that supports tool calls and streaming. Chosen: `databricks-gpt-5-4-mini`**, which the platform provides. See [what was checked](#the-model-endpoint). Each person needs `CAN QUERY` on it, because interactive calls use the person's own token. The topic watch also needs it for the application's identity | Nothing waits |
 | D3 | Which research provider? | One service that offers search, filings, a site map and page text from **one host name**, with a key in a header and terms that allow keeping the text. Batten reaches only hosts approved by exact name, so a provider that returns links alone is not enough. Quoin then writes the adapter behind `public_web.py` | No company research, no topic watch |
 | D4 | Which mail provider, and from which sender address? | The organization's SMTP relay if the App can reach it, else a mail service with an HTTPS API. For the first run, send only to the two test people | No alerts; findings still show on the page |
-| D5 | Which workspace, and who may create an App, a Lakebase project, a secret scope and a service principal there? | A development workspace, with a Lakebase project used by Quoin alone | No deployment |
-| D6 | Who provisions the database, and who approves permission requests? | Two people. An author of the release cannot approve its requests | The App refuses to start |
-| D7 | Who are the test people? | Two, with different access, so that a refusal can be shown on the workspace | The two-person checks cannot run |
+| D5 | Which workspace, and who may create an App, a Lakebase project, a secret scope and a service principal there? | **Settled 2026-12-15: the development workspace of batten's live checks**, with a Lakebase project used by Quoin alone. The operator of those checks could create all of these there but a service principal. The App's own principal serves instead | Nothing waits |
+| D6 | Who provisions the database, and who approves permission requests? | **Settled 2026-12-15: as in batten's live checks.** The operator's own login provisions and approves. It is not an administrator. The release names an invented author, as theirs did, so this deployment does not show that an author is kept from approving. A release for real use needs two people | Nothing waits |
+| D7 | Who are the test people? | **Settled 2026-12-15: two identities that the owner owns**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run is skipped |
-| D9 | May the first deployment use batten wheels built from one pinned commit? | Yes, in the development workspace only | Wait for batten's release |
+| D9 | May the first deployment use batten wheels built from one pinned commit? | **Settled 2026-12-15: yes, in the development workspace only.** All four wheels come from the same commit, the one Quoin's `uv.lock` pins | Nothing waits |
+
+### The model endpoint
+
+Checked on 2026-12-15 from outside the workspace, with the operator's login. Quoin's entry point ran on
+batten's local imitation of Lakebase, with fabricated records, and only its model calls went to the
+workspace.
+
+| Endpoint | Streamed turn with tool calls | Result |
+|---|---|---|
+| `databricks-gpt-5-4-mini` | Three turns: a tool without arguments, one with, and several in a row | **Passed, with citations.** The longest took four calls and about 2,100 tokens |
+| `databricks-claude-haiku-5-5` | A tool with arguments; a tool without | The first passed. The second stops as `invalid_response`. For a tool without arguments the workspace streams an empty string, and Tether 0.3.2 and its main branch accept only JSON. With `{}` in its place the same turn passed. Use no Claude endpoint until Tether accepts it |
+| `databricks-gemini-3-8-flash` | A tool without arguments | Stops as `invalid_response`; the cause was not looked for |
+| `databricks-gpt-5-6-luna` | A tool without arguments | The endpoint refuses tools on this route |
+
+- **`CAN QUERY`**: the operator has it. The second person's is checked when they sign in.
+- **Spend limit**: the endpoint has none, and batten's checks did not set one on theirs. The limit is
+  batten's own budget for the alias, which refuses calls above it. It is kept in the database,
+  so a restart does not reset it. For the first deployment it is 100,000 tokens a day for everyone
+  together. Checked with a limit of 15,000, which is less than one call reserves: the turn ended
+  `budget_exhausted` and nothing was sent to the endpoint.
+
+### What the second test person does
+
+The owner does these with the second identity. Nothing else is needed from them.
+
+1. Name an identity that can already sign in to the workspace. Only an administrator can add one, and
+   the operator is not one.
+2. Sign in once on the operator's machine, in a private browser window, for a few minutes:
+   `databricks auth login --host <workspace> --profile person-two`. The operator then reads the
+   identity's address and user id for the roster, checks `CAN QUERY` with one short call, and later gets
+   the smoke test's token from this profile.
+3. After the App is deployed, open its address once as that identity and accept the consent page.
+
+After the checks the operator removes that profile with `databricks auth logout --profile person-two --delete`.
+
+### What is created, and removed afterwards
+
+`$NAME` starts with `quoin-test-`. Nothing that exists already is changed. Before creating anything,
+list the Apps, Lakebase projects and secret scopes with that prefix. On 2026-12-15 there were none.
+
+| Created | Removed with |
+|---|---|
+| The Lakebase project, with every schema, approval and audit record in it | `databricks postgres delete-project "projects/$NAME" --purge`. Without `--purge` it can still be restored |
+| The App, its service principal, and the bundle's own state folder `.bundle/quoin` in the operator's workspace home | `databricks bundle destroy --var name="$NAME" --var source="$SRC"` |
+| The secret scope, with two generated values | `databricks secrets delete-scope "$NAME"` |
+| The App's source folder in the operator's workspace home | `databricks workspace delete "/Workspace/Users/<you>/$NAME" --recursive` |
+
+Then list the prefix again in each place. Nothing may be left. Save the smoke test's output and what
+is wanted of the audit record first, outside this repository.
 
 ## Dependencies
 
@@ -85,6 +136,7 @@ alone needs; "Watch" is the topic watch.
 | A UMF install on Lakebase (umf issue 201) | Issue open. The setting that answers it is in UMF 0.10.20, and no install has run on Lakebase with it | QA |
 | UMF tables and pgvector in one Lakebase database | **Unproved.** Only the owner of pgvector's functions can close them, and nobody has checked who that is. If it is the platform, document search is left out of the first deployment | QA: document search |
 | `novirhiza-tether` 0.3.2 | On PyPI | QA |
+| Tether accepts a tool call whose arguments are an empty string | **Not reported to Tether yet.** The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
 | `@tether/client`, `@tether/react`, `@tether/ui` | **Not on npm.** The page Quoin has does not use them; the later web application does | Quoin's first release (ADR-004) |
 | `pgserver-pg18` 18.7.0 | On PyPI | QA |
 
