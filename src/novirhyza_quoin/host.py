@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections import Counter
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 import psycopg
 from batten.agent import parse_agents
 from batten.capabilities import ModelBindingConfig
-from batten.contracts import Actor, OperationCall
+from batten.contracts import Actor, OperationCall, OperationOutcome
 from batten.hosting.local import LocalApplication, LocalRuntime, LocalSettings
 from batten.model import AliasBinding, Budget, parse_aliases
 from batten.tether import (
@@ -44,7 +44,7 @@ from tether.client import (
 )
 from tether.client.postgres import PostgresResources, StorageLimits
 
-from . import research_agent, search, watch, watch_agent, workflows
+from . import about, search
 from .app import AGENTS, QuoinApplication
 from .collect import JOB, STARTS
 from .model import SERVICE
@@ -56,11 +56,6 @@ HOOK_SECONDS = 10.0
 # Tether reads a whole turn at once, with every permission check in it. Fifteen steps of
 # company research made about 1,000 entries, which is its default limit.
 TURN_ENTRIES = 5_000
-VERSIONS = {
-    workflows.AGENT_ID: workflows.VERSION,
-    research_agent.AGENT_ID: research_agent.VERSION,
-    watch_agent.AGENT_ID: watch_agent.VERSION,
-}
 
 
 class Estimator:
@@ -138,47 +133,13 @@ async def _sessions(
         yield resources
 
 
-def _attributes(
-    local: LocalRuntime,
-) -> Callable[[AgentCall], Awaitable[Mapping[str, object]]]:
-    async def attributes(call: AgentCall) -> Mapping[str, object]:
-        """What every model-call record names besides the person: ids, never text."""
-        outcome = await local.host.invoke(
-            OperationCall("held_engagement", {"session_id": call.session}, call.actor)
-        )
-        if outcome.status != "succeeded":
-            raise RuntimeError(outcome.status)
-        found: dict[str, object] = {
-            "workflow": call.agent,
-            "workflow_version": VERSIONS[call.agent],
-        }
-        held = outcome.result["engagement"]
-        if isinstance(held, Mapping):
-            found["engagement"] = held["id"]
-        return found
+def _ask(local: LocalRuntime) -> about.Ask:
+    async def ask(
+        of: AgentCall | AgentRequest, operation: str, inputs: Mapping[str, object]
+    ) -> OperationOutcome:
+        return await local.host.invoke(OperationCall(operation, inputs, of.actor))
 
-    return attributes
-
-
-def _authorize(local: LocalRuntime) -> Callable[[AgentRequest], Awaitable[bool]]:
-    async def authorize(request: AgentRequest) -> bool:
-        """Research and watch tools work on the session's own subject or watch only. Tether
-        has already checked the rest, and every record is read as the person."""
-        if request.action == "dispatch" and request.agent == watch_agent.AGENT_ID:
-            own = watch.watch_id(request.actor.subject, request.session_id or "")
-            return (request.arguments or {}).get("watch_id") == own
-        if request.action != "dispatch" or request.agent != research_agent.AGENT_ID:
-            return True
-        outcome = await local.host.invoke(
-            OperationCall(
-                "research_progress", {"session_id": request.session_id}, request.actor
-            )
-        )
-        if outcome.status != "succeeded":
-            raise RuntimeError(outcome.status)
-        return research_agent.about_subject(request, outcome.result["subject"])
-
-    return authorize
+    return ask
 
 
 async def install(application: LocalApplication, settings: LocalSettings) -> None:
@@ -269,9 +230,9 @@ async def _agents(
         binding=replace(_limits(), storage=sessions.storage),
         guard=local.capabilities.permissions.operation_guard
         or declared_grants(parse_agents(AGENTS), aliases),
-        facts={**workflows.FACTS, **research_agent.FACTS, **watch_agent.FACTS},
-        authorize=_authorize(local),
-        attributes=_attributes(local),
+        facts=about.FACTS,
+        authorize=about.authorize(_ask(local)),
+        attributes=about.attributes(_ask(local)),
     )
 
     def person(request: Request) -> Actor | None:
