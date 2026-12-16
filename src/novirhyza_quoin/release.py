@@ -1,7 +1,7 @@
 """What batten's Databricks preparation reads, written from the same declarations the local host uses.
 
     python -m novirhyza_quoin.release OUT [--workflows engagement-qa ...] [--page DIST] \
-        [--notify FILE] [--fabricated]
+        [--notify FILE] [--fabricated] [--no-document-search]
 
 It writes `quoin.bab` (the model and who may call what), `capabilities.json` and, when a chosen
 workflow runs on a schedule, `jobs.json`. With `--page` it also copies the built page, set to offer
@@ -9,7 +9,8 @@ those workflows and to show who the workspace signed in. The packaging is the sa
 Nothing here is an operator's secret, a workspace's name or a person's address.
 
 The model has no row. `--fabricated` adds the operation that loads the fabricated ones, for a test
-deployment only.
+deployment only. `--no-document-search` leaves the search out where its store cannot be installed:
+the documents are still listed and read.
 
 The bundle names Quoin's own operations in the form batten PR 130 reads, and what each is about in
 the form of PR 132. Neither is merged yet.
@@ -23,9 +24,9 @@ import json
 import shutil
 import zipfile
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from batten.contracts import Operation
 
@@ -106,6 +107,29 @@ WORKFLOWS = {
 }
 
 
+def without_search(part: Workflow) -> Workflow:
+    """The same workflow with no search: its tool, operation, hook, settings and store."""
+    if "vector_search" not in part.settings:
+        return part
+    agent = cast("dict[str, Any]", part.agent)
+    kept = {
+        **agent,
+        "tools": [t for t in agent["tools"] if t["operation"] not in search.HOOKS],
+        "states": [
+            {**state, "tools": [t for t in state["tools"] if t not in search.HOOKS]}
+            for state in agent["states"]
+        ],
+    }
+    return replace(
+        part,
+        agent=kept,
+        operations=tuple(o for o in part.operations if o.id not in search.HOOKS),
+        hooks=tuple(hook for hook in part.hooks if hook not in search.HOOKS),
+        settings={k: v for k, v in part.settings.items() if k != "vector_search"},
+        stores=tuple(store for store in part.stores if store != "vector"),
+    )
+
+
 def _declared(
     found: Iterable[Operation], role: str, *, job: bool = False
 ) -> list[dict[str, object]]:
@@ -174,7 +198,7 @@ def capabilities(
     settings = {name: value for part in parts for name, value in part.settings.items()}
     hooks = [hook for part in parts for hook in part.hooks]
     if loads:
-        if "vector_search" not in settings:
+        if ENGAGEMENT_QA["id"] not in {part.agent["id"] for part in parts}:
             raise ValueError("the fabricated records are for engagement-qa")
         hooks.append(fabricated.OPERATION.id)
         batch = cast("Mapping[str, list[str]]", settings.get("batch_tables", {}))
@@ -208,6 +232,7 @@ def write(
     notify: Mapping[str, object] | None = None,
     *,
     loads: bool = False,
+    searches: bool = True,
 ) -> list[str]:
     """Write the documents into a new or empty folder, and say which. With `loads` the release
     can fill its own empty tables with the fabricated records."""
@@ -215,6 +240,8 @@ def write(
     if not names or not names <= set(WORKFLOWS):
         raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
     parts = [part for name, part in WORKFLOWS.items() if name in names]
+    if not searches:
+        parts = [without_search(part) for part in parts]
     documents: dict[str, object] = {
         "capabilities.json": capabilities(parts, notify, loads=loads)
     }
@@ -264,12 +291,23 @@ def main() -> None:
         action="store_true",
         help="let the release load the fabricated records; never for real use",
     )
+    parser.add_argument(
+        "--no-document-search",
+        action="store_true",
+        help="for a database where the search store cannot be installed",
+    )
     parser.add_argument("--page", type=Path, help="the built page, web/dist")
     parser.add_argument("--notify", type=Path, help="the mail channel, for topic-watch")
     args = parser.parse_args()
     notify = json.loads(args.notify.read_text()) if args.notify else None
     try:
-        written = write(args.folder, args.workflows, notify, loads=args.fabricated)
+        written = write(
+            args.folder,
+            args.workflows,
+            notify,
+            loads=args.fabricated,
+            searches=not args.no_document_search,
+        )
         print("\n".join(written))
         if args.page:
             write_page(args.folder, args.page, args.workflows)

@@ -73,13 +73,14 @@ def bindings(
     endpoint: str,
     tokens: int,
     *,
-    loads: bool = False,
+    operations: frozenset[str] = frozenset(search.HOOKS),
     transport: Any = None,
 ) -> DatabricksBindings:
     """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
-    budget for a day, and `transport` replaces the network in a test. `loads` says whether
-    the release can load the fabricated records; batten wants exactly the hooks it declares."""
-    loader = fabricated.Loader()
+    budget for a day, and `transport` replaces the network in a test. `operations`
+    are the release's: batten wants exactly the hooks that it declares."""
+    loader = fabricated.Loader(indexes=operations >= set(search.HOOKS))
+    hooks = {**search.HOOKS, **loader.hooks()}
 
     def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
         loader.people = people
@@ -95,7 +96,7 @@ def bindings(
     )
     return DatabricksBindings(
         execution=execution,
-        hooks={**search.HOOKS, **(loader.hooks() if loads else {})},
+        hooks={name: hook for name, hook in hooks.items() if name in operations},
         model=ModelBindingConfig({ALIAS: assistant}),
         agents=AgentOperator(
             agent_binding(
@@ -147,11 +148,12 @@ def create_app(batten: Embedded, page: Path) -> Starlette:
     return app
 
 
-def can_load(bundle: Path) -> bool:
-    """Whether this release has the operation that loads the fabricated records."""
+def declared(bundle: Path) -> frozenset[str]:
+    """The operations of this release. It may leave out the search, or add the one that loads
+    the fabricated records."""
     with zipfile.ZipFile(bundle) as release:
-        declared = json.loads(release.read("manifest.json"))["operations"]
-    return fabricated.OPERATION.id in {operation["id"] for operation in declared}
+        found = json.loads(release.read("manifest.json"))["operations"]
+    return frozenset(operation["id"] for operation in found)
 
 
 def main() -> None:
@@ -165,7 +167,7 @@ def main() -> None:
             workspace,
             os.environ[ENDPOINT],
             int(os.environ[TOKENS]),
-            loads=can_load(source / "quoin.bab"),
+            operations=declared(source / "quoin.bab"),
         ),
     )
     batten.serve(create_app(batten, source / "page"))

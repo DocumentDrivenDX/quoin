@@ -66,9 +66,11 @@ def rows(principals: Mapping[str, str]) -> list[Row]:
 
 
 class Loader:
-    """The operation's hook. `people` is the host's own map of database role to person."""
+    """The operation's hook. `people` is the host's own map of database role to person, and
+    `indexes` says whether the release has the document search."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, indexes: bool = True) -> None:
+        self._indexes = indexes
         self.people: Mapping[str, str] = {}  # set when the host opens the tables
 
     def hooks(self) -> dict[str, Hook]:
@@ -111,7 +113,7 @@ class Loader:
             except Refused as error:
                 if error.code != "conflict":  # which says the row is there
                     raise
-        items = search.items(principals)
+        items = search.items(principals) if self._indexes else []
         if items:
             await collection(context, search.COLLECTION).upsert(items)
         return {"records": len(written), "documents_indexed": len(items)}

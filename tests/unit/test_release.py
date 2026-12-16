@@ -97,7 +97,7 @@ def test_only_a_test_release_can_load_the_fabricated_records(tmp_path: Path) -> 
     manifest, declared = read(tmp_path / "real")
     assert load not in {o["id"] for o in manifest["operations"]}
     assert load not in declared["hooks"] and "batch_tables" not in declared
-    assert not databricks.can_load(tmp_path / "real/quoin.bab")
+    assert load not in databricks.declared(tmp_path / "real/quoin.bab")
 
     release.write(tmp_path / "test", EVERY, MAIL, loads=True)
     manifest, declared = read(tmp_path / "test")
@@ -106,9 +106,28 @@ def test_only_a_test_release_can_load_the_fabricated_records(tmp_path: Path) -> 
     assert load in declared["hooks"]
     scheduled = cast("list[str]", collect.BATCH_TABLES["writes"])
     assert declared["batch_tables"]["writes"] == [*scheduled, *fabricated.WRITES]
-    assert databricks.can_load(tmp_path / "test/quoin.bab")
+    assert load in databricks.declared(tmp_path / "test/quoin.bab")
     with pytest.raises(ValueError, match="engagement-qa"):
         release.write(tmp_path / "new", ["company-research"], loads=True)
+
+
+def test_a_release_can_leave_the_document_search_out(tmp_path: Path) -> None:
+    release.write(tmp_path, ["engagement-qa"], loads=True, searches=False)
+    manifest, declared = read(tmp_path)
+    assert "search" not in json.dumps([manifest, declared["hooks"]])
+    assert "vector_search" not in declared
+    assert "vector" not in declared["stores"]["components"]
+    (agent,) = declared["agents"]["agents"]
+    tools = {tool["operation"] for tool in agent["tools"]}
+    assert tools == {"list_engagements", "list_documents", "read_document"}
+    assert all(set(state["tools"]) <= tools for state in agent["states"])
+    bound = databricks.bindings(
+        "workspace.example.org",
+        "chat",
+        100_000,
+        operations=databricks.declared(tmp_path / "quoin.bab"),
+    )
+    assert set(bound.hooks) == set(declared["hooks"]) == {fabricated.OPERATION.id}
 
 
 def test_the_same_release_gives_the_same_bytes(tmp_path: Path) -> None:
