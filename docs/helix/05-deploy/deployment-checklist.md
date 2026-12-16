@@ -95,7 +95,7 @@ Each of these works on the local host and assumes it.
 |---|---|---|
 | The App's entry point: it opens batten's embedded host with Quoin's execution, hooks, agents and page. The documents and the page for it are ready (`deploy/`, `python -m novirhyza_quoin.release`) | batten 1 | QA |
 | The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written; a workspace still needs batten 6 to ask as the person | batten 6 | QA: a complete audit record |
-| The release declares its entitlements and the engagement each operation is about | batten 5 | QA: typed refusals |
+| The release declares its entitlements and the engagement each operation is about. Written against PR 132, and batten's preparation script there accepts it. `--people` writes the entitlement rows for the people who will be installed, because the seeded rows name only the fabricated ones | batten 5 | QA: typed refusals |
 | The search index has a step that fills it, with the roster's people as readers. Today only the local install does. Without it a search finds nothing; listing and reading documents still work | pgvector, above | QA: document search |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read the ledger key from the secret scope | batten 1, 9 and 10 | Watch |
 | Scheduled runs write through batten's batch access. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | batten 4 | Watch |
@@ -117,7 +117,8 @@ Each of these works on the local host and assumes it.
   App's service principal can start the `run-watch` job and read the secret scope. Batten expects
   `CAN_MANAGE_RUN` to be enough to start it; nobody has checked that on a workspace.
 - **The roster and the installed people agree**: the same people are in `identities.json` and
-  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits).
+  `people.json`. The runbook has a [check](runbook.md#5-install-the-tables-waits). The release was
+  written from that same `people.json`: a person it did not name is `not_entitled` everywhere.
 - **Code that writes was read with the row rules beside it**: on Databricks the operation roles decide
   who reaches Quoin's code. Behind it, only UMF's row rules limit a table command, not a role.
 - **Data**: fabricated only.

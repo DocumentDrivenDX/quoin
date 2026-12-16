@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
-from typing import cast
 
 import pytest
 from batten.contracts import Actor, OperationOutcome
@@ -38,9 +37,8 @@ def call(
     agent: str | None = "engagement-qa",
     turn: str | None = "t-1",
 ) -> AgentCall:
-    """Batten PR 112 leaves the agent or the turn out when it does not know them."""
-    known = (cast(str, agent), cast(str, turn))
-    return AgentCall(Actor(person), known[0], session, known[1])
+    """Batten leaves the agent or the turn out when it does not know them."""
+    return AgentCall(Actor(person), agent, session, turn)
 
 
 async def test_the_frames_of_a_turn_cost_one_read() -> None:

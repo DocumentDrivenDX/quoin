@@ -39,7 +39,7 @@ async def test_search_hides_what_the_person_may_not_read(quoin: Quoin) -> None:
         outcome = await quoin.call(
             person, "search_documents", engagement_id=MEADOW, text="shoppers"
         )
-        assert (outcome.status, outcome.result) == ("not_found", {})
+        assert (outcome.status, outcome.code) == ("denied", "not_entitled")
 
 
 async def test_an_index_that_is_wrong_about_readers_shows_nothing(quoin: Quoin) -> None:

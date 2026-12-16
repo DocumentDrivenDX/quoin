@@ -41,7 +41,7 @@ async function proxied(target: string): Promise<{url: string; cut: () => number;
 test('a release with one workflow offers that one, and the workspace says who is here', async ({page, host}) => {
   const folder = mkdtempSync(join(tmpdir(), 'quoin-release-'));
   try {
-    const made = spawnSync('.venv/bin/python', ['-m', 'novirhyza_quoin.release', join(folder, 'out'), '--page', 'web/dist'], {encoding: 'utf8'});
+    const made = spawnSync('.venv/bin/python', ['-m', 'novirhyza_quoin.release', join(folder, 'out'), '--people', 'deploy/people.example.json', '--page', 'web/dist'], {encoding: 'utf8'});
     expect(made.stderr).toBe('');
     const body = readFileSync(join(folder, 'out/page/index.html'), 'utf8');
     await signIn(page, host, 'analyst'); // the local host stands in for the workspace's sign-in

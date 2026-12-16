@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
-from typing import cast
 
 from batten.contracts import OperationOutcome
 from batten.tether import AgentCall, AgentRequest
@@ -81,8 +80,8 @@ def attributes(ask: Ask) -> Callable[[AgentCall], Awaitable[Mapping[str, object]
 
     async def attributes(call: AgentCall) -> Mapping[str, object]:
         # Batten does not know the agent of a request about a session that it checks outside a
-        # turn (batten PR 112), whatever this version's types say.
-        agent = cast("str | None", call.agent)
+        # turn.
+        agent = call.agent
         found: dict[str, object] = {}
         if agent is not None:
             found = {"workflow": agent, "workflow_version": VERSIONS[agent]}

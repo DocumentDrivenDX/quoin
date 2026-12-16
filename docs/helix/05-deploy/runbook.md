@@ -103,19 +103,27 @@ that is filled in.
    ```
 
 3. List the wheels in `$SRC/requirements.txt` with the versions from Quoin's `uv.lock`.
-4. Write the release documents. Name the other workflows here to add them:
+4. Copy `deploy/people.example.json` to `$REL-people.json` and fill in the test people. It gives each one
+   the database role of one of the fabricated people, and with it that person's engagements. In the
+   example the first person reads one engagement, and the second is refused one of its documents.
+5. Write the release documents. Name the other workflows here to add them:
 
    ```sh
    bun install --frozen-lockfile && bun run build
-   uv run python -m novirhyza_quoin.release "$REL" --workflows engagement-qa --page web/dist
+   uv run python -m novirhyza_quoin.release "$REL" --people "$REL-people.json" \
+     --workflows engagement-qa --page web/dist
    cp -R "$REL/quoin.bab" "$REL/page" "$SRC/"
    ```
 
    It writes `quoin.bab` (the model, each operation and who may call it), `capabilities.json`, the page
    with only these workflows on it, and `jobs.json` when the topic watch is included. The topic watch also needs the mail channel, as
    `--notify FILE`. The operations are already in the bundle, so batten's `--operations` option is not
-   needed. **Waits** for batten PR 130, which reads them.
-5. Build the table migration and its binding with UMF's compiler. **Waits**: the command is written down
+   needed. **Waits** for batten PRs 130 and 132, which read them.
+
+   The model in `quoin.bab` now says which engagements each of these people may open, by address.
+   Treat it as operational data. Changing who they are means a new release.
+6. Build the table migration and its binding with UMF's compiler, from the model in `quoin.bab`
+   and not from the one in this repository. **Waits**: the command is written down
    when batten's install on Lakebase has run once.
 
 ### 3. Prepare and review the deployment documents **(waits)**
@@ -158,9 +166,7 @@ report it to batten.
 ### 5. Install the tables **(waits)**
 
 Install `umf-migration-runtime` 0.10.20 from UMF's GitHub release `umf-v0.10.20`. Copy
-`deploy/people.example.json` to `people.json`. It gives each person of step 3 the database role of one
-of the fabricated people, and with it that person's engagements. In the example the first person
-reads one engagement, and the second is refused one of its documents.
+`$REL-people.json` from step 2 here as `people.json`, unchanged.
 
 **The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
 can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
@@ -195,9 +201,8 @@ safe:
 batten-databricks tables-migrate "$SRC/quoin.bab" "$SRC/deployment" --login <app role> --grant-batch
 ```
 
-A release that declares entitlements or batch access to tables does not start without it. Quoin's
-documents declare neither yet. Entitlements come with batten PR 132 and batch access with the
-topic watch; no install does this step for you.
+A release that declares entitlements or batch access to tables does not start without it.
+engagement-qa declares entitlements. No install does this step for you.
 
 ### 6. Deploy the App
 
@@ -343,6 +348,7 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | One person gets `unavailable` on everything that uses a table | On the roster, but not installed | The check in step 5 | They are in both |
 | Every read by one operation is `unavailable`, or every change is `uncertain` | The App runs another version of Quoin than the bundle, so its code does not know the operation | The wheel's version and the release commit | They are the same |
 | Any other change is `uncertain` | It may have been made | Look at the record before anyone repeats it | The record does not show which |
+| One person gets `not_entitled` on every engagement | The release was written before they were in `people.json`, or their address is spelled differently there | Their rows in `quoin_app.entitlements` | They are there |
 | One person's questions fail, others' work | No consent or no `CAN QUERY` | `/api/credentials` as that person. `unknown` there is normal | Both are in place |
 | The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
