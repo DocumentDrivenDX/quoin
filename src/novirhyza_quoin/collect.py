@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from batten.capabilities import Context, Hook, Proceed
@@ -22,7 +22,7 @@ from batten.model import ModelError, alias
 from . import alerts, public_web
 from .brief import MIN_EXCERPT, spaced
 from .model import NATIVE_PEOPLE
-from .records import Records, Refused, fields, ident
+from .records import BatchRecords, Records, Refused, fields, ident
 from .withheld import names
 from .workflows import SCREENING
 
@@ -32,19 +32,20 @@ OPERATIONS = (
     *(Operation(operation, True) for operation in STARTS.values()),
     Operation(JOB, True, attributes=(("watch", "watch_id"),)),
 )
-TABLE_COMMANDS = (
-    "list_running_watches",
-    "get_watch",
-    "add_run",
-    "get_run",
-    "add_coverage",
-    "get_coverage",
-    "add_item",
-    "get_item",
-    "add_finding",
-    "get_finding",
-    *alerts.TABLE_COMMANDS,
-)
+# The table commands a run uses as the application's batch role. People use `get_watch`,
+# `get_finding`, `get_item` and `list_alerts` too, each under their own row rules.
+BATCH_TABLES: dict[str, object] = {
+    "writes": ["add_run", "add_coverage", "add_item", "add_finding", *alerts.WRITES],
+    "reads": [
+        "list_running_watches",
+        "get_watch",
+        "get_run",
+        "get_coverage",
+        "get_item",
+        "get_finding",
+        *alerts.READS,
+    ],
+}
 JOBS: list[dict[str, object]] = [{"id": JOB, "function": JOB}]
 SCHEDULES: list[dict[str, object]] = [
     {
@@ -83,10 +84,12 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-class CollectHooks:
-    """Batten runs these in place of the operations: each needs its jobs, egress or model."""
+Work = Callable[["_Firing", OperationCall, Context], Awaitable[dict[str, object]]]
 
-    records: Records  # set when the host opens the tables
+
+class CollectHooks:
+    """Batten runs these in place of the operations: each needs its jobs, egress or model, and
+    in a job only a hook reaches the tables."""
 
     def __init__(self) -> None:
         # Whether a person may still own a watch. The host says; until then nobody may.
@@ -94,21 +97,20 @@ class CollectHooks:
 
     def hooks(self) -> dict[str, Hook]:
         starts = {
-            operation: self._as_service(self._starting(cadence))
+            operation: self._as_service(_starting(cadence))
             for cadence, operation in STARTS.items()
         }
-        return {**starts, JOB: self._as_service(self._run)}
+        return {**starts, JOB: self._as_service(_Firing.run)}
 
-    def _as_service(
-        self, work: Callable[[OperationCall, Context], Awaitable[dict[str, object]]]
-    ) -> Hook:
+    def _as_service(self, work: Work) -> Hook:
         async def hook(
             call: OperationCall, context: Context, _proceed: Proceed
         ) -> OperationOutcome:
             try:
                 if call.actor.kind != "batch" or call.phase != "invoke":
                     raise Refused("denied", "denied")
-                result = await work(call, context)
+                firing = _Firing(BatchRecords(context.batch_tables()), self.active)
+                result = await work(firing, call, context)
             except Refused as error:
                 return OperationOutcome(error.status, call.key or "", {}, error.code)
             # The audit record of a call holds its code and not its result.
@@ -118,33 +120,45 @@ class CollectHooks:
 
         return hook
 
-    def _starting(
-        self, cadence: str
-    ) -> Callable[[OperationCall, Context], Awaitable[dict[str, object]]]:
-        async def start(call: OperationCall, context: Context) -> dict[str, object]:
-            """One run for each running watch. The same firing starts each of them once."""
-            fields(call)
-            found = await self.records.every(
-                call, "list_running_watches", wat_cadence=cadence
-            )
-            missed = found.more
-            for row in found.rows:
-                watch = row["wat_id"]
-                try:
-                    await job(context, JOB).start(
-                        {"watch_id": watch}, run_key=_id("run", call.key or "", watch)
-                    )
-                except JobsError:
-                    missed = (
-                        True  # the others still run, and this run is shown as failed
-                    )
-            if missed:
-                raise Refused("unavailable", "some_watches_not_started")
-            return {"started": len(found.rows)}
 
-        return start
+def _starting(cadence: str) -> Work:
+    async def start(
+        firing: _Firing, call: OperationCall, context: Context
+    ) -> dict[str, object]:
+        return await firing.start(call, context, cadence)
 
-    async def _run(self, call: OperationCall, context: Context) -> dict[str, object]:
+    return start
+
+
+@dataclass(frozen=True)
+class _Firing:
+    """One run of a scheduled operation."""
+
+    records: Records
+    active: Callable[[str], bool]
+
+    async def start(
+        self, call: OperationCall, context: Context, cadence: str
+    ) -> dict[str, object]:
+        """One run for each running watch. The same firing starts each of them once."""
+        fields(call)
+        found = await self.records.every(
+            call, "list_running_watches", wat_cadence=cadence
+        )
+        missed = found.more
+        for row in found.rows:
+            watch = row["wat_id"]
+            try:
+                await job(context, JOB).start(
+                    {"watch_id": watch}, run_key=_id("run", call.key or "", watch)
+                )
+            except JobsError:
+                missed = True  # the others still run, and this run is shown as failed
+        if missed:
+            raise Refused("unavailable", "some_watches_not_started")
+        return {"started": len(found.rows)}
+
+    async def run(self, call: OperationCall, context: Context) -> dict[str, object]:
         (watch,) = fields(call, "watch_id")
         row = await self.records.one(call, "get_watch", wat_id=ident(watch))
         run, skipped = _id("run", call.key or ""), self._unfit(row)

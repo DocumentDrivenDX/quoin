@@ -292,9 +292,9 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    `withheld` state and the `only_engagement` fact go when it lands.
 3. **Access records written at run time.** The table hosts register no batch subject, so an
    application cannot recompute its access records while it runs. The prototype seeds them at
-   install. Scheduled runs do not wait for this: the identity they run as is a declared identity with
-   its own database role, and a group role in the row rules lets it read watches and add what it
-   finds. Writing other people's access records is a wider right and still waits.
+   install. Batten PRs 114 and 128, open, let a hook run listed table commands as the application's
+   batch role. Scheduled runs now use that (`collect.py`), and their identity has no database role
+   and no row rule of its own. Writing access records at run time is not built in Quoin.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. The
    frames for an agent's tool calls, refusals and state changes carry neither (batten CONTRACT-001
@@ -335,7 +335,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    in hooks, because only a hook gets the egress, model, jobs and notification clients. The
    coordinator reports that `batten-databricks job` takes no operator bindings and therefore
    refuses a release that declares hooks. Batten PR 126, open, lets the application start its jobs
-   from an entry point with its own bindings. Until it lands, scheduled watches run on the local host
+   from an entry point with its own bindings. Quoin's entry point for them is not written: it needs
+   the research provider (D3) and the mail channel (D4). Scheduled watches run on the local host
    only. Quoin has not tried either command.
 13. **An application's own operations on Databricks.** Both Databricks hosts take their operations
    from the release alone, so none of Quoin's 33 operations could be deployed: preparing Quoin's
@@ -343,7 +344,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    operation of Quoin. **This stops the deployment.** Batten PR 127 (SD-012, open) designs the answer:
    the release names the operations and their roles, and the application supplies the execution, as on
    the local host. PR 130, a draft, builds it; PR 131 lets `authorize` and `attributes` read as the
-   session's person. Jobs on such a release are not built. Batten's preparation script in PR 130
+   session's person. PR 133, a draft, runs jobs on such a release; its preparation script accepts
+   and loads Quoin's documents for all three workflows. Batten's preparation script in PR 130
    accepts the documents `release.py` writes for engagement-qa and company research.
    `databricks.py` is the App's entry point for engagement-qa, written against PR 132.
 14. **The size of a turn on Databricks.** Tether reads a turn's entries at once. The local host

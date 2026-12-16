@@ -17,7 +17,7 @@ from batten.tables import TablePort
 
 from . import alerts, collect, operations, public_web, research, search, watch
 from .collect import CollectHooks
-from .model import DATABASE, NATIVE_PEOPLE, NATIVE_SERVICE, PATH, RUNNERS, SERVICE
+from .model import DATABASE, NATIVE_PEOPLE, PATH, SERVICE
 from .operations import EngagementOperations
 from .records import Records
 from .research import ResearchOperations, WebHooks
@@ -102,7 +102,6 @@ def application(
         found = QuoinOperations(tables)
         # A hook gets no table port from batten, and these read the withheld terms first.
         web_hooks.records = watch_hooks.records = found.records
-        collecting.records = found.records
         return found
 
     granted = _granted(OPERATIONS, TABLE_COMMANDS)
@@ -124,11 +123,11 @@ def application(
             },
             SERVICE: {
                 "profile": {"name": "Scheduled runs"},
-                "operations": _granted(collect.OPERATIONS, collect.TABLE_COMMANDS),
+                "operations": _granted(collect.OPERATIONS, ()),
             },
         },
-        {**NATIVE_PEOPLE, **NATIVE_SERVICE},
-        {**GROUPS, RUNNERS: [SERVICE]},
+        NATIVE_PEOPLE,
+        GROUPS,
         DATABASE,
         execution,
         entitlements=operations.ENTITLEMENTS,
@@ -140,6 +139,7 @@ def application(
             "jobs": collect.JOBS,
             "schedules": collect.SCHEDULES,
             "channels": alerts.SETTINGS,
+            "batch_tables": collect.BATCH_TABLES,
         },
         models=models,
         vectors=vectors,

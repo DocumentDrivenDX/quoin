@@ -29,7 +29,7 @@ from batten.contracts import Operation
 from . import alerts, collect, operations, public_web, research, search, watch
 from .app import ID
 from .collect import CollectHooks
-from .model import NATIVE_PEOPLE, PATH, RUNNERS, entitlement_rows
+from .model import NATIVE_PEOPLE, PATH, entitlement_rows
 from .policy import Entitlement
 from .research import WebHooks
 from .research_agent import AGENT as RESEARCH
@@ -42,6 +42,9 @@ from .workflows import MODEL_SETTINGS, SCREENING
 MEMBER = (
     "member"  # the role of every person; the row rules decide which records they see
 )
+# The role of the identity that scheduled runs have. The manifest marks their operations as jobs,
+# and batten still wants that identity to hold one of their roles.
+RUNNERS = "watch_runner"
 MODEL_FILE = "application.umf.json"
 # The page's own setting for the local host, where a person is chosen from a list.
 LOCAL_PAGE = (
@@ -79,7 +82,11 @@ WORKFLOWS = {
             TOPIC_WATCH,
             watch.OPERATIONS,
             (*WatchHooks().hooks(), *CollectHooks().hooks()),
-            {**WEB, "channels": alerts.SETTINGS},
+            {
+                **WEB,
+                "channels": alerts.SETTINGS,
+                "batch_tables": collect.BATCH_TABLES,
+            },
             ("notify",),
             collect.OPERATIONS,
             {"jobs": collect.JOBS, "schedules": collect.SCHEDULES},

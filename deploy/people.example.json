@@ -5,7 +5,6 @@
   },
   "memberships": {
     "harbor_team": ["user:robin@example.org", "user:sam@example.org"],
-    "meadow_team": ["user:robin@example.org"],
-    "watch_runner": []
+    "meadow_team": ["user:robin@example.org"]
   }
 }

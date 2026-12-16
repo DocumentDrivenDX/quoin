@@ -23,17 +23,13 @@ MODULE = "quoin"
 PATH = Path(__file__).with_name("models") / "quoin.umf.json"
 NATIVE_PEOPLE = {person: f"quoin_{person}" for person in PEOPLE}
 SERVICE = "watcher"  # what a scheduled run is; nobody signs in as it
-RUNNERS = (
-    "watch_runner"  # the group role that lets it read watches and keep what it finds
-)
-NATIVE_SERVICE = {SERVICE: f"quoin_{SERVICE}"}
 DATABASE: dict[str, Any] = {
     "module": MODULE,
     "schema": "quoin_app",
     "ownerRole": "quoin_owner",
     "personRole": "quoin_person",
     "batchRole": "quoin_batch",
-    "groupRoles": {group: f"quoin_{group}" for group in (*GROUPS, RUNNERS)},
+    "groupRoles": {group: f"quoin_{group}" for group in GROUPS},
 }
 # record -> (table, fields, number of leading fields that form the key)
 RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
@@ -221,18 +217,6 @@ def rules(**commands: Rule) -> dict[str, Rule]:
     return {c: commands.get(c, DENY) for c in ("select", "insert", "update", "delete")}
 
 
-RUNNER: Rule = {"kind": "memberOfRole", "role": RUNNERS}
-
-
-def _or_runner(rule: Rule) -> Rule:
-    return {"kind": "any", "rules": [rule, RUNNER]}
-
-
-def _found_by_a_run(reader: Rule) -> dict[str, Rule]:
-    """Only a scheduled run adds it, and nothing changes it."""
-    return rules(select=_or_runner(reader), insert=RUNNER)
-
-
 def _of_a_subject(person: str, subject: str) -> dict[str, Rule]:
     """The caller adds and reads their own rows, for their own research subject."""
     own_subject = granted("Subject", subject, "sub_id", "sub_owner")
@@ -272,19 +256,19 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
     "Source": _of_a_subject("src_owner", "src_subject"),
     "Draft": _of_a_subject("dr_owner", "dr_subject"),
     "Watch": rules(
-        select=_or_runner(owner("wat_owner")),
+        select=owner("wat_owner"),
         insert=owner("wat_owner"),
         update=owner("wat_owner"),
     ),
-    "WatchRun": _found_by_a_run(owner("run_owner")),
-    "Coverage": _found_by_a_run(owner("cov_owner")),
-    "ItemVersion": _found_by_a_run(
-        granted("Finding", "ver_id", "fin_item", "fin_owner")
-    ),
-    "Finding": _found_by_a_run(owner("fin_owner")),
-    "Alert": {**_found_by_a_run(owner("al_owner")), "update": RUNNER},
+    # Only a scheduled run adds these, as the batch role.
+    "WatchRun": rules(select=owner("run_owner")),
+    "Coverage": rules(select=owner("cov_owner")),
+    "ItemVersion": rules(select=granted("Finding", "ver_id", "fin_item", "fin_owner")),
+    "Finding": rules(select=owner("fin_owner")),
+    "Alert": rules(select=owner("al_owner")),
 }
 BATCH_RULES = rules(select=ALLOW, insert=ALLOW, delete=ALLOW)
+BATCH_CHANGES = {"Alert"}  # the one record a scheduled run changes after it added it
 
 
 def _one_of(field: str, values: tuple[str, ...]) -> dict[str, object]:
@@ -319,7 +303,10 @@ def _table(record: str) -> dict[str, object]:
         "policy": {
             "mode": "native-rls",
             "person": PERSON_RULES[record],
-            "batch": BATCH_RULES,
+            "batch": {
+                **BATCH_RULES,
+                "update": ALLOW if record in BATCH_CHANGES else DENY,
+            },
         },
     }
 

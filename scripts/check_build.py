@@ -32,6 +32,7 @@ PUBLIC = TETHER | {
     "batten.notify",
     "batten.notify.memory",
     "batten.tables",
+    "batten.tables.batch",
     "batten.tether",
     "batten.vector",
     "batten.vector.sqlite",

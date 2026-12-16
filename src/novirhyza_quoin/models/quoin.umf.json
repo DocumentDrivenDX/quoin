@@ -2675,20 +2675,11 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "wat_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "wat_owner"
+          }
          },
          "insert": {
           "kind": "owner",
@@ -2800,24 +2791,14 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "run_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "run_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -2938,24 +2919,14 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "cov_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "cov_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -3066,43 +3037,33 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
+          "kind": "related",
+          "record": {
+           "module": "quoin",
+           "element": "Finding"
+          },
+          "matches": [
            {
-            "kind": "related",
-            "record": {
+            "source": {
              "module": "quoin",
-             "element": "Finding"
+             "element": "ver_id"
             },
-            "matches": [
-             {
-              "source": {
-               "module": "quoin",
-               "element": "ver_id"
-              },
-              "target": {
-               "module": "quoin",
-               "element": "fin_item"
-              }
-             }
-            ],
-            "rule": {
-             "kind": "owner",
-             "field": {
-              "module": "quoin",
-              "element": "fin_owner"
-             }
+            "target": {
+             "module": "quoin",
+             "element": "fin_item"
             }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
            }
-          ]
+          ],
+          "rule": {
+           "kind": "owner",
+           "field": {
+            "module": "quoin",
+            "element": "fin_owner"
+           }
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -3233,24 +3194,14 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "fin_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "fin_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
           "kind": "deny"
@@ -3351,28 +3302,17 @@
         "mode": "native-rls",
         "person": {
          "select": {
-          "kind": "any",
-          "rules": [
-           {
-            "kind": "owner",
-            "field": {
-             "module": "quoin",
-             "element": "al_owner"
-            }
-           },
-           {
-            "kind": "memberOfRole",
-            "role": "watch_runner"
-           }
-          ]
+          "kind": "owner",
+          "field": {
+           "module": "quoin",
+           "element": "al_owner"
+          }
          },
          "insert": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "update": {
-          "kind": "memberOfRole",
-          "role": "watch_runner"
+          "kind": "deny"
          },
          "delete": {
           "kind": "deny"
@@ -3386,7 +3326,7 @@
           "kind": "allow"
          },
          "update": {
-          "kind": "deny"
+          "kind": "allow"
          },
          "delete": {
           "kind": "allow"

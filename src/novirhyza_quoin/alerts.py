@@ -34,15 +34,8 @@ SETTINGS: list[dict[str, object]] = [
 ]
 STATES = ("waiting", "sent", "refused", "unsure")
 MAX_EVIDENCE = 1_000  # characters; batten takes 1,024 of one value
-TABLE_COMMANDS = (
-    "add_alert",
-    "get_alert",
-    "adopt_alert",
-    "claim_alert",
-    "settle_alert",
-    "list_waiting_alerts",
-    "list_alerts",
-)
+WRITES = ("add_alert", "adopt_alert", "claim_alert", "settle_alert")
+READS = ("get_alert", "list_waiting_alerts", "list_alerts")
 
 
 def binding(backend: Backend) -> NotifyBindingConfig:
