@@ -41,6 +41,14 @@ def test_a_write_exclusion_leaves_the_document_readable() -> None:
     assert who(DOCUMENT, TEAM, deny) == ("ann", "bob")
 
 
+def test_a_team_nobody_knows_lets_no_one_in_and_keeps_everyone_out() -> None:
+    allow = Entitlement("2", "group", "other", "read", "engagement", "e1", "allow")
+    deny = Entitlement("3", "group", "other", "*", "engagement", "e1", "deny")
+    assert who(ENGAGEMENT, allow) == ()
+    assert who(ENGAGEMENT, TEAM, allow) == ("ann", "bob")
+    assert who(ENGAGEMENT, TEAM, deny) == ()
+
+
 def test_a_write_grant_does_not_let_anyone_read() -> None:
     write = Entitlement("2", "person", "ann", "write", "engagement", "e1", "allow")
     assert who(ENGAGEMENT, write) == ()

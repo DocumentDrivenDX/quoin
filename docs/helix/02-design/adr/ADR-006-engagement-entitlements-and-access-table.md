@@ -27,8 +27,9 @@ ddx:
 # ADR-006: Engagement entitlements use batten's resource authorization port with Quoin policy data, and a materialized access table as backstop
 
 **Status**: Proposed. The declarations, the rows and the row-rule backstop are built for reading
-(`operations.py`, `model.py`); the check itself is batten PR 111. Nothing writes yet, so `write` and
-`manage` are declared and unused. Owner direction (2026-12-14): entitlements
+(`operations.py`, `model.py`); the check itself is batten PR 111. Entitlement rows and access records
+also change while Quoin runs (`access.py`), which uses `manage`. `write` is declared and unused. Owner
+direction (2026-12-14): entitlements
 are a batten concept, not Quoin code. The port is batten
 CONTRACT-035 (resource entitlements, Proposed, merged in batten PR 80): typed subjects (kind and id), `policy_denied` for a
 revoked held scope, and `x.batten.denied` for a record refused at dispatch, with the batten reason
@@ -73,7 +74,8 @@ only declarations and data.
    | Engagement-bound statements | FEAT-010 | `engagement` (`engagement_id`) | `read` |
    | `annotate_document` (highlights and notes) | FEAT-017 | `document` (`document_id`) | `write` |
    | Create or revise an artifact on an engagement | FEAT-009 | `engagement` (`engagement_id`) | `write` |
-   | Write entitlement rows (team membership, exclusions) | FEAT-002 | `engagement` (`engagement_id`) | `manage` |
+   | `change_access`: write entitlement rows (team membership, exclusions) | FEAT-002 | `engagement` (`engagement_id`) | `manage` |
+   | `refresh_access` | FEAT-002 | none; writes only the caller's own access records, from the entitlement rows | — |
 
    `hold_engagement` is a mutation that declares `engagement` (`engagement_id`) and `read`. It adds a
    row to the caller's own session and changes nothing in the engagement, so whoever may read the
@@ -105,6 +107,20 @@ only declarations and data.
      `engagement:<id>` (or `document:<id>` for one record);
    - a narrower denial: a `deny` row with action `write` only, which leaves reading intact.
    A deny row anywhere in the parent chain wins; no allow row means `not_entitled`.
+
+   `change_access` adds or removes one of two things: a team (an `allow` row, a group, `read`, the
+   whole engagement) or an exclusion (a `deny` row, a person, `*`, the engagement or one of its
+   documents). Either may have an end. Adding one that is there replaces its end. It writes no
+   `manage` row, so nobody can make themselves or somebody else an administrator with it; the first
+   `manage` row of an engagement comes from whoever installs or loads the records. It refuses a
+   change about the caller (`own_access`). Batten checks `manage` on the engagement and not on its
+   documents, so an administrator excluded from one document could otherwise let themselves back in.
+   It also refuses to remove a team when the caller could then not read the engagement, because they
+   could not undo it: batten finds an engagement as the caller. An administrator **can** exclude
+   another administrator. An exclusion from the whole engagement is from every action, so it takes
+   `manage` away from that person too, until somebody else ends it. It refuses a team whose members the host does
+   not know (`team_not_known`). An exclusion of somebody Quoin has not seen is accepted, and the
+   answer says so (`subject_known`).
 4. **Refusals by surface** (CONTRACT-035 error semantics and Tether binding):
 
    | Surface | Condition | Refusal |
@@ -140,6 +156,32 @@ only declarations and data.
    documents: an engagement-wide exclusion hides all of them, and a document deny row hides only
    that document. `EngagementAccess(login, engagement_id)`, built the same way from effective
    `read` permission, guards the `Engagement` records.
+
+   **When they are written.** At install, by the fabricated loader, and while Quoin runs:
+   - `change_access` writes the entitlement row first, then compares the engagement's access records
+     with what all its entitlement rows say now, and writes the difference. What somebody loses goes
+     first. It answers when nothing differs any more, so a change reported as done is done. It is
+     not one transaction. A call that stopped half-way leaves batten's own check right and is simply
+     made again. Two changes at once each look again after their last write, so the later one
+     corrects the other.
+   - `refresh_access` does the same for the caller alone, in every engagement. The page calls it
+     each time it lists the engagements. It is how a person who gets a database role after the install
+     gets their first access records (batten SD-031, proposed).
+   - **An end is not an event.** At the end of a row batten decides by it at the next call. The access
+     records follow at the next `change_access` on that engagement, or the next `refresh_access` of
+     that person. Until then, after an allow row has ended, the person can still see the engagement's
+     title in their list, and a read that went around batten's check would still find its documents.
+     After an exclusion has ended, they still see nothing. **So access records alone never decide.**
+     Every operation on an engagement or a document, also a future one, must declare it as its
+     `resource`, or a person whose access has ended still passes.
+
+   Known limits of `refresh_access`: it runs four batch queries for each engagement each time the page
+   lists them; it refuses with `too_many_rows` above 1,000 engagements; and for a person with two
+   database roles it writes the records of the first one only.
+
+   Both write as the batch role and read other people's rows as it. Nothing read that way goes back to
+   a person, except how many people can read the engagement and whether the named one is known.
+   Everything a person is shown is still read as that person.
 6. The data, its fill timing, engagement resolution and inference, and combinability are Quoin's.
    The decision, resolution from data, refusal mapping, record shape, batch write and `related` rule
    are batten's (ADR-003 refinement 3).
@@ -171,7 +213,8 @@ that does not depend on operation authors.
 
 **Trade-offs**:
 - Two representations of access must agree. A grant or exclusion change is visible only after the
-  access records are recomputed; recompute timing is a Quoin policy value. The document-level
+  access records are recomputed (decision 5 says when). One row is written for each person and
+  document that changes, each in its own transaction, so a large engagement takes long. The document-level
   record grows with documents × people; that is the price of hiding a single denied document.
 - `related` is untested in batten (plan B.4, risk 2). Fallback `via`, then an app-side guard.
 
@@ -184,7 +227,9 @@ but not by the access records.
 ## Validation
 
 **Result**: partly tested (`tests/engagements`): `not_entitled`, `excluded`,
-`resource_required`, `entitlement_unavailable`, and the direct read. Not tested: the agent gates and
+`resource_required`, `entitlement_unavailable`, the direct read, and access that changes while Quoin
+runs (`test_change_access.py`: teams, exclusions, ends, a person added later, two changes at once, a
+call that stopped half-way). Not tested: the agent gates and
 a refused `write`.
 **Evidence**: plan M3 and M8 native tests (`not_entitled` on `Host.invoke` for a document hidden
 by a deny row, `excluded` for a `write` deny on a readable document; `x.batten.denied` with audit

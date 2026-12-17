@@ -6,7 +6,8 @@ model without the seed: UMF refuses to install one that has rows (see `fabricate
 
 Row rules decide what each person reads (ADR-006 decision 5). `EngagementAccess` and
 `DocumentAccess` hold one row per resource and person who may read it, filled from the
-entitlement rows; people see only their own rows and nobody changes them through the host.
+entitlement rows; people see only their own rows, and only the batch role writes them
+(`access.py`).
 """
 
 from __future__ import annotations
@@ -319,8 +320,12 @@ def _value(field: str, value: str | None) -> dict[str, object]:
     return {"kind": "literal", "value": {"string": value}}
 
 
+def _equals(field: str, value: dict[str, object]) -> dict[str, object]:
+    return {"op": "eq", "field": ref(field), "value": value}
+
+
 def _equal(field: str, value: str | None = None) -> dict[str, object]:
-    return {"op": "eq", "field": ref(field), "value": _value(field, value)}
+    return _equals(field, _value(field, value))
 
 
 def _set(field: str, value: str | None = None) -> dict[str, object]:
@@ -335,11 +340,14 @@ def _read(
     *,
     one: bool = False,
     only: dict[str, object] | None = None,
+    among: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """Rows whose field `where` is the caller's value, and that meet the condition `only`."""
+    """Rows whose field `where` is the caller's value, and that meet the condition `only`.
+    With `among`, that condition alone chooses them, and `where` only names its parameter."""
     table, _fields, keys = RECORDS[record]
     key = RECORDS[record][1][:keys]
-    conditions = [] if where is None else [_equal(where)]
+    conditions = [] if where is None or among is not None else [_equal(where)]
+    conditions += [] if among is None else [among]
     conditions += [] if only is None else [only]
     body: dict[str, object] = {
         "kind": "read",
@@ -366,6 +374,16 @@ def _read(
     }
 
 
+def _in_engagement(document: str) -> dict[str, object]:
+    """The row's field `document` names a document of the engagement `doc_engagement`."""
+    return {
+        "op": "related",
+        "table": RECORDS["Document"][0],
+        "matches": [{"source": ref(document), "target": ref("doc_id")}],
+        "where": _equal("doc_engagement"),
+    }
+
+
 def _write(name: str, parameters: tuple[str, ...], body: Rule) -> dict[str, object]:
     return {
         "version": "umf.table-operation/0.1",
@@ -377,10 +395,13 @@ def _write(name: str, parameters: tuple[str, ...], body: Rule) -> dict[str, obje
     }
 
 
-def _add(name: str, record: str, owner_field: str = "") -> dict[str, object]:
-    """Insert one row. `owner_field` is the caller; every other field is a parameter."""
+def _add(
+    name: str, record: str, owner_field: str = "", *, expires: bool = False
+) -> dict[str, object]:
+    """Insert one row. `owner_field` is the caller; every other field is a parameter.
+    Without `expires`, a row that could end is added without an end."""
     table, every, _keys = RECORDS[record]
-    fields = tuple(f for f in every if f != EXPIRES)  # left empty
+    fields = tuple(f for f in every if expires or f != EXPIRES)
     mine = {"field": ref(owner_field), "value": {"kind": "currentPrincipal"}}
     return _write(
         name,
@@ -390,6 +411,23 @@ def _add(name: str, record: str, owner_field: str = "") -> dict[str, object]:
             "table": table,
             "values": [mine if f == owner_field else _set(f) for f in fields],
             "returning": [ref(f) for f in fields],
+        },
+    )
+
+
+def _remove(name: str, record: str) -> dict[str, object]:
+    """Delete the one row that has this key."""
+    table, fields, keys = RECORDS[record]
+    key = fields[:keys]
+    where = [_equal(field) for field in key]
+    return _write(
+        name,
+        key,
+        {
+            "kind": "delete",
+            "table": table,
+            "where": where[0] if len(where) == 1 else _all(*where),
+            "returning": [],
         },
     )
 
@@ -438,6 +476,38 @@ def _commands() -> list[dict[str, object]]:
         _add("add_document", "Document"),
         _add("add_document_reader", "DocumentAccess"),
         _add("add_entitlement", "Entitlement"),
+        # How access changes while Quoin runs, also as the batch role. See `access.py`.
+        _add("add_expiring_entitlement", "Entitlement", expires=True),
+        _remove("remove_entitlement", "Entitlement"),
+        _remove("remove_engagement_reader", "EngagementAccess"),
+        _remove("remove_document_reader", "DocumentAccess"),
+        _read(
+            "list_engagement_entitlements",
+            "Entitlement",
+            RECORDS["Entitlement"][1],
+            "doc_engagement",
+            among={
+                "op": "or",
+                "args": [
+                    _equals("ent_resource_id", _value("doc_engagement", None)),
+                    _equal("ent_resource_id", "*"),
+                    _in_engagement("ent_resource_id"),
+                ],
+            },
+        ),
+        _read(
+            "list_engagement_readers",
+            "EngagementAccess",
+            RECORDS["EngagementAccess"][1],
+            "ea_engagement",
+        ),
+        _read(
+            "list_document_readers",
+            "DocumentAccess",
+            RECORDS["DocumentAccess"][1],
+            "doc_engagement",
+            among=_in_engagement("da_document"),
+        ),
         _add("add_session", "Session", "ses_owner"),
         _add("add_subject", "Subject", "sub_owner"),
         _read("get_subject", "Subject", RECORDS["Subject"][1], "sub_id", one=True),

@@ -102,6 +102,11 @@ every engagement call is refused as unavailable rather than allowed.
 #### Backstop
 - **MAT-08**: Direct reads of documents must return only rows in the person's document-level
   access record, with engagement and document deny rows applied. (FR-14)
+- **MAT-09**: An administrator of an engagement must be able to add and remove a team, and to exclude
+  a person from the engagement or from one document and end that, while Quoin runs, each with an
+  optional end. Nobody else may. (FR-11, FR-14)
+- **MAT-10**: A person who gets access to the database after the install must read exactly what the
+  entitlement rows allow them from their first visit. (FR-14)
 
 ### Non-Functional Requirements
 
@@ -137,6 +142,12 @@ None yet.
 - Missing document id on a document tool: `resource_required`.
 - Provider raises: `entitlement_unavailable`, and no engagement table query runs.
 - A session locked to one engagement refuses a tool call on another.
+- A person who cannot see an engagement sees it, its documents and its search results once their team
+  is added, and nothing of it once the team is removed or, from the next visit, its time has ended.
+- A person excluded from an engagement does not see it, whichever of their teams is added afterwards.
+- A change of access by somebody without the role, or without a `manage` row for that engagement, is
+  refused and changes nothing. So is a change by an administrator about themselves, such as ending
+  their own exclusion from a document.
 
 ## Edge Cases and Error Handling
 

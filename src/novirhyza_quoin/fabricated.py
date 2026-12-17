@@ -120,7 +120,7 @@ class Loader:
             except Refused as error:
                 if error.code != "conflict":  # which says the row is there
                     raise
-        items = search.items(principals) if self._indexes else []
+        items = search.items() if self._indexes else []
         if items:
             await collection(context, search.COLLECTION).upsert(items)
         return {"records": len(written), "documents_indexed": len(items)}
