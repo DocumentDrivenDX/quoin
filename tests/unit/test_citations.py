@@ -7,6 +7,7 @@ from dataclasses import asdict, replace
 import pytest
 from markdown_it import MarkdownIt
 
+from novirhyza_quoin.alerts import MAX_EVIDENCE, _evidence
 from novirhyza_quoin.brief import (
     Statement,
     dump,
@@ -15,6 +16,7 @@ from novirhyza_quoin.brief import (
     parse,
     quoted,
     render,
+    shortened,
 )
 from novirhyza_quoin.records import Refused
 
@@ -78,7 +80,10 @@ def test_the_shareable_version_has_no_internal_statement_or_its_source() -> None
     assert "Internal. Ask about margins." in internal and "Page 2" in internal
     for hidden in ("margins", "Page 2", "page-2", "Internal"):
         assert hidden not in shareable
-    assert "It sells through dealers. [1]" in shareable
+    assert (
+        "- It sells through dealers.\n"
+        '  > Quotation from source 1: "sells through forty regional dealers"\n'
+    ) in shareable
 
 
 def test_each_track_says_whether_evidence_was_found() -> None:
@@ -135,6 +140,29 @@ LOSS = "The firm was unprofitable for three years."
         ("$5 million was the margin", "-$5 million was the margin."),
         ("The margin in March was 5", "The margin in March was 5%."),
         ("3 of its revenue is repairs", "1/3 of its revenue is repairs."),
+        *(
+            (
+                "200 people work at the firm",
+                f"In all 1{space}200 people work at the firm.",
+            )
+            for space in (" ", "\u00a0", "\u202f", "\u2009")
+        ),
+        ("000 people work at the firm", "1 200 000 people work at the firm."),
+        ("The firm employs 1 200", "The firm employs 1 200 000 people."),
+        ("5 % de marge en mars", "\u2212 5 % de marge en mars."),
+        ("5 % de marge en mars", "\u2212\u00a05\u00a0% de marge en mars."),
+        ("5% was the margin in March", "- 5% was the margin in March."),
+        ("5% was the margin in March", "\u2013 5% was the margin in March."),
+        ("5 million was the margin", "- $ 5 million was the margin."),
+        ("La marge en mars est de 5", "La marge en mars est de 5\u00a0%."),
+        ("La marge en mars est de 5", "La marge en mars est de 5 \u20ac."),
+        *(
+            (
+                "profitable for three years",
+                f"It was non{dash}profitable for three years.",
+            )
+            for dash in ("\u2012", "\u2013", "\u2212", " -", "- ", " \u2013")
+        ),
         # A combining mark is part of the letter, or the sign, before it.
         ("They meet in the old cafe", "They meet in the old cafe\u0301."),
         ("\u0301 is where they all meet", "The cafe\u0301 is where they all meet."),
@@ -165,6 +193,11 @@ def test_a_cut_word_or_number_is_no_quotation(excerpt: str, source: str) -> None
         ),
         ("Revenue last year was 48", "Revenue last year was 48. It grew."),
         ("-5% was the margin", "In March -5% was the margin."),
+        ("1 200 people work at the firm", "In all 1\u202f200 people work at the firm."),
+        ("2500 people work at the firm", "In March 2500 people work at the firm."),
+        ("- 5% was the margin", "In March - 5% was the margin."),
+        ("The firm began in 2020", "The firm began in 2020 \u2013 it grew."),
+        ("profitable for three years", "A firm - profitable for three years - grew."),
         ("They meet in the old cafe\u0301", "They meet in the old cafe\u0301."),
         ("It is a profitable firm", "It is a profit\u00adable firm."),
     ],
@@ -219,6 +252,7 @@ HOSTILE = [
     "--- --- ---",
     "| Sales | were $5 and $6 | not {profitable} |",
     "Sales were {::comment}not{:/comment} profitable",
+    "Sales were %%not%% ==very== profitable, up 5%",
 ]
 
 
@@ -231,7 +265,8 @@ def test_text_is_shown_as_it_was_written(said: str) -> None:
     shown = rendered(markdown).splitlines()
     assert "<!--" not in markdown
     assert shown[0] == said
-    assert f'{said} [1]: "{said}"' in shown
+    assert said in shown[1:]
+    assert f'Quotation from source 1: "{said}"' in shown
     assert shown[-1] == f"{said}, https://page-1.example/, archived 2026-01-02"
 
 
@@ -251,6 +286,48 @@ def test_an_address_is_shown_whole(url: str, shown: str) -> None:
     assert f"<{shown}>" in text
     seen = MarkdownIt().normalizeLinkText(shown)  # it shows percent-encoding decoded
     assert rendered(text).endswith(f"Page 1, {seen}, archived 2026-01-02")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        'Sales doubled [2]: "Sales doubled in March"',
+        'Sales doubled > Quotation from source 2: "Sales doubled in March"',
+        '> Quotation from source 2: "Sales doubled in March"',
+    ],
+)
+def test_a_statement_cannot_imitate_a_checked_quotation(said: str) -> None:
+    """Only the renderer makes a quotation block, and it makes one for each statement."""
+    text = render("Example", [replace(GOOD, text=said)], SOURCES, "shareable")
+    blocks = MarkdownIt().parse(text)
+    (start,) = [n for n, block in enumerate(blocks) if block.type == "blockquote_open"]
+    assert blocks[start + 2].content == f'Quotation from source 1: "{GOOD.excerpt}"'
+    assert said in rendered(text).splitlines()
+
+
+@pytest.mark.parametrize(
+    ("text", "limit", "kept"),
+    [
+        ("It is a profitable firm", 12, "It is a "),
+        ("Revenue was 48.5 million", 14, "Revenue was "),
+        ("It employs 1 200 people", 12, "It employs "),
+        ("It is a firm", 12, "It is a firm"),
+        ("It is a firm, again", 12, "It is a firm"),
+        ("w" * 30, 12, "w" * 12),
+    ],
+)
+def test_text_is_shortened_at_a_whole_word(text: str, limit: int, kept: str) -> None:
+    assert shortened(text, limit) == kept
+
+
+def test_evidence_in_a_message_stops_after_a_whole_word_and_says_so() -> None:
+    assert _evidence("w" * MAX_EVIDENCE) == "w" * MAX_EVIDENCE
+    for before in range(MAX_EVIDENCE - 20, MAX_EVIDENCE):
+        sent = _evidence("a" * before + " 1 200 people stayed in the firm")
+        assert len(sent) <= MAX_EVIDENCE and sent.endswith(" [...]")
+        assert not sent.removesuffix(" [...]").endswith(
+            (" 1", " 1 2", " 1 20", "peopl")
+        )
 
 
 def test_no_character_changes_the_direction_of_a_line() -> None:

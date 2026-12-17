@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -158,10 +159,13 @@ LOSS = Recorded(
 
 
 async def archived(
-    quoin: Quoin, monkeypatch: pytest.MonkeyPatch, name: str = "Example Industries"
+    quoin: Quoin,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str = "Example Industries",
+    text: str = LOSS.text,
 ) -> Research:
-    """A confirmed subject with the page above as its one source."""
-    monkeypatch.setattr(recorded, "PAGES", (*PAGES, LOSS))
+    """A confirmed subject with the page above, or one with this text, as its one source."""
+    monkeypatch.setattr(recorded, "PAGES", (*PAGES, replace(LOSS, text=text)))
     research = await Research.started(quoin, 0, name)
     kept = await research.change("fetch_page", track=TRACKS[0], url=LOSS.url)
     research.sources.append(str(kept["source_id"]))
@@ -169,17 +173,27 @@ async def archived(
 
 
 @pytest.mark.parametrize(
-    "excerpt",
+    ("excerpt", "text"),
     [
-        "profitable for three years",
-        "The firm was unprofitable for three year",
-        "200 people stayed. Sales were",
+        ("profitable for three years", LOSS.text),
+        ("The firm was unprofitable for three year", LOSS.text),
+        ("200 people stayed. Sales were", LOSS.text),
+        ("200 people work at the firm", "1 200 people work at the firm."),
+        ("200 people work at the firm", "1\u00a0200 people work at the firm."),
+        ("200 people work at the firm", "1\u202f200 people work at the firm."),
+        ("200 people work at the firm", "1\u2009200 people work at the firm."),
+        ("5 % de marge en mars", "\u2212 5 % de marge en mars."),
+        ("5% was the margin in March", "- 5% was the margin in March."),
+        ("profitable for three years", "It was non\u2013profitable for three years."),
+        ("profitable for three years", "It was non -profitable for three years."),
+        # The page is cut where its last number would lose a digit.
+        ("The margin in March was 48", f"{'a ' * 9_987}The margin in March was 480."),
     ],
 )
 async def test_a_quotation_that_cuts_a_word_or_number_is_never_rendered(
-    quoin: Quoin, monkeypatch: pytest.MonkeyPatch, excerpt: str
+    quoin: Quoin, monkeypatch: pytest.MonkeyPatch, excerpt: str, text: str
 ) -> None:
-    research = await archived(quoin, monkeypatch)
+    research = await archived(quoin, monkeypatch, text=text)
     cut = research.statement(excerpt=excerpt)
     await research.change("save_brief_draft", statements=[cut])
     checked = await research.read("verify_citations")
@@ -208,7 +222,8 @@ async def test_a_comment_in_a_page_hides_no_word_of_the_brief(
     assert "<!--" not in made
     shown = "&lt;!--not--&gt;"
     assert f"# Example {shown} Industries" in made
-    assert f'Sales were {shown} profitable [1]: "Sales were {shown} profitable' in made
+    assert f"- Sales were {shown} profitable\n" in made
+    assert f'  > Quotation from source 1: "Sales were {shown} profitable in' in made
     assert (
         f"1. Results {shown} audited, <https://{SITE}/results?a=%3C!--1--%3E>" in made
     )

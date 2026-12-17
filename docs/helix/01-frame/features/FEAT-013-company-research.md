@@ -189,10 +189,15 @@ Choices made on the local prototype, smaller than the text above or not stated t
   newest counts.
 - **An excerpt must match word for word**, apart from line breaks, spacing and invisible format
   characters, and be at least 20 characters. It may not cut a word or a number at either end:
-  "profitable" is not a quotation of "unprofitable" or "non-profitable", nor "5%" of "-5%". In a
+  "profitable" is not a quotation of "unprofitable" or "non-profitable", nor "5%" of "- 5%",
+  nor "200" of "1 200". Whole words do not stop an excerpt that starts after "not" or "minus", or
+  that ends before "million". In a
   script that writes no spaces between words, an excerpt therefore has to run from one punctuation
   mark to another. `render_brief` runs the check itself and refuses `citations_not_verified`. The
   topic watch (FEAT-014) checks its evidence with the same code.
+- **A checked quotation has a line of its own** under its statement, with the number of its source.
+  A statement is one line of escaped text, so it cannot imitate one, and the brief says that
+  statements were not checked.
 - **All text in the brief that Quoin did not write is escaped**: the company's name, statements,
   excerpts, titles and addresses. A Markdown reader shows it as it was written, so a comment or a
   tag in a page cannot hide a word. Characters that change the reading direction are left out. The

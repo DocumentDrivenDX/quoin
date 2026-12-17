@@ -107,38 +107,66 @@ def spaced(text: str) -> str:
     return " ".join(text.split())
 
 
-# A word or a number in the text that `_kinds` gives, one letter for each character. A number
-# takes its sign, currency and percent sign with it, because "5%" is not what "-5%" says, and a
-# hyphen joins what follows it, also when a line ended there: "non-profitable", "un- profitable".
+# A word or a number in the text that `_kinds` gives, one letter for each character.
 WHOLE = re.compile(
-    r"(?:[$-]{0,3}\.?(?=d))?[wd](?:[wd]|'(?=[wd])|- ?(?=[wd])|(?<=d)[.$](?=d))*(?:(?<=d)[$%]+)?"
+    r"""
+    # A number takes its sign and currency with it, also across a space: "5%" is not "- 5%".
+    (?: (?:[sn-][ ]?){0,2} (?:c[ ]?)? (?:[sn-][ ]?)? \.? (?=d) )?
+    [wd]
+    (?: [wd]
+      | '(?=[wd])
+      | [n-][ ]?(?=[wd])            # "non-profitable", and "un- profitable" where a line ended
+      | [ ][n-](?=w)                # "non -profitable"
+      | (?<=d)[.scn](?=d)           # "1,200", "48.5", "1/3"
+      | (?<=d)[ ](?=ddd(?!d))       # "1 200 000"
+    )*
+    (?: (?<=d) (?: [ ]?% | [ ]?c(?![ ]?d) | [sn] )+ )?   # "5 %", "5 \u20ac"
+    """,
+    re.VERBOSE,
 )
 KINDS = {
-    **dict.fromkeys("-\u2010\u2011\ufe63\uff0d", "-"),
+    **dict.fromkeys("-\u058a\u05be\u2010\u2011\ufe63\uff0d", "-"),
+    # Dashes that stand for a hyphen in a word, and for a minus or a range at a number.
+    **dict.fromkeys("\u2012\u2013\u2212", "n"),
     **dict.fromkeys("'\u2019\uff07", "'"),
     **dict.fromkeys(".,:/\u066b\u066c\uff0c\uff0e", "."),
     **dict.fromkeys("%\u2030\u066a\uff05", "%"),
-    "\u2013": "$",  # an en dash, which is a minus sign or a range when it meets a digit
-    " ": " ",
 }
+CATEGORIES = {"L": "w", "M": "w", "Pc": "w", "N": "d", "Sc": "c", "Sm": "s"}
 
 
-def _kinds(text: str) -> str:
-    """`w` for a letter, a combining mark or an underscore, `d` for a digit, `$` for a currency
-    or mathematical sign, the joining characters as `KINDS` has them, and `x` for the rest."""
-    found: list[str] = []
-    for character in text:
-        category = unicodedata.category(character)
-        if category[0] == "N":
-            kind = "d"
-        elif category[0] in "LM" or category == "Pc":
-            kind = "w"
-        elif category in {"Sc", "Sm"}:
-            kind = "$"
-        else:
-            kind = KINDS.get(character, "x")
-        found.append(kind)
-    return "".join(found)
+def _kind(character: str) -> str:
+    """`w` for a letter, a combining mark or an underscore, `d` for a digit, `c` for a currency
+    sign, `s` for a mathematical one, the joining characters as `KINDS` has them, and `x`."""
+    if character.isspace():
+        return " "
+    category = unicodedata.category(character)
+    return (
+        KINDS.get(character)
+        or CATEGORIES.get(category)
+        or CATEGORIES.get(category[0], "x")
+    )
+
+
+def _inside(text: str) -> set[int]:
+    """The places where a cut would divide a word or a number."""
+    kinds = "".join(map(_kind, text))
+    inside = {
+        place
+        for found in WHOLE.finditer(kinds)
+        for place in range(found.start() + 1, found.end())
+    }
+    # A combining mark belongs to the character before it, whatever that is.
+    return inside | {n for n, c in enumerate(text) if unicodedata.category(c)[0] == "M"}
+
+
+def shortened(text: str, limit: int) -> str:
+    """At most so many characters, without a part of a word or a number at the end. Text that
+    is one long word is cut inside it."""
+    if len(text) <= limit:
+        return text
+    inside = _inside(text[: limit + 100])
+    return text[: next((n for n in range(limit, 0, -1) if n not in inside), limit)]
 
 
 def _seen(text: str) -> str:
@@ -157,13 +185,7 @@ def quoted(excerpt: str, text: str) -> bool:
     start = text.find(excerpt) if excerpt else -1
     if start < 0:
         return False
-    inside = {
-        place
-        for found in WHOLE.finditer(_kinds(text))
-        for place in range(found.start() + 1, found.end())
-    }
-    # A combining mark belongs to the character before it, whatever that is.
-    inside |= {n for n, c in enumerate(text) if unicodedata.category(c)[0] == "M"}
+    inside = _inside(text)
     while start >= 0:
         if not inside & {start, start + len(excerpt)}:
             return True
@@ -190,8 +212,15 @@ def failures(
     return found
 
 
+CHECKED = (
+    "Each quotation on a line of its own was found word for word in its source. The statement "
+    "above it was not checked."
+)
 # What Markdown could act on inside a line, at the start of one, and in a bare web address.
-ACTIVE = re.compile(r"[\\`*_{}\[\]#~|$^]|^[-+]|:(?=//)|(?<=www)\.", re.IGNORECASE)
+ACTIVE = re.compile(
+    r"[\\`*_{}\[\]#~|$^]|^[-+]|:(?=//)|(?<=www)\.|%(?=%)|(?<=%)%|=(?==)|(?<==)=",
+    re.IGNORECASE,
+)
 LEADING_NUMBER = re.compile(r"^(\d{1,9})([.)])")
 ENTITIES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 # Control characters, and the ones that change the direction in which a line is read.
@@ -221,10 +250,12 @@ def render(
     version: str,
 ) -> str:
     """The brief as Markdown. The shareable version leaves out every internal statement, and
-    every source that only those cite. All text that Quoin did not write is escaped."""
+    every source that only those cite. All text that Quoin did not write is escaped. A checked
+    quotation has a line of its own, which a statement cannot imitate: it is one line."""
     shown = [s for s in statements if version == "internal" or not s.internal]
     cited = list(dict.fromkeys(s.source_id for s in shown))
     lines = [f"# {escaped(name)}", "", f"Company research brief, {version} version."]
+    lines += ["", CHECKED]
     for track, title in TRACKS.items():
         lines += ["", f"## {title}", ""]
         rows = [s for s in shown if s.track == track]
@@ -240,7 +271,8 @@ def render(
             label += "Hypothesis. " if row.hypothesis else ""
             number = cited.index(row.source_id) + 1
             said, excerpt = escaped(row.text), escaped(row.excerpt)
-            lines.append(f'- {label}{said} [{number}]: "{excerpt}"')
+            lines.append(f"- {label}{said}")
+            lines.append(f'  > Quotation from source {number}: "{excerpt}"')
     lines += ["", "## Sources", ""]
     for number, source in enumerate(cited, 1):
         row = sources[source]
