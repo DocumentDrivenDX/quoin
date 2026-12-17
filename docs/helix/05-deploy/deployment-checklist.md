@@ -136,7 +136,7 @@ changed, and then deleted everything. It had one real person and an invented sec
 
 | Found | What it means | State |
 |---|---|---|
-| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checked the session's engagement at every gate, and each check ran `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | Changed in batten, and in the pin since: an allowed answer is used again for less than one second inside a running turn and during one read of its result. On the local imitation of Lakebase one short turn with one tool call wrote 46 `locate_engagement` rows, where it wrote 152 before. The time on a workspace has not been measured again |
+| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checked the session's engagement at every gate, and each check ran `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | Changed in batten, and in the pin since: an allowed answer is used again for less than one second inside a running turn and during one read of its result. On the local imitation of Lakebase one short turn with one tool call wrote about 45 `locate_engagement` rows, where it wrote 152 before. The time on a workspace has not been measured again |
 | A database command in a child process cannot sign in | The runbook's recipe was wrong | Corrected |
 | Nobody can be added to the tables after the install | The second person must be known before step 3 | In the runbook |
 

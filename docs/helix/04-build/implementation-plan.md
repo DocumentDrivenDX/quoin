@@ -296,10 +296,10 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. Since
    batten PR 112 the frames for its tool calls, refusals and state changes carry that too.
-5. **Evaluation cases that need an engagement.** `run_cases` creates the session itself and gives
-   `setup` no session id, so a case cannot choose an engagement first. It also has no check for a
-   refused tool, for text a reply must not contain, or for a citation. Those cases are ordinary
-   tests in `tests/agent` until it has.
+5. **Evaluation cases that need an engagement.** `run_cases` gave a case no way to choose an
+   engagement, and had no check for a refused tool or for text a reply must not contain. Since batten
+   PR 120 it has all three (`held`, `refused`, `reply_not_contains`). It has no check for a
+   citation. Those cases are still ordinary tests in `tests/agent`, and can move later.
 6. **An agent store on the local host.** The deployed host provisions Tether's store and recovers
    interrupted turns. The local host did neither, so `host.py` calls batten's public
    `provision_agent_store`, `agent_store` and Tether's `recover_owner` on a database of its own in
