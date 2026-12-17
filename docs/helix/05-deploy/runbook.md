@@ -214,8 +214,10 @@ possible until the accepted lists below are changed.
 3. Install `umf-migration-runtime` 0.10.21 from UMF's GitHub release `umf-v0.10.21` where the next command
    runs. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
 
-**Everyone must be known now.** Nobody can be added to the tables after this install until batten has a way
-to do it, so wait for the second person's address and user id.
+**Everyone must be known now.** The first deployment has two named people, fixed by this install. Nobody
+can be added to the tables after it, so wait for the second person's address and user id. Admission by
+group **waits** for batten SD-022 and the UMF shared-role change
+([FR-19](../01-frame/prd.md#subsystem-identity-personas-and-authorization)).
 
 **The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
 can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
@@ -539,7 +541,8 @@ own records are there.
 | Operation | When | How | Verify |
 |---|---|---|---|
 | Upgrade the tables | A release changes the model | Step 5 with `--expected-head <recorded head>` in place of `--install` and its config | It prints a new head; record it. **Waits** for batten PR 161: `tables-prepare` builds only a first install |
-| Add or remove a person | The team changes | New `identities.json`, then steps 3 and 6. A new person must also be installed in the database, or their calls are `unavailable`. How that is done after the first install **waits** for batten | The person can, or can no longer, sign in |
+| Remove a person | They may no longer use Quoin | Take them out of `identities.json`, then steps 3 and 6. They stay in the tables' list of people, so the check in step 5 then names them | They can no longer sign in |
+| Add a person | **(waits)** | Not possible after the install. Someone added only to `identities.json` can sign in, but every call that uses a table is `unavailable`. It waits for the same work as admission by group ([step 5](#5-install-the-tables)) | |
 | Renew approvals | Before 90 days | `permissions list`, then step 7 | None pending |
 | Withdraw a permission | It is no longer wanted | `permissions revoke <id> --as user:<email> --reason "..."` | The next call that needs it is refused |
 | Look at the audit record's size | Monthly | Count the rows of `batten_store.audit_events` | Batten removes none |

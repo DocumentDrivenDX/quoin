@@ -199,7 +199,8 @@ CONTRACT-035 (resource entitlements).
 
 | Need | ROADMAP item |
 |---|---|
-| Group admission with a default role | "Production identity" |
+| Group admission with a default role (FR-19) | "Production identity"; batten SD-022, proposed. It also waits for the UMF shared-role change: roles own the tables, and a person is known by a signed identity |
+| People added after the tables are installed | "People added after a table install" |
 | Readiness report and probes; an observations exporter | "Readiness and observations (CONTRACT-001)" follow-up |
 | A person's token held for a whole streamed turn | "Credential hold (CONTRACT-017)" follow-up |
 | `embedded` host profile | "Generic host profiles" (CONTRACT-004) |
