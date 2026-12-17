@@ -179,8 +179,8 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 6 | Facts and attributes that read as the session's person | PR 131 | In the pin | QA |
 | 7 | Jobs on a release with its own operations, with the application's bindings and more than 30 seconds | PR 124, PR 126, PR 133 | In the pin | Watch |
 | 8 | A setting for how many entries one agent turn may have in the store | PR 142 | In the pin: 2,000 by default. `limits.py` still asks for 1,000 | Research |
-| 9 | Whether another person is still admitted | PR 144, PR 160 | Open | Watch. Not QA: it has no scheduled run |
-| 10 | Table upgrades on Databricks | PR 161, for the upgrade files | Open | The second release. Not the first: it installs |
+| 9 | Whether another person is still admitted | PR 144, PR 160 | Merged, not in the pin | Watch. Not QA: it has no scheduled run |
+| 10 | Table upgrades on Databricks | PR 161, for the upgrade files | Merged, not in the pin. Waits for a pin bump | The second release. Not the first: it installs |
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
 | 12 | Admission by group (FR-19), and people added after the install | SD-022, proposed in PR 155 | Not built | Not the first deployment: its two people are fixed at install |
 

@@ -166,7 +166,8 @@ only declarations and data.
      corrects the other.
    - `refresh_access` does the same for the caller alone, in every engagement. The page calls it
      each time it lists the engagements. It is how a person who gets a database role after the install
-     gets their first access records (batten SD-031, proposed).
+     gets their first access records. In a deployment that cannot happen until the work that FR-19
+     waits for is done.
    - **An end is not an event.** At the end of a row batten decides by it at the next call. The access
      records follow at the next `change_access` on that engagement, or the next `refresh_access` of
      that person. Until then, after an allow row has ended, the person can still see the engagement's
