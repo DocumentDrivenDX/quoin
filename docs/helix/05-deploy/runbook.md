@@ -558,12 +558,13 @@ curl -sS "$APP/api/operations/change_access" -H @- -H "origin: $APP" \
 ```
 
 Leave out `document_id` for the whole engagement and `expires_at` for no end. `"change": "remove"` ends
-an exclusion.
+an exclusion. Excluding another administrator from the whole engagement also ends their right to manage it.
 
 - `succeeded` means that it is in force. `"subject_known": false` means that Quoin has no such person:
   check the spelling.
 - After `uncertain` or `unavailable`, send the same call with the same key again.
-- `own_access`: it would close the engagement to you, and you could not undo it. Somebody else must do it.
+- `own_access`: it is about you, or it would close the engagement to you. Somebody else must do it.
+- `key_reused`: this key already belongs to another change. Make a new one.
 - `team_not_known`: a deployment cannot list a group's members yet, so `"team"` in place of `"person"`
   works only on the local host.
 - No operation writes a `manage` row. The fabricated loader gives them to the person installed as

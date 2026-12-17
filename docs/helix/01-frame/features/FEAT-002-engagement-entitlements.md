@@ -146,7 +146,8 @@ None yet.
   is added, and nothing of it once the team is removed or, from the next visit, its time has ended.
 - A person excluded from an engagement does not see it, whichever of their teams is added afterwards.
 - A change of access by somebody without the role, or without a `manage` row for that engagement, is
-  refused and changes nothing.
+  refused and changes nothing. So is a change by an administrator about themselves, such as ending
+  their own exclusion from a document.
 
 ## Edge Cases and Error Handling
 

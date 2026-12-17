@@ -113,8 +113,12 @@ only declarations and data.
    documents). Either may have an end. Adding one that is there replaces its end. It writes no
    `manage` row, so nobody can make themselves or somebody else an administrator with it; the first
    `manage` row of an engagement comes from whoever installs or loads the records. It refuses a
-   change after which the caller could not read the engagement (`own_access`), because they could not
-   undo it: batten finds an engagement as the caller. It refuses a team whose members the host does
+   change about the caller (`own_access`). Batten checks `manage` on the engagement and not on its
+   documents, so an administrator excluded from one document could otherwise let themselves back in.
+   It also refuses to remove a team when the caller could then not read the engagement, because they
+   could not undo it: batten finds an engagement as the caller. An administrator **can** exclude
+   another administrator. An exclusion from the whole engagement is from every action, so it takes
+   `manage` away from that person too, until somebody else ends it. It refuses a team whose members the host does
    not know (`team_not_known`). An exclusion of somebody Quoin has not seen is accepted, and the
    answer says so (`subject_known`).
 4. **Refusals by surface** (CONTRACT-035 error semantics and Tether binding):
@@ -167,7 +171,13 @@ only declarations and data.
      records follow at the next `change_access` on that engagement, or the next `refresh_access` of
      that person. Until then, after an allow row has ended, the person can still see the engagement's
      title in their list, and a read that went around batten's check would still find its documents.
-     After an exclusion has ended, they still see nothing.
+     After an exclusion has ended, they still see nothing. **So access records alone never decide.**
+     Every operation on an engagement or a document, also a future one, must declare it as its
+     `resource`, or a person whose access has ended still passes.
+
+   Known limits of `refresh_access`: it runs four batch queries for each engagement each time the page
+   lists them; it refuses with `too_many_rows` above 1,000 engagements; and for a person with two
+   database roles it writes the records of the first one only.
 
    Both write as the batch role and read other people's rows as it. Nothing read that way goes back to
    a person, except how many people can read the engagement and whether the named one is known.

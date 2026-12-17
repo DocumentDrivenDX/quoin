@@ -272,6 +272,50 @@ async def test_only_an_administrator_of_the_engagement_changes_access(
         assert answer == {"error": {"code": "DENIED"}}
 
 
+async def test_an_administrator_does_not_change_their_own_exclusion(
+    quoin: Quoin,
+) -> None:
+    """Batten lets them through: the exclusion is on a document, and they manage the engagement."""
+    out = {"person": "lead", "document_id": COSTS}
+    await batch(
+        quoin,
+        "add_entitlement",
+        ent_id="ent-lead-exclusion",
+        ent_subject_kind="person",
+        ent_subject="lead",
+        ent_action="*",
+        ent_resource_kind="document",
+        ent_resource_id=COSTS,
+        ent_effect="deny",
+    )
+    await quoin.change("lead", REFRESH)
+    ends = (datetime.now(UTC) + timedelta(seconds=1)).isoformat()
+    for inputs in (
+        {**out, "change": "remove"},
+        {**out, "change": "add", "expires_at": ends},  # which would end it soon
+        {**out, "change": "remove", "person": " lead "},
+    ):
+        refused = await quoin.change("lead", CHANGE, engagement_id=HARBOR, **inputs)
+        assert (refused.status, refused.code) == ("precondition_failed", "own_access")
+    # Nor does a team bring the document back.
+    await changed(quoin, change="add", engagement_id=HARBOR, team="meadow_team")
+    read = await quoin.call("lead", "read_document", document_id=COSTS)
+    assert (read.status, read.code) == ("denied", "not_entitled")
+    assert await reads(quoin, "lead") == {**READS["lead"], HARBOR: {PLAN}}
+
+
+async def test_a_key_used_for_another_change_is_refused(quoin: Quoin) -> None:
+    key = uuid.uuid4().hex
+    ends = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    out = {"engagement_id": HARBOR, "change": "add", "expires_at": ends}
+    for _ in range(2):
+        first = await quoin.call("lead", CHANGE, key, **out, person="analyst")
+        assert first.status == "succeeded"
+    other = await quoin.call("lead", CHANGE, key, **out, person="reviewer")
+    assert (other.status, other.code) == ("precondition_failed", "key_reused")
+    assert await everyone(quoin) == {**READS, "analyst": {}}
+
+
 async def test_what_cannot_be_right_is_refused_and_nothing_changes(
     quoin: Quoin,
 ) -> None:
@@ -282,6 +326,7 @@ async def test_what_cannot_be_right_is_refused_and_nothing_changes(
         ("invalid", "team_or_person", {"change": "add"}),
         ("invalid", "team_or_person", {**analyst, "team": "harbor_team"}),
         ("invalid", "invalid", {"change": "put", "person": "analyst"}),
+        ("invalid", "invalid", {"change": "add", "person": "*"}),
         ("invalid", "invalid", {**analyst, "effect": "allow"}),
         ("invalid", "invalid", {**analyst, "expires_at": "soon"}),
         ("invalid", "expires_at_not_ahead", {**analyst, "expires_at": past}),
@@ -367,16 +412,16 @@ async def test_two_changes_at_once_leave_the_exclusion_in_force(
 
 async def test_the_audit_says_who_changed_what(quoin: Quoin) -> None:
     await changed(quoin, change="add", engagement_id=MEADOW, team="harbor_team")
-    await changed(
-        quoin, change="add", engagement_id=HARBOR, person="analyst", document_id=PLAN
-    )
+    ends = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    out = {"person": "analyst", "document_id": PLAN, "expires_at": ends}
+    await changed(quoin, change="add", engagement_id=HARBOR, **out)
     frames = [f for f in quoin.recorded().splitlines() if CHANGE in f]
     assert any(
         all(part in frame for part in ('"lead"', '"team":"harbor_team"', MEADOW))
         for frame in frames
     )
     assert any(
-        all(part in frame for part in ('"person":"analyst"', PLAN, HARBOR))
+        all(part in frame for part in ('"person":"analyst"', PLAN, HARBOR, ends))
         for frame in frames
     )
     recorded = quoin.recorded()

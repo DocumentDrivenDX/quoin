@@ -41,6 +41,7 @@ CHANGE = Operation(
         ("change", "change"),
         ("team", "team"),
         ("person", "person"),
+        ("expires_at", "expires_at"),
     ),
     resource=Resource("engagement", "engagement_id", "manage"),
 )
@@ -132,6 +133,8 @@ def _requested(call: OperationCall) -> tuple[str, _Change]:
     adds = choice(change, ("add", "remove")) == "add"
     if (team is None) == (person is None):
         raise Refused("invalid", "team_or_person")
+    if person == "*":  # rows have a `*` for any record, and none for any person
+        raise Refused("invalid", "invalid")
     if (document is not None and person is None) or (ends is not None and not adds):
         raise Refused("invalid", "invalid")  # a team is for a whole engagement
     return engagement, _Change(
@@ -179,6 +182,16 @@ def _live(rows: Iterable[Row]) -> list[Entitlement]:
     ]
 
 
+def _same(row: Row, new: Row) -> bool:
+    """Whether a row in the tables is the one this call adds. They write a time their own way."""
+
+    def plain(one: Row) -> dict[str, object]:
+        end = one.get(EXPIRES)
+        return {**one, EXPIRES: datetime.fromisoformat(end) if end else None}
+
+    return plain(row) == plain(new)
+
+
 def _whole(page: Page) -> Sequence[Row]:
     """Part of the rows could leave an exclusion out, so part of them is no answer."""
     if page.more:
@@ -221,11 +234,19 @@ class AccessHooks:
         self, call: OperationCall, records: BatchRecords
     ) -> dict[str, object]:
         engagement, change = _requested(call)
+        if (change.subject_kind, change.subject) == ("person", call.actor.subject):
+            # Batten asks for `manage` on the engagement and does not look at its documents, so
+            # an administrator kept from one document could otherwise let themselves back in.
+            raise Refused("precondition_failed", "own_access")
         found = await self._find(call, records, engagement)
         kind, about = change.record
         if kind == "document" and about not in found.documents:
             raise Refused("not_found", "not_found")
         new = change.row(call.key or "")
+        if change.adds and any(
+            row["ent_id"] == new["ent_id"] and not _same(row, new) for row in found.rows
+        ):
+            raise Refused("precondition_failed", "key_reused")
         kept = [row for row in found.rows if not change.replaces(row)]
         self._check(call, engagement, [*kept, new] if change.adds else kept)
         if change.adds:
