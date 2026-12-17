@@ -6,14 +6,21 @@ import hashlib
 import json
 import zipfile
 from pathlib import Path
-from typing import cast
 
 import pytest
 import yaml
 from batten.contracts import Resource
 from batten.notify.memory import Outbox
 
-from novirhyza_quoin import app, collect, databricks, fabricated, release, workflows
+from novirhyza_quoin import (
+    access,
+    app,
+    collect,
+    databricks,
+    fabricated,
+    release,
+    workflows,
+)
 from novirhyza_quoin.demo import DemoModel
 from novirhyza_quoin.host import demo_binding
 from novirhyza_quoin.model import DATABASE, NATIVE_PEOPLE, deployed
@@ -73,7 +80,11 @@ def test_people_and_scheduled_runs_share_no_operation(tmp_path: Path) -> None:
     assert scheduled == {o.id for o in collect.OPERATIONS}
     assert scheduled == {o["id"] for o in manifest["operations"] if o.get("job")}
     people = [o for o in manifest["operations"] if o["id"] not in scheduled]
-    assert all(o["roles"] == [release.MEMBER] for o in people)
+    administered = {o["id"] for o in people if o["roles"] == [release.ACCESS_ADMIN]}
+    assert administered == {access.CHANGE.id}
+    assert all(
+        o["roles"] == [release.MEMBER] for o in people if o["id"] not in administered
+    )
 
 
 @pytest.mark.parametrize("name", EVERY)
@@ -96,7 +107,8 @@ def test_only_a_test_release_can_load_the_fabricated_records(tmp_path: Path) -> 
     release.write(tmp_path / "real", ["engagement-qa"])
     manifest, declared = read(tmp_path / "real")
     assert load not in {o["id"] for o in manifest["operations"]}
-    assert load not in declared["hooks"] and "batch_tables" not in declared
+    assert load not in declared["hooks"]
+    assert declared["batch_tables"] == access.merged(access.BATCH_TABLES)
     assert load not in databricks.declared(tmp_path / "real/quoin.bab")
 
     release.write(tmp_path / "test", EVERY, MAIL, loads=True)
@@ -104,8 +116,9 @@ def test_only_a_test_release_can_load_the_fabricated_records(tmp_path: Path) -> 
     (found,) = [o for o in manifest["operations"] if o["id"] == load]
     assert found["roles"] == [release.LOADER] and found["mutation"]
     assert load in declared["hooks"]
-    scheduled = cast("list[str]", collect.BATCH_TABLES["writes"])
-    assert declared["batch_tables"]["writes"] == [*scheduled, *fabricated.WRITES]
+    assert declared["batch_tables"] == access.merged(
+        access.BATCH_TABLES, collect.BATCH_TABLES, {"writes": fabricated.WRITES}
+    )
     assert load in databricks.declared(tmp_path / "test/quoin.bab")
     with pytest.raises(ValueError, match="engagement-qa"):
         release.write(tmp_path / "new", ["company-research"], loads=True)
@@ -128,7 +141,15 @@ def test_a_release_can_leave_the_document_search_out(tmp_path: Path) -> None:
         100_000,
         operations=databricks.declared(tmp_path / "quoin.bab"),
     )
-    assert set(bound.hooks) == set(declared["hooks"]) == {fabricated.OPERATION.id}
+    assert (
+        set(bound.hooks)
+        == set(declared["hooks"])
+        == {
+            fabricated.OPERATION.id,
+            access.CHANGE.id,
+            access.REFRESH.id,
+        }
+    )
 
 
 def test_the_same_release_gives_the_same_bytes(tmp_path: Path) -> None:
@@ -179,7 +200,7 @@ def test_example_people_stand_in_for_the_fabricated_ones() -> None:
     found = json.loads((DEPLOY / "identities.example.json").read_text())
     roster = {one["principal"] for one in found["identityBindings"]}
     roles = {role["role"]: role["principals"] for role in found["roles"]}
-    assert set(roles) == {release.MEMBER, release.LOADER}
+    assert set(roles) == {release.MEMBER, release.LOADER, release.ACCESS_ADMIN}
     assert set(roles[release.MEMBER]) == roster
     assert len(roles[release.LOADER]) == 1
 

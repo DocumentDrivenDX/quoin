@@ -34,7 +34,7 @@ OPERATIONS = (
 )
 # The table commands a run uses as the application's batch role. People use `get_watch`,
 # `get_finding`, `get_item` and `list_alerts` too, each under their own row rules.
-BATCH_TABLES: dict[str, object] = {
+BATCH_TABLES: dict[str, list[str]] = {
     "writes": ["add_run", "add_coverage", "add_item", "add_finding", *alerts.WRITES],
     "reads": [
         "list_running_watches",

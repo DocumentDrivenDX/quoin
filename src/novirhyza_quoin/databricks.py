@@ -36,6 +36,7 @@ from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import about, fabricated, search, sessions, workflows
+from .access import CHANGE, REFRESH, AccessHooks
 from .app import QuoinOperations
 from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
 
@@ -64,7 +65,7 @@ def bindings(
     endpoint: str,
     tokens: int,
     *,
-    operations: frozenset[str] = frozenset(search.HOOKS),
+    operations: frozenset[str] = frozenset({*search.HOOKS, CHANGE.id, REFRESH.id}),
     transport: Any = None,
 ) -> DatabricksBindings:
     """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
@@ -72,11 +73,12 @@ def bindings(
     are the release's: batten wants exactly the hooks that it declares."""
     searches = operations >= set(search.HOOKS)
     loader = fabricated.Loader(indexes=searches)
+    access = AccessHooks()  # it knows no team: a host cannot list a group's members yet
     version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
-    hooks = {**search.HOOKS, **loader.hooks()}
+    hooks = {**search.HOOKS, **access.hooks(), **loader.hooks()}
 
     def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
-        loader.people = people
+        loader.people = access.people = people
         return QuoinOperations(tables)
 
     assistant = serving_alias(

@@ -30,6 +30,7 @@ from typing import Any, cast
 from batten.contracts import Operation
 
 from . import (
+    access,
     alerts,
     collect,
     fabricated,
@@ -55,6 +56,7 @@ MEMBER = (
 # The role of the identity that scheduled runs have. The manifest marks their operations as jobs,
 # and batten still wants that identity to hold one of their roles.
 RUNNERS = "watch_runner"
+ACCESS_ADMIN = "access_admin"  # who may change access, where a `manage` row names them
 LOADER = "loader"  # who may load the fabricated records, in a release that can
 MODEL_FILE = "application.umf.json"
 # The page's own setting for the local host, where a person is chosen from a list.
@@ -75,6 +77,7 @@ class Workflow:
     stores: tuple[str, ...] = ()
     scheduled: tuple[Operation, ...] = ()
     jobs: Mapping[str, object] = field(default_factory=dict)
+    administered: tuple[Operation, ...] = ()
 
 
 WEB = {"connections": public_web.SETTINGS}
@@ -83,10 +86,11 @@ WORKFLOWS = {
     for part in (
         Workflow(
             ENGAGEMENT_QA,
-            operations.OPERATIONS,
-            tuple(search.HOOKS),
-            {"vector_search": search.SETTINGS},
+            (*operations.OPERATIONS, access.REFRESH),
+            (*search.HOOKS, *access.AccessHooks().hooks()),
+            {"vector_search": search.SETTINGS, "batch_tables": access.BATCH_TABLES},
             ("vector",),
+            administered=(access.CHANGE,),
         ),
         Workflow(RESEARCH, research.OPERATIONS, tuple(WebHooks().hooks()), WEB),
         Workflow(
@@ -167,6 +171,7 @@ def manifest(
     declared: list[dict[str, object]] = []
     for part in parts:
         declared += _declared(part.operations, MEMBER)
+        declared += _declared(part.administered, ACCESS_ADMIN)
         declared += _declared(part.scheduled, RUNNERS, job=True)
     if loads:
         declared += _declared((fabricated.OPERATION,), LOADER)
@@ -197,13 +202,18 @@ def capabilities(
         raise ValueError("a mail channel goes with topic-watch, and only with it")
     settings = {name: value for part in parts for name, value in part.settings.items()}
     hooks = [hook for part in parts for hook in part.hooks]
+    batch = [
+        cast("Mapping[str, list[str]]", part.settings["batch_tables"])
+        for part in parts
+        if "batch_tables" in part.settings
+    ]
     if loads:
         if ENGAGEMENT_QA["id"] not in {part.agent["id"] for part in parts}:
             raise ValueError("the fabricated records are for engagement-qa")
         hooks.append(fabricated.OPERATION.id)
-        batch = cast("Mapping[str, list[str]]", settings.get("batch_tables", {}))
-        writes = [*batch.get("writes", []), *fabricated.WRITES]
-        settings["batch_tables"] = {**batch, "writes": writes}
+        batch.append({"writes": list(fabricated.WRITES)})
+    if batch:  # two parts may each have some
+        settings["batch_tables"] = access.merged(*batch)
     return {
         "hooks": hooks,
         **settings,

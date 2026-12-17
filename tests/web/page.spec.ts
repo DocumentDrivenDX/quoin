@@ -54,6 +54,15 @@ test('a search shows what was looked for', async ({page, host}) => {
   await expect(answers(page)).toHaveText([COSTS]);
 });
 
+test('a first visit lists the engagements once the access rows are there', async ({page, host}) => {
+  let listed = 0;
+  await page.route('**/operations/list_engagements', route => listed++ ? route.continue() : route.fulfill({json: {status: 'succeeded', invocation: '', result: {engagements: [], more: false}}}));
+  await page.route('**/operations/refresh_access', route => route.fulfill({json: {status: 'succeeded', invocation: '', result: {changed: true}}}));
+  await signIn(page, host, 'analyst');
+  await expect(page.locator('#engagements button')).toHaveText(['Harbor warehouse review']);
+  expect(listed).toBe(2);
+});
+
 test('people see only their own engagements', async ({page, host}) => {
   await signIn(page, host, 'analyst');
   await expect(page.locator('#engagements button')).toHaveText(['Harbor warehouse review']);

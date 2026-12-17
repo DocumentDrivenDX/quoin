@@ -100,8 +100,8 @@ runs in CI.
   - `Entitlement`: allow and deny rows in the shape batten CONTRACT-035 reads. They replace separate
     grant and exclusion records (ADR-006 decision 3). Nobody reads them through the host.
   - `EngagementAccess` and `DocumentAccess`: one row per resource and person who may read it,
-    computed from the entitlement rows (`policy.py`) and seeded at install. `Engagement` and
-    `Document` are read through a `related` rule on them.
+    computed from the entitlement rows (`policy.py`), seeded at install and recomputed when the
+    entitlement rows change (`access.py`). `Engagement` and `Document` are read through a `related` rule on them.
   - `Session`: the agent session id, its owner and its engagement. The row rules let the owner
     add it once, only for an engagement they may read, and let nobody change it.
   - People are the local host's fixtures. A `Person` record waits for personas (FEAT-003).
@@ -256,7 +256,8 @@ State on 2026-12-15. `pyproject.toml` names the batten commit this runs on.
 | Audit export | Checked (`tests/agent/test_export.py`): batten's OTLP copy carries the engagement, workflow and version of each model call, and no document text. Tool and refusal frames wait for batten gap 4 |
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
-| Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install, as the access records are (batten gap 3) |
+| Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install and says nothing about readers, so a change of access does not touch it |
+| Access that changes while Quoin runs | Built (`access.py`, `tests/engagements/test_change_access.py`): an administrator adds or removes a team or an exclusion, with an optional end, and the access records are recomputed before the answer. A person's own are recomputed when they open the page. Not built: a page for the administrator, and any use of a team in a deployment, because the host cannot list a group's members yet |
 | Typed entitlement refusals and the engagement lock | Built (`operations.py`, `sessions.py`, `tests/agent`) |
 
 Company research (FEAT-013), on the same local host with fabricated public pages. It reads public
@@ -288,11 +289,13 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    starts each session about one engagement (`sessions.py`), and batten refuses a call about another
    one (MAT-07, `tests/agent`). A session that a client starts on batten's own route holds nothing
    and is offered no document tool.
-3. **Access records written at run time.** The table hosts register no batch subject, so an
-   application cannot recompute its access records while it runs. The prototype seeds them at
-   install. Batten PRs 114 and 128 let a hook run listed table commands as the application's
-   batch role. Scheduled runs now use that (`collect.py`), and their identity has no database role
-   and no row rule of its own. Writing access records at run time is not built in Quoin.
+3. **Access records written at run time.** Closed by batten PRs 114 and 128, which let a hook run
+   listed table commands as the application's batch role. Scheduled runs use that (`collect.py`), and
+   their identity has no database role and no row rule of its own. So do `change_access` and
+   `refresh_access` (`access.py`, ADR-006 decision 5), which recompute the access records when an
+   entitlement row changes and when a person opens the page. What is still open is who is on a team:
+   the local host has a list, and a deployment has none until batten's directory can say. There
+   `change_access` refuses a team (`team_not_known`), and exclusions work.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. Since
    batten PR 112 the frames for its tool calls, refusals and state changes carry that too.

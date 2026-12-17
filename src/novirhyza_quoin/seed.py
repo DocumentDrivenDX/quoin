@@ -15,6 +15,8 @@ PEOPLE = {
     "reviewer": "Reviewer",
     "guest": "Guest",
 }
+# Who may change access at all. Each engagement also wants a `manage` row for them.
+ADMINISTRATORS = ("lead",)
 GROUPS = {
     "harbor_team": ["lead", "analyst", "reviewer"],
     "meadow_team": ["lead", "analyst"],
@@ -77,6 +79,25 @@ ENTITLEMENTS = (
         "group",
         "meadow_team",
         "read",
+        "engagement",
+        "eng-meadow",
+        "allow",
+    ),
+    # The lead may change who reads each engagement (`access.py`). No team may.
+    Entitlement(
+        "ent-harbor-manager",
+        "person",
+        "lead",
+        "manage",
+        "engagement",
+        "eng-harbor",
+        "allow",
+    ),
+    Entitlement(
+        "ent-meadow-manager",
+        "person",
+        "lead",
+        "manage",
         "engagement",
         "eng-meadow",
         "allow",
