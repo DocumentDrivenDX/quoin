@@ -131,7 +131,8 @@ None yet.
   the same as an absent id.
 - Engagement A has documents D1 and D2 and a team member has a deny row on D1 only: a direct
   read returns D2 and hides D1.
-- The held engagement loses its allow row mid-session: the next action is refused Tether
+- The held engagement loses its allow row mid-session: a new turn and a tool call are refused at
+  once, and a running turn at its first gate one second or more later. The refusal is Tether
   `policy_denied` (or `x.batten.denied` if the revocation is first seen at dispatch), and the
   audit frame carries `not_entitled`.
 - Missing document id on a document tool: `resource_required`.

@@ -136,7 +136,7 @@ changed, and then deleted everything. It had one real person and an invented sec
 
 | Found | What it means | State |
 |---|---|---|
-| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checks the session's engagement at every gate, and each check runs `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | For batten. It does not stop the first deployment |
+| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checked the session's engagement at every gate, and each check ran `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | Changed in batten, and in the pin since: an allowed answer is used again for less than one second inside a running turn and during one read of its result. On the local imitation of Lakebase one short turn with one tool call wrote 46 `locate_engagement` rows, where it wrote 152 before. The time on a workspace has not been measured again |
 | A database command in a child process cannot sign in | The runbook's recipe was wrong | Corrected |
 | Nobody can be added to the tables after the install | The second person must be known before step 3 | In the runbook |
 
@@ -157,7 +157,8 @@ PR 146). Checked for every operation of the three workflows:
 
 A unit test fails when a tool is added that is tied to nothing. Quoin's own route starts each session
 about one engagement with batten's `start_session`, and batten refuses a call about another one as
-`outside_scope`. It also stops the session when the person loses that engagement. The audit record's
+`outside_scope`. It also stops the session when the person loses that engagement: a new turn and a
+tool call at once, and a running turn at its first gate one second or more later. The audit record's
 `engagement` attribute comes from a row that a person can add to a session of their own, so it can name
 an engagement the session was not started about. That opens no document; see the known limit in
 [ADR-006](../02-design/adr/ADR-006-engagement-entitlements-and-access-table.md).
@@ -182,6 +183,7 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 9 | Whether another person is still admitted | PR 144, PR 160 | Open | Watch. Not QA: it has no scheduled run |
 | 10 | Table upgrades on Databricks, and people added after the first install | PR 161, for the upgrade files | Open | The second release. Not the first: it installs |
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
+| 12 | An allowed answer about the session's engagement used again for less than one second in a running turn | PR 169, PR 171 | In the pin. Not run on a workspace | QA: a question takes less time |
 
 ### UMF, Tether and the platform
 

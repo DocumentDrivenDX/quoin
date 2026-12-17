@@ -116,7 +116,7 @@ only declarations and data.
    | Agent dispatch | resolved engagement differs from the held engagement | `x.batten.denied` (audit `outside_scope`) |
    | Agent dispatch | held engagement still entitled, but the document is hidden from the caller (a `read` deny row, or no allow reaches it) | `x.batten.denied` (audit `not_entitled`); the session goes on |
    | Agent dispatch | a tool declaring action `write` on a readable document that has a `write`-only deny row | `x.batten.denied` (audit `excluded`) |
-   | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied` at the next policy gate |
+   | Agent session policy | the held engagement loses its allow row or gains a deny row | Tether `policy_denied`: a new turn at once, a running turn at its first policy gate one second or more later (batten PRs 169 and 171) |
    | Agent dispatch | the same revocation, first seen after the `call_tool` gate passed | `x.batten.denied` (audit `not_entitled`); nothing invoked |
    | Agent session policy | no held engagement where one is required | Tether `scope_required` |
    | Agent session policy | row read fails | Tether `policy_unavailable` |

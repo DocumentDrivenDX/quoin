@@ -301,9 +301,11 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    refused tool, for text a reply must not contain, or for a citation. Those cases are ordinary
    tests in `tests/agent` until it has.
 6. **An agent store on the local host.** The deployed host provisions Tether's store and recovers
-   interrupted turns; the local host does neither. `host.py` calls batten's public
+   interrupted turns. The local host did neither, so `host.py` calls batten's public
    `provision_agent_store`, `agent_store` and Tether's `recover_owner` on a database of its own in
-   the local server, and can drop that code when the local host does it.
+   the local server. Since batten PRs 121 and 176 the local host does it when the application names
+   an `agent_schema`, with `agent_client_limits` for long turns. `host.py` can drop its own code for
+   that later; nothing needs it now.
 7. **Stopping the local host with a page open.** On shutdown the local host ends its own event
    streams but not those of a mounted agent API, and it sets no limit on the wait. With one page open
    Ctrl-C never ends the process, not even a second one. A `timeout_graceful_shutdown` on its

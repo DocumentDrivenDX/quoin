@@ -169,7 +169,8 @@ async def test_the_step_limit_stops_a_loop(quoin: Quoin) -> None:
 async def test_a_session_stops_when_its_engagement_is_withdrawn(
     quoin: Quoin, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Batten asks at every gate whether the person may still read the session's engagement."""
+    """A new turn asks again whether the person may still read the session's engagement. Only a
+    turn that is already running may reuse an allowed answer, for less than one second."""
     ident = await session(quoin, "lead", HARBOR)
     tables, reading = quoin.local.tables, ("read_document", {"document_id": "doc-x"})
     stored = tables.entitlement_rows

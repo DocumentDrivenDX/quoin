@@ -30,10 +30,10 @@ packages = ["src/novirhyza_quoin"]
 # Batten's wheels are not published, so all four come from one commit of batten main.
 # Move every rev together. Delete this table when the wheels are on PyPI (ADR-004).
 [tool.uv.sources]
-novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten" }
-novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten-local" }
-novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten-storage" }
-novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "881549898c4af8e8a940f704e7805e7a49777ca7", subdirectory = "packages/batten-tether" }
+novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "77b7fea624fa2cd62c74327c29fb244fdd2c3398", subdirectory = "packages/batten" }
+novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "77b7fea624fa2cd62c74327c29fb244fdd2c3398", subdirectory = "packages/batten-local" }
+novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "77b7fea624fa2cd62c74327c29fb244fdd2c3398", subdirectory = "packages/batten-storage" }
+novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "77b7fea624fa2cd62c74327c29fb244fdd2c3398", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
 # The versions batten's own CI runs against at the pinned commit.
