@@ -50,6 +50,24 @@ test('a confirmed company is researched into an internal and a shareable brief',
   expect(readFileSync(await download.path(), 'utf8')).toBe(await brief.textContent());
 });
 
+test('the page shows escaped text as it was written, and the download keeps the escapes', async ({page, host}) => {
+  test.setTimeout(120_000);
+  await research(page, host);
+  const markdown = String.raw`# R&amp;D \#1` + '\n\n' + String.raw`- Sales were &lt;!--not--&gt; \$5 \\ &amp;lt; \*profitable\*` + '\n';
+  await page.route('**/operations/render_brief', async route => {
+    const response = await route.fetch();
+    const made = await response.json();
+    made.result.markdown = markdown;
+    await route.fulfill({response, json: made});
+  });
+  await page.getByRole('button', {name: 'Open the shareable brief'}).click();
+  await expect(page.locator('#brief-title')).toBeVisible();
+  expect(await page.locator('#brief-text').textContent()).toBe('# R&D #1\n\n- Sales were <!--not--> $5 \\ &lt; *profitable*\n');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('link', {name: 'Download this version'}).click();
+  expect(readFileSync(await (await saved).path(), 'utf8')).toBe(markdown);
+});
+
 test('a reload returns to the research, and reopening it asks again with the same terms', async ({page, host}) => {
   test.setTimeout(120_000);
   await research(page, host, 'Northgate');

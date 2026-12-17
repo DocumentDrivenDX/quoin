@@ -20,7 +20,7 @@ from batten.jobs import JobsError, job
 from batten.model import ModelError, alias
 
 from . import alerts, public_web
-from .brief import MIN_EXCERPT, spaced
+from .brief import MIN_EXCERPT, long_enough, quoted, spaced
 from .model import NATIVE_PEOPLE
 from .records import BatchRecords, Records, Refused, fields, ident
 from .withheld import names
@@ -318,6 +318,6 @@ async def _screened(
     if not verdict["relevant"]:
         return ""
     evidence = spaced(str(verdict["evidence"]))
-    if len(evidence) < MIN_EXCERPT or evidence not in spaced(text):
+    if not long_enough(evidence) or not quoted(evidence, text):
         return None
     return evidence

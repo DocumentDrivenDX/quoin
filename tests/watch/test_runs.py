@@ -108,6 +108,7 @@ async def test_new_topics_judge_the_same_items_again(quoin: Quoin) -> None:
     [
         {"relevant": True, "evidence": "The company opened nine warehouses in May."},
         {"relevant": True, "evidence": "warehouse"},
+        {"relevant": True, "evidence": "dustries opened a third warehouse this week."},
         {"relevant": "yes"},
         "nothing",
     ],

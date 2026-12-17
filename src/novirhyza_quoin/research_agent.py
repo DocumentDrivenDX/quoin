@@ -12,15 +12,15 @@ from .research import KINDS, MIN_SOURCES, TRACKS
 from .workflows import ALIAS, tool
 
 AGENT_ID = "company-research"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 EVALS = "company-research.evals.jsonl"
 WEB_TOOLS = ("web_search", "fetch_page", "site_map", "public_filings")
 
 DRAFTING = (
     "Draft from archived sources only. Each statement gives its track, one source id and an "
     f"excerpt of at least {brief.MIN_EXCERPT} characters copied word for word from that "
-    "source. Mark an inference as a hypothesis. Mark as internal anything meant for the "
-    "person's own team."
+    "source, in whole words and whole numbers. Mark an inference as a hypothesis. Mark as "
+    "internal anything meant for the person's own team."
 )
 
 
