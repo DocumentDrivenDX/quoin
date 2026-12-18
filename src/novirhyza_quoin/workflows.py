@@ -122,8 +122,9 @@ AGENT: dict[str, object] = {
 
 
 async def engagement_held(context: FactContext) -> bool:
-    """True when this session was started about an engagement (`sessions.py`). Batten checks at
-    every gate that its owner may still read it."""
+    """True when this session was started about an engagement (`sessions.py`). Batten checks
+    that its owner may still read it: at once for a new turn or a tool call, and in a running turn
+    it may use an allowed answer again for less than one second."""
     return bool(context.held.get(KIND))
 
 
