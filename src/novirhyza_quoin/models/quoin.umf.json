@@ -3884,6 +3884,142 @@
             "element": "ent_id"
            },
            "value": {
+            "string": "ent-harbor-manager"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           },
+           "value": {
+            "string": "person"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject"
+           },
+           "value": {
+            "string": "lead"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           },
+           "value": {
+            "string": "manage"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           },
+           "value": {
+            "string": "engagement"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "string": "eng-harbor"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           },
+           "value": {
+            "string": "allow"
+           }
+          }
+         ]
+        },
+        {
+         "table": "entitlements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_id"
+           },
+           "value": {
+            "string": "ent-meadow-manager"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject_kind"
+           },
+           "value": {
+            "string": "person"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_subject"
+           },
+           "value": {
+            "string": "lead"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_action"
+           },
+           "value": {
+            "string": "manage"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_kind"
+           },
+           "value": {
+            "string": "engagement"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "string": "eng-meadow"
+           }
+          },
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_effect"
+           },
+           "value": {
+            "string": "allow"
+           }
+          }
+         ]
+        },
+        {
+         "table": "entitlements",
+         "values": [
+          {
+           "field": {
+            "module": "quoin",
+            "element": "ent_id"
+           },
+           "value": {
             "string": "ent-meadow-exclusion"
            }
           },
@@ -4676,6 +4812,588 @@
          }
         ],
         "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_expiring_entitlement",
+       "parameters": [
+        {
+         "id": "ent_id",
+         "field": {
+          "module": "quoin",
+          "element": "ent_id"
+         }
+        },
+        {
+         "id": "ent_subject_kind",
+         "field": {
+          "module": "quoin",
+          "element": "ent_subject_kind"
+         }
+        },
+        {
+         "id": "ent_subject",
+         "field": {
+          "module": "quoin",
+          "element": "ent_subject"
+         }
+        },
+        {
+         "id": "ent_action",
+         "field": {
+          "module": "quoin",
+          "element": "ent_action"
+         }
+        },
+        {
+         "id": "ent_resource_kind",
+         "field": {
+          "module": "quoin",
+          "element": "ent_resource_kind"
+         }
+        },
+        {
+         "id": "ent_resource_id",
+         "field": {
+          "module": "quoin",
+          "element": "ent_resource_id"
+         }
+        },
+        {
+         "id": "ent_effect",
+         "field": {
+          "module": "quoin",
+          "element": "ent_effect"
+         }
+        },
+        {
+         "id": "ent_expires_at",
+         "field": {
+          "module": "quoin",
+          "element": "ent_expires_at"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "entitlements",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_subject_kind"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_subject_kind"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_subject"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_subject"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_action"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_action"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_resource_kind"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_resource_kind"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_resource_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_resource_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_effect"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_effect"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_expires_at"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "ent_expires_at"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "ent_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_subject_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_action"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_resource_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_resource_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_effect"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_expires_at"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "remove_entitlement",
+       "parameters": [
+        {
+         "id": "ent_id",
+         "field": {
+          "module": "quoin",
+          "element": "ent_id"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "delete",
+        "table": "entitlements",
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "ent_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "ent_id"
+         }
+        },
+        "returning": [],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "remove_engagement_reader",
+       "parameters": [
+        {
+         "id": "ea_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "ea_engagement"
+         }
+        },
+        {
+         "id": "ea_person",
+         "field": {
+          "module": "quoin",
+          "element": "ea_person"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "delete",
+        "table": "engagement_access",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "ea_engagement"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "ea_engagement"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "ea_person"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "ea_person"
+           }
+          }
+         ]
+        },
+        "returning": [],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "remove_document_reader",
+       "parameters": [
+        {
+         "id": "da_document",
+         "field": {
+          "module": "quoin",
+          "element": "da_document"
+         }
+        },
+        {
+         "id": "da_person",
+         "field": {
+          "module": "quoin",
+          "element": "da_person"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "delete",
+        "table": "document_access",
+        "where": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "da_document"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "da_person"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "da_person"
+           }
+          }
+         ]
+        },
+        "returning": [],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_engagement_entitlements",
+       "parameters": [
+        {
+         "id": "doc_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "doc_engagement"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "entitlements",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "ent_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_subject_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_subject"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_action"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_resource_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_resource_id"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_effect"
+         },
+         {
+          "module": "quoin",
+          "element": "ent_expires_at"
+         }
+        ],
+        "where": {
+         "op": "or",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "doc_engagement"
+           }
+          },
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "ent_resource_id"
+           },
+           "value": {
+            "kind": "literal",
+            "value": {
+             "string": "*"
+            }
+           }
+          },
+          {
+           "op": "related",
+           "table": "documents",
+           "matches": [
+            {
+             "source": {
+              "module": "quoin",
+              "element": "ent_resource_id"
+             },
+             "target": {
+              "module": "quoin",
+              "element": "doc_id"
+             }
+            }
+           ],
+           "where": {
+            "op": "eq",
+            "field": {
+             "module": "quoin",
+             "element": "doc_engagement"
+            },
+            "value": {
+             "kind": "parameter",
+             "parameter": "doc_engagement"
+            }
+           }
+          }
+         ]
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ent_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_engagement_readers",
+       "parameters": [
+        {
+         "id": "ea_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "ea_engagement"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "engagement_access",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "ea_engagement"
+         },
+         {
+          "module": "quoin",
+          "element": "ea_person"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "ea_engagement"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "ea_engagement"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ea_engagement"
+          },
+          "direction": "asc"
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "ea_person"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_document_readers",
+       "parameters": [
+        {
+         "id": "doc_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "doc_engagement"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "document_access",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "da_document"
+         },
+         {
+          "module": "quoin",
+          "element": "da_person"
+         }
+        ],
+        "where": {
+         "op": "related",
+         "table": "documents",
+         "matches": [
+          {
+           "source": {
+            "module": "quoin",
+            "element": "da_document"
+           },
+           "target": {
+            "module": "quoin",
+            "element": "doc_id"
+           }
+          }
+         ],
+         "where": {
+          "op": "eq",
+          "field": {
+           "module": "quoin",
+           "element": "doc_engagement"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "doc_engagement"
+          }
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "da_document"
+          },
+          "direction": "asc"
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "da_person"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
        }
       },
       {

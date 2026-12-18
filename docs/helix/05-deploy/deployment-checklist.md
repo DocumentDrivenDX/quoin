@@ -49,7 +49,7 @@ two workflows.
 | D4 | Which mail provider, and from which sender address? | The organization's SMTP relay if the App can reach it, else a mail service with an HTTPS API. For the first run, send only to the two test people | No alerts; findings still show on the page |
 | D5 | Which workspace, and who may create an App, a Lakebase project, a secret scope and a service principal there? | **Settled 2026-12-15: the development workspace of batten's live checks**, with a Lakebase project used by Quoin alone. The operator of those checks could create all of these there but a service principal. The App's own principal serves instead | Nothing waits |
 | D6 | Who provisions the database, and who approves permission requests? | **Settled 2026-12-15: as in batten's live checks.** The operator's own login provisions and approves. It is not an administrator. The release names an invented author, as theirs did, so this deployment does not show that an author is kept from approving. A release for real use needs two people | Nothing waits |
-| D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
+| D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace. They are fixed at install, and the data is invented. Admission by group stays a requirement and waits (FR-19) | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run is skipped |
 | D9 | May the first deployment use batten wheels built from one pinned commit? | **Settled 2026-12-15: yes, in the development workspace only.** All four wheels come from the same commit, the one Quoin's `uv.lock` pins | Nothing waits |
 
@@ -165,7 +165,7 @@ an engagement the session was not started about. That opens no document; see the
 
 ## Dependencies
 
-State on 2026-12-16. "QA" marks what a deployment of engagement-qa alone needs; "Watch" is the topic
+State on 2026-12-18. "QA" marks what a deployment of engagement-qa alone needs; "Watch" is the topic
 watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 
 ### Batten
@@ -175,15 +175,16 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 1 | An application's own operations on the Databricks hosts, with the application's execution | PR 130 (SD-012) | In the pin | QA |
 | 2 | UMF tables on Databricks, with a command that prepares their install and lists for what Lakebase owns | PR 119, PR 125, PR 165 | In the pin. Rehearsed by batten on Lakebase with empty tables and no App | QA |
 | 3 | pgvector beside UMF tables in one Lakebase database | batten hosting guide, "Install UMF tables" | In the pin. Rehearsed as above | Document search |
-| 4 | Batch access to tables | PR 114, PR 128 | In the pin | QA, for the loader. Watch |
+| 4 | Batch access to tables | PR 114, PR 128 | In the pin | QA, for access records and the loader. Watch |
 | 5 | Resource entitlements, and their check at each agent gate, on Databricks too | PR 111, PR 113, PR 132 | In the pin | QA |
 | 6 | Facts and attributes that read as the session's person | PR 131 | In the pin | QA |
 | 7 | Jobs on a release with its own operations, with the application's bindings and more than 30 seconds | PR 124, PR 126, PR 133 | In the pin | Watch |
 | 8 | A setting for how many entries one agent turn may have in the store | PR 142 | In the pin: 2,000 by default. `limits.py` still asks for 1,000 | Research |
-| 9 | Whether another person is still admitted | PR 144, PR 160 | Open | Watch. Not QA: it has no scheduled run |
-| 10 | Table upgrades on Databricks, and people added after the first install | PR 161, for the upgrade files | Open | The second release. Not the first: it installs |
+| 9 | Whether another person is still admitted | PR 144, PR 160 | In the pin. Quoin's jobs do not ask yet: their entry point is not written | Watch. Not QA: it has no scheduled run |
+| 10 | Table upgrades on Databricks | PR 161, for the upgrade files | In the pin. Not rehearsed by Quoin | The second release. Not the first: it installs |
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
-| 12 | An allowed answer about the session's engagement used again for less than one second in a running turn | PR 169, PR 171 | In the pin. Not run on a workspace | QA: a question takes less time |
+| 12 | Admission by group (FR-19), and people added after the install | SD-022 (proposed), PR 193 | In the pin for a deployment without UMF tables. One that serves UMF tables, as Quoin does, is refused at start until UMF supports one shared database role | Not the first deployment: its two people are fixed at install |
+| 13 | Fewer database round trips in a turn: an allowed answer about the session's engagement used again for less than one second in a running turn; no liveness query on a store connection used in the last five seconds; one recorded check for one read-back of a session, with Tether 0.4.1 | PR 169, PR 171, PR 180, PR 195 | In the pin. Not run on a workspace | QA: a question takes less time |
 
 ### UMF, Tether and the platform
 
@@ -191,8 +192,9 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 |---|---|---|
 | `umf-core`, `umf-access`, `umf-codegen` 0.10.21 | On PyPI; in the pin | QA |
 | `umf-migration-runtime` 0.10.21 | Attached to UMF's GitHub release `umf-v0.10.21`, not on PyPI. The operator downloads it | QA |
-| `novirhiza-tether` 0.4.0 | On PyPI; in the pin | QA |
-| Tether accepts a tool call whose arguments are an empty string | In Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
+| Shared roles: roles own the tables, and a person is known by a signed identity | Not built | Admission by group (FR-19). Not the first deployment |
+| `novirhiza-tether` 0.4.1 | On PyPI; in the pin | QA |
+| Tether accepts a tool call whose arguments are an empty string | Since Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
 | `@tether/client`, `@tether/react`, `@tether/ui` | **Not on npm.** The page Quoin has does not use them; the later web application does | Quoin's first release (ADR-004) |
 | `pgserver-pg18` 18.7.0 | On PyPI | QA |
 
@@ -205,8 +207,9 @@ Each of these works on the local host and assumes it.
 | The App's entry point: it opens batten's embedded host with Quoin's execution, hook, agent and page. Written for engagement-qa (`databricks.py`). It served the page, refusals and one agent turn on batten's local imitation of Lakebase. Company research and the topic watch need their parts bound too, and batten refuses to start a release that declares them without | Nothing | QA |
 | The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written | Nothing | QA: a complete audit record |
 | The release declares its entitlements and the engagement each operation is about. Written, and batten's preparation script accepts it. The deployed model has no rows | Nothing | QA: typed refusals |
-| The fabricated records are loaded by an operation, `load_fabricated_records`, which only a release written with `--fabricated` has. It needs the role `loader` and five approvals, writes as the batch role, gives the rows to the people who are installed, and can be repeated. Written and tested on the local host and on batten's local imitation of Lakebase | Nothing | QA: something to ask about |
-| The same operation fills the search index when the release has document search, with the installed people as readers | Nothing | Document search |
+| The fabricated records are loaded by an operation, `load_fabricated_records`, which only a release written with `--fabricated` has. It needs the role `loader` and two approvals beyond those of engagement-qa, writes as the batch role, gives the rows to the people who are installed, and can be repeated. Written and tested on the local host and on batten's local imitation of Lakebase | Nothing | QA: something to ask about |
+| The same operation fills the search index when the release has document search. The index names no reader; the row rules decide | Nothing | Document search |
+| Who may read an engagement can change while the App runs (`access.py`): an operation for the role `access_admin`, and one that writes a person's own access records when they open the page. They add twelve approvals to engagement-qa, and new table commands. An exclusion works. A team is refused, because the host cannot list a group's members. Tested on the local host, not on a workspace | Batten's directory, for teams. A first `manage` row in a deployment with real records has no way in yet | QA, for exclusions |
 | The session is pinned to its engagement with batten's `start_session` (`sessions.py`). Written, and tested on the local host | Nothing | QA |
 | The jobs' entry point: a script in Quoin's wheel that calls batten's `job_main(bindings)`. Its bindings include `jobs_api` and `jobs_task`, because a schedule starts another job, and on serverless they read `ledger-key` and `host-material` from the secret scope and set `BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`, with the App's values | D3, D4 and batten 9 | Watch |
 | Scheduled runs use tables only through batten's batch access, in their hooks. In a job the execution's own table port refuses every call, so that no code can name a person and act as them. Written (`collect.py`, `records.py`), and tested on the local host. The four reads they share with people (`get_watch`, `get_finding`, `get_item`, `list_alerts`) stay single commands | Nothing | Watch |

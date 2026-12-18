@@ -5,6 +5,7 @@
   ],
   "roles": [
     {"role": "member", "principals": ["user:robin@example.org", "user:sam@example.org"]},
+    {"role": "access_admin", "principals": ["user:robin@example.org"]},
     {"role": "loader", "principals": ["user:robin@example.org"]}
   ]
 }

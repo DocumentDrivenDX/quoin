@@ -24,6 +24,7 @@ from batten.notify import (
 )
 from batten.notify.memory import MemoryDirectory
 
+from .brief import shortened
 from .records import Records, Refused
 from .seed import PEOPLE
 
@@ -135,7 +136,7 @@ async def _deliver(
             TEMPLATE,
             {
                 "title": item["ver_title"] or item["ver_url"],
-                "evidence": finding["fin_evidence"][:MAX_EVIDENCE],
+                "evidence": _evidence(finding["fin_evidence"]),
                 "url": item["ver_url"],
             },
             key=row["al_id"],
@@ -147,6 +148,13 @@ async def _deliver(
             return "refused"
         return "unsure"
     return "sent"
+
+
+def _evidence(text: str) -> str:
+    """What fits in a message. Evidence that goes on says so, and stops after a whole word."""
+    if len(text) <= MAX_EVIDENCE:
+        return text
+    return shortened(text, MAX_EVIDENCE - 6).rstrip() + " [...]"
 
 
 def _keyed(call: OperationCall, alert: str, step: str) -> OperationCall:

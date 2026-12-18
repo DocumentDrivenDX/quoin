@@ -153,6 +153,7 @@ async def opened(
     application.collecting.active = lambda person: local.identities.can(
         person, "confirm_watch"
     )
+    application.access.teams = application.memberships
     await local.open()
     try:
         async with _sessions(local, lease_seconds) as sessions:

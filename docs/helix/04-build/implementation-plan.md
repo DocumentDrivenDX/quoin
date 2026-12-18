@@ -100,8 +100,8 @@ runs in CI.
   - `Entitlement`: allow and deny rows in the shape batten CONTRACT-035 reads. They replace separate
     grant and exclusion records (ADR-006 decision 3). Nobody reads them through the host.
   - `EngagementAccess` and `DocumentAccess`: one row per resource and person who may read it,
-    computed from the entitlement rows (`policy.py`) and seeded at install. `Engagement` and
-    `Document` are read through a `related` rule on them.
+    computed from the entitlement rows (`policy.py`), seeded at install and recomputed when the
+    entitlement rows change (`access.py`). `Engagement` and `Document` are read through a `related` rule on them.
   - `Session`: the agent session id, its owner and its engagement. The row rules let the owner
     add it once, only for an engagement they may read, and let nobody change it.
   - People are the local host's fixtures. A `Person` record waits for personas (FEAT-003).
@@ -202,7 +202,7 @@ ported eval suite passing, retired into batten or Tether, or dropped with a reco
 | Stage | Content | FEATs advanced | Batten / Tether records needed (Proposed) | Size |
 |---|---|---|---|---|
 | Prototype (M0-M8) | engagement-qa on the local host | FEAT-001, FEAT-002, FEAT-003 (no persona switching), FEAT-004 (attributes, denials), FEAT-005 (double only), FEAT-007 (read tools), FEAT-012 (engagement-qa only), FEAT-016, FEAT-017 (authored page), FEAT-018 (local host) | batten ADR-022, CONTRACT-032, CONTRACT-033 and SD-010 (merged); the rest of the plan's ids are not batten records | ~68 engineer-days |
-| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission. OBO for interactive model calls, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (authored pages with Tether's browser packages, CSP, PDF viewer) | ROADMAP: generic host profiles (`embedded`), readiness, group admission, credential hold; CONTRACT-035 rule 7 (deny by default); the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 with BFR-11 (one CONTRACT-017 pass) | about 4-5 weeks hosting, plus 25-30 days identity and audit |
+| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission, which waits for batten SD-022 and the UMF shared-role change (FR-19); the first deployment has two named people, fixed at install, and invented data. OBO for interactive model calls, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (authored pages with Tether's browser packages, CSP, PDF viewer) | ROADMAP: generic host profiles (`embedded`), readiness, group admission, credential hold; CONTRACT-035 rule 7 (deny by default); the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 with BFR-11 (one CONTRACT-017 pass) | about 4-5 weeks hosting, plus 25-30 days identity and audit |
 | Stage 4: convergence | One concern at a time: jobs and schedules on batten (first); workflow profiles; plug-in registry retired into composition and packaging; workers; the UMF emitter moved upstream; remaining workflows carried | FEAT-015 (jobs and schedules on the platform scheduler), FEAT-006 (profiles, registry, states, skills), FEAT-008 (workers), FEAT-010 (UMF packs), FEAT-009 (artifacts as UMF records), FEAT-012 to FEAT-014 (catalog, company research, topic watch), FEAT-001 (praxis loop fully retired) | BFR-07, BFR-08; CONTRACT-020, CONTRACT-021; ROADMAP worker transport; `batten.packaging`; the upstream UMF Lakebase issue | several L items; the UMF emitter lift is external |
 | Stage 5: governance as batten concepts | Only if the owner chooses this over Quoin code: an entitlement provider backed by Truss, an OTLP audit sink with governance reporting (grants and policy report), and per-person Lakebase roles | FEAT-002 (grant-model provider), FEAT-004 (governance reporting), FEAT-003 (per-person Postgres authority), FEAT-010 (grant-model pack) | CONTRACT-035 (a second source of rows), BFR-11, BFR-05 (per-person Lakebase roles) | not sized |
 
@@ -256,7 +256,8 @@ State on 2026-12-15. `pyproject.toml` names the batten commit this runs on.
 | Audit export | Checked (`tests/agent/test_export.py`): batten's OTLP copy carries the engagement, workflow and version of each model call, and no document text. Tool and refusal frames wait for batten gap 4 |
 | Delegated credentials | Checked: a model alias that calls as the person is refused before the provider when the session holds no credential. A local session never holds one |
 | Page and browser checks | Built (`web/`, `tests/web`): streaming, refusals, reload, a second tab, a change of person, continuing after a killed host, axe |
-| Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install, as the access records are (batten gap 3) |
+| Document search | Built (`search.py`, `tests/engagements/test_search.py`): keywords only, on batten's search collection. The index proposes every match and the row rules decide before the ten-result limit applies, so a stale index displaces nothing; it holds at most 100 documents, which is batten's most results for one search. It is filled at install and says nothing about readers, so a change of access does not touch it |
+| Access that changes while Quoin runs | Built (`access.py`, `tests/engagements/test_change_access.py`): an administrator adds or removes a team or an exclusion, with an optional end, and the access records are recomputed before the answer. A person's own are recomputed when they open the page. Not built: a page for the administrator, and any use of a team in a deployment, because the host cannot list a group's members yet |
 | Typed entitlement refusals and the engagement lock | Built (`operations.py`, `sessions.py`, `tests/agent`) |
 
 Company research (FEAT-013), on the same local host with fabricated public pages. It reads public
@@ -288,11 +289,13 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    starts each session about one engagement (`sessions.py`), and batten refuses a call about another
    one (MAT-07, `tests/agent`). A session that a client starts on batten's own route holds nothing
    and is offered no document tool.
-3. **Access records written at run time.** The table hosts register no batch subject, so an
-   application cannot recompute its access records while it runs. The prototype seeds them at
-   install. Batten PRs 114 and 128 let a hook run listed table commands as the application's
-   batch role. Scheduled runs now use that (`collect.py`), and their identity has no database role
-   and no row rule of its own. Writing access records at run time is not built in Quoin.
+3. **Access records written at run time.** Closed by batten PRs 114 and 128, which let a hook run
+   listed table commands as the application's batch role. Scheduled runs use that (`collect.py`), and
+   their identity has no database role and no row rule of its own. So do `change_access` and
+   `refresh_access` (`access.py`, ADR-006 decision 5), which recompute the access records when an
+   entitlement row changes and when a person opens the page. What is still open is who is on a team:
+   the local host has a list, and a deployment has none until batten's directory can say. There
+   `change_access` refuses a team (`team_not_known`), and exclusions work.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. Since
    batten PR 112 the frames for its tool calls, refusals and state changes carry that too.

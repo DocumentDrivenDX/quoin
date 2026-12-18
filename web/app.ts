@@ -329,6 +329,14 @@ async function load(id: string | null, held: Engagement | null): Promise<void> {
 
 async function list(): Promise<void> {
   const mine = view;
+  await choices(mine);
+  // On a first visit, or after a team or an exclusion has ended by itself, what was drawn is out of date.
+  if (mine !== view || !offered.has(AGENT)) return;
+  const now = await operation('refresh_access', {}, true).catch(() => null); // the list drawn still holds
+  if (now?.['changed'] && mine === view) await choices(mine);
+}
+
+async function choices(mine: number): Promise<void> {
   const found = offered.has(AGENT) ? (await operation('list_engagements', {}))['engagements'] as Engagement[] : [];
   const watches = offered.has(WATCH.id) ? (await operation('list_watches', {}))['watches'] as Mine[] : [];
   if (mine !== view) return;

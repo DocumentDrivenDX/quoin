@@ -15,14 +15,15 @@ from batten.network.egress import Transport
 from batten.notify import Backend
 from batten.tables import TablePort
 
-from . import alerts, collect, operations, public_web, research, search, watch
+from . import access, alerts, collect, operations, public_web, research, search, watch
+from .access import AccessHooks, merged
 from .collect import CollectHooks
 from .model import DATABASE, NATIVE_PEOPLE, PATH, SERVICE
 from .operations import EngagementOperations
 from .records import Records
 from .research import ResearchOperations, WebHooks
 from .research_agent import AGENT as RESEARCH
-from .seed import GROUPS, PEOPLE
+from .seed import ADMINISTRATORS, GROUPS, PEOPLE
 from .watch import WatchHooks, WatchOperations
 from .watch_agent import AGENT as TOPIC_WATCH
 from .workflows import AGENT as ENGAGEMENT_QA
@@ -33,6 +34,7 @@ OPERATIONS = (
     *operations.OPERATIONS,
     *research.OPERATIONS,
     *watch.OPERATIONS,
+    access.REFRESH,
 )  # people's
 TABLE_COMMANDS = (
     *operations.TABLE_COMMANDS,
@@ -82,6 +84,7 @@ def _digest(assets: Path) -> str:
 @dataclass(frozen=True)
 class QuoinApplication(LocalApplication):
     collecting: CollectHooks = field(default_factory=CollectHooks)
+    access: AccessHooks = field(default_factory=AccessHooks)
 
 
 def _granted(operations: Sequence[Operation], commands: Sequence[str]) -> list[str]:
@@ -97,9 +100,11 @@ def application(
     mail: Backend,
 ) -> QuoinApplication:
     web_hooks, watch_hooks, collecting = WebHooks(), WatchHooks(), CollectHooks()
+    access_hooks = AccessHooks()
 
-    def execution(tables: TablePort, _subjects: Mapping[str, str]) -> QuoinOperations:
+    def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
         found = QuoinOperations(tables)
+        access_hooks.people = people
         # A hook gets no table port from batten, and these read the withheld terms first.
         web_hooks.records = watch_hooks.records = found.records
         return found
@@ -115,10 +120,15 @@ def application(
         ArtifactRef(ID, _digest(assets)),
         PATH,
         assets,
-        (*OPERATIONS, *collect.OPERATIONS),
+        (*OPERATIONS, access.CHANGE, *collect.OPERATIONS),
         {
             **{
-                person: {"profile": {"name": name}, "operations": granted}
+                person: {
+                    "profile": {"name": name},
+                    "operations": [*granted, access.CHANGE.id]
+                    if person in ADMINISTRATORS
+                    else granted,
+                }
                 for person, name in PEOPLE.items()
             },
             SERVICE: {
@@ -139,7 +149,7 @@ def application(
             "jobs": collect.JOBS,
             "schedules": collect.SCHEDULES,
             "channels": alerts.SETTINGS,
-            "batch_tables": collect.BATCH_TABLES,
+            "batch_tables": merged(access.BATCH_TABLES, collect.BATCH_TABLES),
         },
         models=models,
         vectors=vectors,
@@ -150,7 +160,9 @@ def application(
             **web_hooks.hooks(),
             **watch_hooks.hooks(),
             **collecting.hooks(),
+            **access_hooks.hooks(),
         },
         job_subject=SERVICE,
         collecting=collecting,
+        access=access_hooks,
     )

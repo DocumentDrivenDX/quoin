@@ -142,7 +142,8 @@ that is filled in.
 
 1. Copy `deploy/identities.example.json` to `$REL/identities.json`: each test person as `user:<email>`
    with their user and workspace ids, and the role `member`. Give one of them the role `loader` too;
-   that person fills the tables in step 8. With scheduled jobs, add the App's own
+   that person fills the tables in step 8. Give the role `access_admin` to whoever may
+   [change who may read an engagement](#change-who-may-read-an-engagement). With scheduled jobs, add the App's own
    service principal: `principal` is `service-principal:<application id>`, `subject` is the
    application id alone, and it holds the role `watch_runner`. The release marks the three scheduled
    operations as jobs, and that is not enough: without the role the preparation is refused.
@@ -213,8 +214,10 @@ possible until the accepted lists below are changed.
 3. Install `umf-migration-runtime` 0.10.21 from UMF's GitHub release `umf-v0.10.21` where the next command
    runs. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
 
-**Everyone must be known now.** Nobody can be added to the tables after this install until batten has a way
-to do it, so wait for the second person's address and user id.
+**Everyone must be known now.** The first deployment has two named people, fixed by this install. Nobody
+can be added to the tables after it, so wait for the second person's address and user id. Admission by
+group **waits** for batten SD-022 and the UMF shared-role change
+([FR-19](../01-frame/prd.md#subsystem-identity-personas-and-authorization)).
 
 **The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
 can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
@@ -251,8 +254,8 @@ batten-databricks tables-migrate quoin.bab deployment --login <app role> --grant
 ```
 
 A release that declares entitlements or batch access to tables does not start without it. engagement-qa
-declares entitlements. `--fabricated` and the topic watch declare batch access, because the loader and
-the scheduled runs write as the batch role. The jobs use this same login, so one grant serves them and the App. No
+declares both, because access records are written as the batch role. The loader of `--fabricated` and
+the scheduled runs of the topic watch write as it too. The jobs use this same login, so one grant serves them and the App. No
 install does this step for you.
 
 ### 6. Deploy the App
@@ -295,8 +298,9 @@ Approve only what this table lists, and report anything else:
 | `model/alias/screening` | The model, called as the application | Watch |
 | `jobs/run-as/run-watch`, `.../start-daily-watches`, `.../start-weekly-watches` | Scheduled runs | Watch |
 | `notify/channel/watch-alerts` | Mail about new findings | Watch |
+| `tables/batch/<command>`, for the seven writes and five reads of `BATCH_TABLES` in `access.py` | Who may read an engagement, when that changes | engagement-qa |
 | `tables/batch/<command>` | What a scheduled run reads and writes | Watch |
-| `tables/batch/add_engagement`, `.../add_document`, `.../add_entitlement`, `.../add_engagement_reader`, `.../add_document_reader` | The fabricated records | `--fabricated` only |
+| `tables/batch/add_engagement`, `.../add_document` | The fabricated records | `--fabricated` only |
 
 A request that names a secret needs two approvers. Approvals for outside hosts, credentials and
 scheduled runs end after 90 days. Deploy the App again when none is pending.
@@ -343,8 +347,9 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
 
 Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts from
 an entry point in Quoin's wheel, which calls batten's `job_main`. That entry point is not written: it
-needs a research provider and a mail channel (D3 and D4). And until a job can ask whether a person is
-still admitted (batten PRs 144 and 160), every scheduled run is skipped.
+needs a research provider and a mail channel (D3 and D4). A job can ask whether a person is still
+admitted (batten PRs 144 and 160, in the pin), but Quoin's runs do not ask yet: until they do, every
+scheduled run is skipped as `owner_not_active`.
 
 **The jobs run as the App's own service principal**, and no other. The database has one runtime
 login, the App's, and step 5 let that login act as the batch role.
@@ -536,11 +541,38 @@ own records are there.
 
 | Operation | When | How | Verify |
 |---|---|---|---|
-| Upgrade the tables | A release changes the model | Step 5 with `--expected-head <recorded head>` in place of `--install` and its config | It prints a new head; record it. **Waits** for batten PR 161: `tables-prepare` builds only a first install |
-| Add or remove a person | The team changes | New `identities.json`, then steps 3 and 6. A new person must also be installed in the database, or their calls are `unavailable`. How that is done after the first install **waits** for batten | The person can, or can no longer, sign in |
+| Upgrade the tables | A release changes the model | Step 5, with three changes: `tables-prepare` also takes `--previous-model`, `--previous-migration` (the file of the last install or upgrade) and a new `--migration-id`; `tables-migrate --plan` gives the head; and `tables-migrate` takes `--expected-head <head>` in place of `--install` and its config. The commands are in batten's hosting guide, "Upgrade UMF tables" | It prints a new head; record it. Not rehearsed by Quoin |
+| Remove a person | They may no longer use Quoin | Take them out of `identities.json`, then steps 3 and 6. They stay in the tables' list of people, so the check in step 5 then names them | They can no longer sign in |
+| Add a person | **(waits)** | Not possible after the install. Someone added only to `identities.json` can sign in, but every call that uses a table is `unavailable`. It waits for the same work as admission by group ([step 5](#5-install-the-tables)) | |
 | Renew approvals | Before 90 days | `permissions list`, then step 7 | None pending |
 | Withdraw a permission | It is no longer wanted | `permissions revoke <id> --as user:<email> --reason "..."` | The next call that needs it is refused |
 | Look at the audit record's size | Monthly | Count the rows of `batten_store.audit_events` | Batten removes none |
+
+### Change who may read an engagement
+
+There is no page for this yet. Somebody with the role `access_admin`, and with an entitlement row
+`manage` for that engagement, calls the operation with their own token in `QUOIN_TOKEN`. This keeps one
+person away from one document until a given time:
+
+```sh
+curl -sS "$APP/api/operations/change_access" -H @- -H "origin: $APP" \
+  -H 'content-type: application/json' -d '{"phase": "invoke", "key": "<uuidgen, in lower case>",
+  "inputs": {"engagement_id": "<id>", "change": "add", "person": "user:<email>",
+  "document_id": "<id>", "expires_at": "2027-01-31T17:00:00Z"}}' <<< "authorization: Bearer $QUOIN_TOKEN"
+```
+
+Leave out `document_id` for the whole engagement and `expires_at` for no end. `"change": "remove"` ends
+an exclusion. Excluding another administrator from the whole engagement also ends their right to manage it.
+
+- `succeeded` means that it is in force. `"subject_known": false` means that Quoin has no such person:
+  check the spelling.
+- After `uncertain` or `unavailable`, send the same call with the same key again.
+- `own_access`: it is about you, or it would close the engagement to you. Somebody else must do it.
+- `key_reused`: this key already belongs to another change. Make a new one.
+- `team_not_known`: a deployment cannot list a group's members yet, so `"team"` in place of `"person"`
+  works only on the local host.
+- No operation writes a `manage` row. The fabricated loader gives them to the person installed as
+  `quoin_lead`, and to nobody when no one is.
 
 ## Escalation and Communications
 
