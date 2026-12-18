@@ -187,8 +187,21 @@ Choices made on the local prototype, smaller than the text above or not stated t
   company with fewer readable pages stays in `collect`, and the person is told so.
 - **A draft is a record, not an artifact** (FEAT-009 is not built). Saving again adds a draft and the
   newest counts.
-- **An excerpt must match word for word**, apart from line breaks and spacing, and be at least 20
-  characters. `render_brief` runs the check itself and refuses `citations_not_verified`.
+- **An excerpt must match word for word**, apart from line breaks, spacing and invisible format
+  characters, and be at least 20 characters. It may not cut a word or a number at either end:
+  "profitable" is not a quotation of "unprofitable" or "non-profitable", nor "5%" of "- 5%",
+  nor "200" of "1 200". Whole words do not stop an excerpt that starts after "not" or "minus", or
+  that ends before "million". In a
+  script that writes no spaces between words, an excerpt therefore has to run from one punctuation
+  mark to another. `render_brief` runs the check itself and refuses `citations_not_verified`. The
+  topic watch (FEAT-014) checks its evidence with the same code.
+- **A checked quotation has a line of its own** under its statement, with the number of its source.
+  A statement is one line of escaped text, so it cannot imitate one, and the brief says that
+  statements were not checked.
+- **All text in the brief that Quoin did not write is escaped**: the company's name, statements,
+  excerpts, titles and addresses. A Markdown reader shows it as it was written, so a comment or a
+  tag in a page cannot hide a word. Characters that change the reading direction are left out. The
+  page shows the brief as plain text without the escapes; the download has them.
 - **Both versions are rendered from the draft as Markdown when asked for**, not stored. The shareable
   one leaves out internal statements and the sources only those cite. Where a track has only
   internal statements it says that evidence was found and is not for sharing.

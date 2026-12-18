@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from batten.capabilities import Context, EgressBinding
 from batten.network.egress import Caps, EgressError, Transport, connection
 
+from .brief import shortened
 from .records import Refused
 
 CONNECTION = "public-web"
@@ -73,11 +74,11 @@ async def site_map(context: Context, website: str) -> list[dict[str, str]]:
 async def page(context: Context, url: str) -> tuple[str, str]:
     """The page's title and text. A page that cannot be read is not archived."""
     found = await _get(context, "/v1/page", url=url)
-    text = _text(found, "text", MAX_PAGE)
+    text = _words(found, "text", MAX_PAGE)
     if not text.strip():
         raise Refused("not_found", "page_not_readable")
     title = " ".join(
-        _text(found, "title", 200).split()
+        _words(found, "title", 200).split()
     )  # one line, as a brief lists it
     return title or url, text
 
@@ -96,8 +97,8 @@ async def items(context: Context, url: str) -> Shown:
     entries = [
         {
             "url": _entry_url(item, url),
-            "title": " ".join(_text(item, "title", 200).split()),
-            "text": _text(item, "text", MAX_PAGE),
+            "title": " ".join(_words(item, "title", 200).split()),
+            "text": _words(item, "text", MAX_PAGE),
             "published": _text(item, "published", 10),
         }
         for item in found[:MAX_ITEMS]
@@ -132,9 +133,18 @@ async def _get(context: Context, path: str, **query: str) -> Mapping[str, object
 
 
 def _text(item: object, name: str, limit: int) -> str:
+    return _given(item, name)[:limit]
+
+
+def _words(item: object, name: str, limit: int) -> str:
+    """Text that may be quoted: where it is too long, no part of a word or number ends it."""
+    return shortened(_given(item, name), limit)
+
+
+def _given(item: object, name: str) -> str:
     value = item.get(name) if isinstance(item, Mapping) else None
     # PostgreSQL text cannot hold a zero character.
-    return value.replace("\0", "")[:limit] if isinstance(value, str) else ""
+    return value.replace("\0", "") if isinstance(value, str) else ""
 
 
 def _results(found: Mapping[str, object]) -> list[dict[str, str]]:
@@ -143,9 +153,9 @@ def _results(found: Mapping[str, object]) -> list[dict[str, str]]:
         raise Refused("unavailable", "provider_unavailable")
     return [
         {
-            "title": _text(item, "title", 200),
+            "title": _words(item, "title", 200),
             "url": _text(item, "url", 500),
-            "snippet": _text(item, "snippet", 300),
+            "snippet": _words(item, "snippet", 300),
         }
         for item in items[:MAX_RESULTS]
     ]

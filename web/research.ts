@@ -125,7 +125,7 @@ export class Research implements Panel {
     this.close();
     const text = String(found['markdown']);
     element('#brief-title').textContent = version === 'internal' ? 'Internal brief' : 'Shareable brief';
-    element('#brief-text').textContent = text;
+    element('#brief-text').textContent = unescaped(text);
     const link = element<HTMLAnchorElement>('#download');
     link.href = URL.createObjectURL(new Blob([text], {type: 'text/markdown'}));
     link.download = `${version}-brief.md`;
@@ -135,4 +135,11 @@ export class Research implements Panel {
 
 function describe(subject: Subject): string {
   return `${subject.name}, ${subject.website} (${subject.kind})`;
+}
+
+// The brief is Markdown with its special characters escaped. The page shows it as plain text,
+// where nothing needs an escape; the download keeps them.
+const ENTITIES: Record<string, string> = {'&amp;': '&', '&lt;': '<', '&gt;': '>'};
+function unescaped(markdown: string): string {
+  return markdown.replace(/\\([!-/:-@[-`{-~])|&(?:amp|lt|gt);/g, (found, character?: string) => character ?? ENTITIES[found] ?? found);
 }
