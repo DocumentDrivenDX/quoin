@@ -49,7 +49,7 @@ two workflows.
 | D4 | Which mail provider, and from which sender address? | The organization's SMTP relay if the App can reach it, else a mail service with an HTTPS API. For the first run, send only to the two test people | No alerts; findings still show on the page |
 | D5 | Which workspace, and who may create an App, a Lakebase project, a secret scope and a service principal there? | **Settled 2026-12-15: the development workspace of batten's live checks**, with a Lakebase project used by Quoin alone. The operator of those checks could create all of these there but a service principal. The App's own principal serves instead | Nothing waits |
 | D6 | Who provisions the database, and who approves permission requests? | **Settled 2026-12-15: as in batten's live checks.** The operator's own login provisions and approves. It is not an administrator. The release names an invented author, as theirs did, so this deployment does not show that an author is kept from approving. A release for real use needs two people | Nothing waits |
-| D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
+| D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace. They are fixed at install, and the data is invented. Admission by group stays a requirement and waits (FR-19) | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run is skipped |
 | D9 | May the first deployment use batten wheels built from one pinned commit? | **Settled 2026-12-15: yes, in the development workspace only.** All four wheels come from the same commit, the one Quoin's `uv.lock` pins | Nothing waits |
 
@@ -179,9 +179,10 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 6 | Facts and attributes that read as the session's person | PR 131 | In the pin | QA |
 | 7 | Jobs on a release with its own operations, with the application's bindings and more than 30 seconds | PR 124, PR 126, PR 133 | In the pin | Watch |
 | 8 | A setting for how many entries one agent turn may have in the store | PR 142 | In the pin: 2,000 by default. `limits.py` still asks for 1,000 | Research |
-| 9 | Whether another person is still admitted | PR 144, PR 160 | Open | Watch. Not QA: it has no scheduled run |
-| 10 | Table upgrades on Databricks, and people added after the first install | PR 161, for the upgrade files | Open | The second release. Not the first: it installs |
+| 9 | Whether another person is still admitted | PR 144, PR 160 | Merged, not in the pin | Watch. Not QA: it has no scheduled run |
+| 10 | Table upgrades on Databricks | PR 161, for the upgrade files | Merged, not in the pin. Waits for a pin bump | The second release. Not the first: it installs |
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
+| 12 | Admission by group (FR-19), and people added after the install | SD-022, proposed in PR 155 | Not built | Not the first deployment: its two people are fixed at install |
 
 ### UMF, Tether and the platform
 
@@ -189,6 +190,7 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 |---|---|---|
 | `umf-core`, `umf-access`, `umf-codegen` 0.10.21 | On PyPI; in the pin | QA |
 | `umf-migration-runtime` 0.10.21 | Attached to UMF's GitHub release `umf-v0.10.21`, not on PyPI. The operator downloads it | QA |
+| Shared roles: roles own the tables, and a person is known by a signed identity | Not built | Admission by group (FR-19). Not the first deployment |
 | `novirhiza-tether` 0.4.0 | On PyPI; in the pin | QA |
 | Tether accepts a tool call whose arguments are an empty string | In Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
 | `@tether/client`, `@tether/react`, `@tether/ui` | **Not on npm.** The page Quoin has does not use them; the later web application does | Quoin's first release (ADR-004) |

@@ -80,7 +80,8 @@ incrementally; the prototype runs in CI on batten's strongest tier.
 
 **Trade-offs**:
 - Stage 3 needs unbuilt batten work: ROADMAP (generic host profiles, `embedded`), ROADMAP (readiness, CONTRACT-001), group admission, BFR-05
-  and model OBO.
+  and model OBO. The first deployment does not wait for group admission: it has two named people,
+  fixed at install, and invented data (FR-19).
 - UMF `HostedTables` install is refused on Lakebase today (an open UMF issue). It does not block
   the prototype; it blocks the same model in Stage 3.
 - Provisional turn text is visible only in the owning process. Several App instances need sticky

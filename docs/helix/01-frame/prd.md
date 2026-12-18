@@ -219,7 +219,11 @@ contiguous per feature.
 - **FR-18** — One decision point authorizes every workflow run, tool call, retrieval
   and model call; anything not granted is denied.
 - **FR-19** — The host admits people by group with a default role, per the operator's
-  settings.
+  settings. **Waits** for two things: batten SD-022 (admission by group, proposed) and a UMF change
+  to shared roles, in which roles own the tables and a person is known by a signed identity. The
+  first deployment goes ahead without it, on two named people with invented data. Those people are
+  fixed at install, in two files that must match: the host's roster and the list of people installed
+  with the tables. Admission by group stays a requirement (owner, 2026-12-17).
 - **FR-20** — A person may act under a declared subset of their roles (persona
   narrowing).
 

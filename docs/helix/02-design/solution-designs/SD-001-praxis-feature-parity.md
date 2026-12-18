@@ -280,7 +280,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP-053 | Per-request person token and token-scope diagnostics | FEAT-003 | batten | batten feature request BFR-05; batten `TokenVault` (exists) | →B | Stage 3 |  |
 | CAP-054 | Workspace directory lookup for details the proxy headers lack | FEAT-003 | batten | batten Databricks identity provider (exists, SCIM) | →B | Stage 3 |  |
 | CAP-055 | Persona separate from the login, with kinds and a picker | FEAT-003 | Quoin | batten roles and groups (exist) | keep | Stage 3 | Quoin ADR-009. Persona switching is out of prototype scope. |
-| CAP-056 | Groups mapped to persona kinds | FEAT-003 | Quoin | batten ROADMAP (group admission) | keep | Stage 3 |  |
+| CAP-056 | Groups mapped to persona kinds | FEAT-003 | Quoin | batten ROADMAP (group admission) | keep | Stage 3 | Admission by group waits for batten SD-022 and the UMF shared-role change (FR-19). |
 | CAP-057 | Administrator-editable identity map with staff-directory identifier | FEAT-003 | Quoin | batten feature request BFR-02 | keep | Stage 3 |  |
 | CAP-058 | A person sees who praxis thinks they are | FEAT-003 | Quoin | batten `RequestGate` (exists) | keep | Stage 3 |  |
 | CAP-059 | One deny-by-default decision point with typed reasons | FEAT-003 | batten | batten CONTRACT-035 (Proposed; rule 7 for the default) | →B | prototype M3 | batten host allows every operation when no grants are declared today; K5 test must fail if that returns. |
