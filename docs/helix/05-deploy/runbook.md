@@ -219,10 +219,10 @@ possible until the accepted lists below are changed.
 3. Install `umf-migration-runtime` 0.10.21 from UMF's GitHub release `umf-v0.10.21` where the next command
    runs. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
 
-**Everyone must be known now.** The first deployment has two named people, fixed by this install. Nobody
-can be added to the tables after it, so wait for the second person's address and user id. Admission by
-group **waits** for batten SD-022 and the UMF shared-role change
-([FR-19](../01-frame/prd.md#subsystem-identity-personas-and-authorization)).
+**Everyone must be known now.** The first deployment has two named people, fixed by this install. A person
+added later needs `tables-migrate --add-person` ([Routine Operations](#routine-operations)), which Quoin
+has not rehearsed, so wait for the second person's address and user id. Admission by group waits for
+Quoin to configure it ([FR-19](../01-frame/prd.md#subsystem-identity-personas-and-authorization)).
 
 **The people here and in `identities.json` must be the same.** Someone on the roster who is not installed
 can sign in, but every call that reads or writes a table is `unavailable`. This prints nothing when they
@@ -352,8 +352,9 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
 
 Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts from
 an entry point in Quoin's wheel, which calls batten's `job_main`. That entry point is not written: it
-needs a research provider and a mail channel (D3 and D4). And until a job can ask whether a person is
-still admitted (batten PRs 144 and 160: merged, not in the pin), every scheduled run is skipped.
+needs a research provider and a mail channel (D3 and D4). A job can ask whether a person is still
+admitted (batten PRs 144 and 160, in the pin), but Quoin's runs do not ask yet: until they do, every
+scheduled run is skipped as `owner_not_active`.
 
 **The jobs run as the App's own service principal**, and no other. The database has one runtime
 login, the App's, and step 5 let that login act as the batch role.
@@ -548,9 +549,9 @@ own records are there.
 
 | Operation | When | How | Verify |
 |---|---|---|---|
-| Upgrade the tables | A release changes the model | Step 5 with `--expected-head <recorded head>` in place of `--install` and its config | It prints a new head; record it. **Waits** for a newer batten pin: PR 161 is merged, not in the pin, whose `tables-prepare` builds only a first install |
+| Upgrade the tables | A release changes the model | Step 5, with three changes: `tables-prepare` also takes `--previous-model`, `--previous-migration` (the file of the last install or upgrade) and a new `--migration-id`; `tables-migrate --plan` gives the head; and `tables-migrate` takes `--expected-head <head>` in place of `--install` and its config. The commands are in batten's hosting guide, "Upgrade UMF tables" | It prints a new head; record it. Not rehearsed by Quoin |
 | Remove a person | They may no longer use Quoin | Take them out of `identities.json`, then steps 3 and 6. They stay in the tables' list of people, so the check in step 5 then names them | They can no longer sign in |
-| Add a person | **(waits)** | Not possible after the install. Someone added only to `identities.json` can sign in, but every call that uses a table is `unavailable`. It waits for the same work as admission by group ([step 5](#5-install-the-tables)) | |
+| Add a person | They should use Quoin | Add them to `identities.json` (steps 3 and 6), then, as the identity that installed the tables, `tables-migrate --add-person <email> --user-id <workspace user id> --group <group>`, and restart the App: it reads the people when it starts. The command is in batten's hosting guide, "Add a person to installed tables". Someone only in `identities.json` can sign in, but every call that uses a table is `unavailable` | It prints `added`; they can open their engagements. Not rehearsed by Quoin |
 | Renew approvals | Before 90 days | `permissions list`, then step 7 | None pending |
 | Withdraw a permission | It is no longer wanted | `permissions revoke <id> --as user:<email> --reason "..."` | The next call that needs it is refused |
 | Look at the audit record's size | Monthly | Count the rows of `batten_store.audit_events` | Batten removes none |

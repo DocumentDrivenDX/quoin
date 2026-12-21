@@ -199,8 +199,8 @@ CONTRACT-035 (resource entitlements).
 
 | Need | ROADMAP item |
 |---|---|
-| Group admission with a default role (FR-19) | "Production identity"; batten SD-022, proposed. It also waits for the UMF shared-role change: roles own the tables, and a person is known by a signed identity |
-| People added after the tables are installed | Waits for the same work as FR-19: batten SD-022 and the UMF shared-role change |
+| Group admission with a default role (FR-19) | "Production identity"; batten SD-022, proposed. In the pin: with UMF tables a group admits only the people the operator has added. Quoin has not configured or rehearsed it |
+| People added after the tables are installed | In the pin: `tables-migrate --add-person` (batten SD-022). Not rehearsed by Quoin |
 | Readiness report and probes; an observations exporter | "Readiness and observations (CONTRACT-001)" follow-up |
 | A person's token held for a whole streamed turn | "Credential hold (CONTRACT-017)" follow-up |
 | `embedded` host profile | "Generic host profiles" (CONTRACT-004) |
@@ -224,7 +224,7 @@ itself. *Built*: in batten main as the state says. *Deferred*: not sent; Quoin d
 | BFR-05 | Egress as the person built for Databricks; per-person Lakebase roles are not | **Delegated person credentials beyond the hold.** On-behalf-of tokens for egress, and per-person Lakebase roles. The MCP half waits with BFR-06. | FEAT-003, FEAT-005 | CONTRACT-037 |
 | BFR-06 | Deferred | **MCP client tool sources.** MCP waits for Tether. Until then every tool is a batten operation. | FEAT-008 | CONTRACT-034 |
 | BFR-07 | Keyword search and the extractor port built; approximate search is not | **Document retrieval.** Keyword and approximate search and an extractor port over CONTRACT-026 vectors. | FEAT-011 | CONTRACT-042 |
-| BFR-08 | Transfers and per-operation time limits built for the local host; streamed outcomes are not | **File and stream transport.** Upload tokens, single-use downloads, streamed outcomes and per-operation time limits for non-agent operations. | FEAT-009, FEAT-011, FEAT-017 | CONTRACT-043 |
+| BFR-08 | Transfers built for the local and the Databricks hosts, not run on a workspace; per-operation time limits built for the local host; streamed outcomes are not | **File and stream transport.** Upload tokens, single-use downloads, streamed outcomes and per-operation time limits for non-agent operations. | FEAT-009, FEAT-011, FEAT-017 | CONTRACT-043 |
 | BFR-09 | Dropped | **Runtime artifact admission.** Plug-ins ship as reviewed releases. | None | ADR-025, CONTRACT-038, ADR-030 |
 | BFR-10 | Deferred | **Embedded UI delivery.** The first UI follows the approval-desk pattern and uses Tether's browser packages (`@tether/client`, `@tether/react`, `@tether/ui`); no SPA route helper or frames. | FEAT-017 | ADR-029 |
 | BFR-11 | Built | **Governed-data named statements and a grants report** (CONTRACT-017 v2). | FEAT-010, FEAT-002 | CONTRACT-017 v2 |

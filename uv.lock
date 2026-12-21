@@ -442,16 +442,16 @@ wheels = [
 
 [[package]]
 name = "novirhiza-tether"
-version = "0.4.0"
+version = "0.4.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/9d/385631494f434c52ebd1b6059a0871111b939a6f32ad73b280845b00fb24/novirhiza_tether-0.4.0.tar.gz", hash = "sha256:6583bb2b63f0487a2f8ada258d47a3cdb08821c9315ad81691231e8e601f26f5", size = 1498719, upload-time = "2026-12-16T01:05:08.9Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/4d/cad4d061cf74a00d67d63df15d95a6925612e056dcc8e8f560ec8f5e2c48/novirhiza_tether-0.4.2.tar.gz", hash = "sha256:882a99d3d7cfd01345983b874b9425843afce52ccb7542c5a16572b26892f5bc", size = 1515478, upload-time = "2026-12-19T21:52:02.324Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/0a/e713f035494d7898aa5400896e517ffb51de02eca2b4fa0bad3bb13b3d68/novirhiza_tether-0.4.0-py3-none-any.whl", hash = "sha256:d1ff2885a303ab6ec1e351dcca9b6e9f80a90450df9c32a6343a6bafecc6e838", size = 408893, upload-time = "2026-12-16T01:05:07.332Z" },
+    { url = "https://files.pythonhosted.org/packages/41/62/fb63ba996c3a5a0880e4a49fae4118b9b64d9320824900997e78d4e82c50/novirhiza_tether-0.4.2-py3-none-any.whl", hash = "sha256:105ba80aa397c4e766f82c4e86ca56ce677ad3b3c76f8669a77d2ccf2dcb1edd", size = 412379, upload-time = "2026-12-19T21:52:00.609Z" },
 ]
 
 [package.optional-dependencies]
@@ -466,21 +466,21 @@ postgres = [
 
 [[package]]
 name = "novirhiza-tether-web-api"
-version = "0.4.0"
+version = "0.4.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fastapi" },
     { name = "novirhiza-tether" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/92/74e928637fb45518d43c0b111fec7ff5c49930f0311dab6976b8c924dfb1/novirhiza_tether_web_api-0.4.0.tar.gz", hash = "sha256:518f7fff5725e72312a9818fa86f3555f450090a75e4c822675e61d3097b5f9d", size = 25400, upload-time = "2026-12-16T01:06:20.079Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/78/a7d36e444ec48c9b0691cf1a232ebaf629d463f718972947ec26223032ae/novirhiza_tether_web_api-0.4.2.tar.gz", hash = "sha256:14a0e4aa10d8adb86e8c1e8509fb58b1ba6a45ba0ca8d89cb9026acb7d6acf55", size = 25733, upload-time = "2026-12-19T21:52:51.393Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6f/b7/aecda896f665dec1a56cf5c7e8c6eaf6d704dc65eb054ff6b2007cf7b8a4/novirhiza_tether_web_api-0.4.0-py3-none-any.whl", hash = "sha256:c4c9203c020f3b05c70e72e674700edce64b6cd1002f7ac3b2a24eb24055ce38", size = 34439, upload-time = "2026-12-16T01:06:18.96Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/04/c3aa36b95c245743f808d0e2a734e6c686eb48dcf91ab094d2fef6f7ed61/novirhiza_tether_web_api-0.4.2-py3-none-any.whl", hash = "sha256:49e8ffd76a5a62f594d2008addf7707b61821ba56c4f483fddade3d9043957ec", size = 34791, upload-time = "2026-12-19T21:52:50.392Z" },
 ]
 
 [[package]]
 name = "novirhyza-batten"
-version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=881549898c4af8e8a940f704e7805e7a49777ca7#881549898c4af8e8a940f704e7805e7a49777ca7" }
+version = "0.1.0a4"
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=528ac6e5d85c963af73315498bfedee01b6186e5#528ac6e5d85c963af73315498bfedee01b6186e5" }
 dependencies = [
     { name = "novirhyza-batten-storage" },
     { name = "starlette" },
@@ -489,8 +489,8 @@ dependencies = [
 
 [[package]]
 name = "novirhyza-batten-local"
-version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=881549898c4af8e8a940f704e7805e7a49777ca7#881549898c4af8e8a940f704e7805e7a49777ca7" }
+version = "0.1.0a4"
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=528ac6e5d85c963af73315498bfedee01b6186e5#528ac6e5d85c963af73315498bfedee01b6186e5" }
 dependencies = [
     { name = "novirhyza-batten" },
     { name = "opentelemetry-instrumentation-psycopg" },
@@ -516,13 +516,13 @@ serving = [
 
 [[package]]
 name = "novirhyza-batten-storage"
-version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-storage&rev=881549898c4af8e8a940f704e7805e7a49777ca7#881549898c4af8e8a940f704e7805e7a49777ca7" }
+version = "0.1.0a4"
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-storage&rev=528ac6e5d85c963af73315498bfedee01b6186e5#528ac6e5d85c963af73315498bfedee01b6186e5" }
 
 [[package]]
 name = "novirhyza-batten-tether"
-version = "0.1.0a3"
-source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=881549898c4af8e8a940f704e7805e7a49777ca7#881549898c4af8e8a940f704e7805e7a49777ca7" }
+version = "0.1.0a4"
+source = { git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=528ac6e5d85c963af73315498bfedee01b6186e5#528ac6e5d85c963af73315498bfedee01b6186e5" }
 dependencies = [
     { name = "novirhiza-tether" },
     { name = "novirhiza-tether-web-api" },
@@ -567,10 +567,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=881549898c4af8e8a940f704e7805e7a49777ca7" },
-    { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=881549898c4af8e8a940f704e7805e7a49777ca7" },
-    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], marker = "extra == 'databricks'", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=881549898c4af8e8a940f704e7805e7a49777ca7" },
-    { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=881549898c4af8e8a940f704e7805e7a49777ca7" },
+    { name = "novirhyza-batten", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten&rev=528ac6e5d85c963af73315498bfedee01b6186e5" },
+    { name = "novirhyza-batten-local", extras = ["authoring"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=528ac6e5d85c963af73315498bfedee01b6186e5" },
+    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], marker = "extra == 'databricks'", git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=528ac6e5d85c963af73315498bfedee01b6186e5" },
+    { name = "novirhyza-batten-tether", extras = ["postgres"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-tether&rev=528ac6e5d85c963af73315498bfedee01b6186e5" },
     { name = "psycopg", specifier = "==3.3.7" },
 ]
 provides-extras = ["databricks"]
@@ -579,7 +579,7 @@ provides-extras = ["databricks"]
 dev = [
     { name = "httpx2", specifier = "==2.18.1" },
     { name = "markdown-it-py", specifier = "==4.0.0" },
-    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=881549898c4af8e8a940f704e7805e7a49777ca7" },
+    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], git = "https://github.com/DocumentDrivenDX/batten?subdirectory=packages%2Fbatten-local&rev=528ac6e5d85c963af73315498bfedee01b6186e5" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.4.1.post1" },
     { name = "pyyaml", specifier = "==6.0.3" },

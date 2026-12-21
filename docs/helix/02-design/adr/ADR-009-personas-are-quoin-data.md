@@ -24,8 +24,8 @@ ddx:
 
 **Status**: Proposed. Design only; nothing is built.
 
-Depends on: batten ROADMAP (group admission; batten SD-022, proposed) and the UMF shared-role change,
-which FR-19 waits for; batten roster roles and `groupRoles` (exist).
+Depends on: batten ROADMAP (group admission; batten SD-022, proposed, in the pin); batten roster roles
+and `groupRoles` (exist).
 
 ## Problem
 
@@ -41,7 +41,7 @@ content and fail ADR-003's neutral-app test.
 1. Persona is a Quoin UMF record (`Person`: persona id, login, kind, staff-directory identifier), with the
    identity map and admin operations in Quoin.
 2. batten supplies the verified login, admission by group, and roles. Quoin maps a login to a
-   persona and a persona kind to the batten roles it may use. Until admission by group is built,
+   persona and a persona kind to the batten roles it may use. Until Quoin configures admission by group,
    batten admits only the people on its roster, fixed at install (FR-19).
 3. Switching persona narrows authority, never widens it: the active persona's roles are a subset
    of the login's roles. The request to narrow is a batten mechanism (not yet a record).

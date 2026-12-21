@@ -202,7 +202,7 @@ ported eval suite passing, retired into batten or Tether, or dropped with a reco
 | Stage | Content | FEATs advanced | Batten / Tether records needed (Proposed) | Size |
 |---|---|---|---|---|
 | Prototype (M0-M8) | engagement-qa on the local host | FEAT-001, FEAT-002, FEAT-003 (no persona switching), FEAT-004 (attributes, denials), FEAT-005 (double only), FEAT-007 (read tools), FEAT-012 (engagement-qa only), FEAT-016, FEAT-017 (authored page), FEAT-018 (local host) | batten ADR-022, CONTRACT-032, CONTRACT-033 and SD-010 (merged); the rest of the plan's ids are not batten records | ~68 engineer-days |
-| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission, which waits for batten SD-022 and the UMF shared-role change (FR-19); the first deployment has two named people, fixed at install, and invented data. OBO for interactive model calls, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (authored pages with Tether's browser packages, CSP, PDF viewer) | ROADMAP: generic host profiles (`embedded`), readiness, group admission, credential hold; CONTRACT-035 rule 7 (deny by default); the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 with BFR-11 (one CONTRACT-017 pass) | about 4-5 weeks hosting, plus 25-30 days identity and audit |
+| Stage 3: embedded on Databricks | Quoin's FastAPI app runs with batten's gate, ledger, governed reads, stores and jobs embedded (batten CONTRACT-004 `embedded`). Batten identity replaces praxis identity. Group admission, in batten at the pin and not yet configured by Quoin (FR-19); the first deployment has two named people, fixed at install, and invented data. OBO for interactive model calls, with a hold that outlives a streamed turn. Readiness probes. Lakebase credentials. Tether's Databricks adapter replaces praxis gateway code. Sticky routing or a relay for provisional text. | FEAT-018 (embedded), FEAT-003 (batten identity, admission), FEAT-005 (OBO, AI Gateway, tiers), FEAT-004 (OTLP export, `traceparent`), FEAT-011 (corpus pipeline stays Quoin), FEAT-017 (authored pages with Tether's browser packages, CSP, PDF viewer) | ROADMAP: generic host profiles (`embedded`), readiness, group admission, credential hold; CONTRACT-035 rule 7 (deny by default); the CONTRACT-024 amendment (caller identity); BFR-04 (OTLP export), BFR-05 with BFR-11 (one CONTRACT-017 pass) | about 4-5 weeks hosting, plus 25-30 days identity and audit |
 | Stage 4: convergence | One concern at a time: jobs and schedules on batten (first); workflow profiles; plug-in registry retired into composition and packaging; workers; the UMF emitter moved upstream; remaining workflows carried | FEAT-015 (jobs and schedules on the platform scheduler), FEAT-006 (profiles, registry, states, skills), FEAT-008 (workers), FEAT-010 (UMF packs), FEAT-009 (artifacts as UMF records), FEAT-012 to FEAT-014 (catalog, company research, topic watch), FEAT-001 (praxis loop fully retired) | BFR-07, BFR-08; CONTRACT-020, CONTRACT-021; ROADMAP worker transport; `batten.packaging`; the upstream UMF Lakebase issue | several L items; the UMF emitter lift is external |
 | Stage 5: governance as batten concepts | Only if the owner chooses this over Quoin code: an entitlement provider backed by Truss, an OTLP audit sink with governance reporting (grants and policy report), and per-person Lakebase roles | FEAT-002 (grant-model provider), FEAT-004 (governance reporting), FEAT-003 (per-person Postgres authority), FEAT-010 (grant-model pack) | CONTRACT-035 (a second source of rows), BFR-11, BFR-05 (per-person Lakebase roles) | not sized |
 
@@ -299,14 +299,16 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
 4. **Attributes on agent tool and refusal frames.** An operation's own frames carry the inputs it
    declares, and an agent's model-call frames carry what the host's `attributes` hook returns. Since
    batten PR 112 the frames for its tool calls, refusals and state changes carry that too.
-5. **Evaluation cases that need an engagement.** `run_cases` creates the session itself and gives
-   `setup` no session id, so a case cannot choose an engagement first. It also has no check for a
-   refused tool, for text a reply must not contain, or for a citation. Those cases are ordinary
-   tests in `tests/agent` until it has.
+5. **Evaluation cases that need an engagement.** `run_cases` gave a case no way to choose an
+   engagement, and had no check for a refused tool or for text a reply must not contain. Since batten
+   PR 120 it has all three (`held`, `refused`, `reply_not_contains`). It has no check for a
+   citation. Those cases are still ordinary tests in `tests/agent`, and can move later.
 6. **An agent store on the local host.** The deployed host provisions Tether's store and recovers
-   interrupted turns; the local host does neither. `host.py` calls batten's public
+   interrupted turns. The local host did neither, so `host.py` calls batten's public
    `provision_agent_store`, `agent_store` and Tether's `recover_owner` on a database of its own in
-   the local server, and can drop that code when the local host does it.
+   the local server. Since batten PRs 121 and 176 the local host does it when the application names
+   an `agent_schema`, with `agent_client_limits` for long turns. `host.py` can drop its own code for
+   that later; nothing needs it now.
 7. **Stopping the local host with a page open.** On shutdown the local host ends its own event
    streams but not those of a mounted agent API, and it sets no limit on the wait. With one page open
    Ctrl-C never ends the process, not even a second one. A `timeout_graceful_shutdown` on its
