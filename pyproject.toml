@@ -12,17 +12,17 @@ license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]
 authors = [{name = "Synaptiq"}]
 dependencies = [
-  "novirhyza-batten==0.1.0a3",
-  "novirhyza-batten-local[authoring]==0.1.0a3",
-  "novirhyza-batten-tether[postgres]==0.1.0a3",
+  "novirhyza-batten==0.1.0a4",
+  "novirhyza-batten-local[authoring]==0.1.0a4",
+  "novirhyza-batten-tether[postgres]==0.1.0a4",
   "psycopg==3.3.7",
 ]
 
 [project.optional-dependencies]
-databricks = ["novirhyza-batten-local[lakebase,serving]==0.1.0a3"]
+databricks = ["novirhyza-batten-local[lakebase,serving]==0.1.0a4"]
 
 [dependency-groups]
-dev = ["httpx2==2.18.1", "markdown-it-py==4.0.0", "novirhyza-batten-local[lakebase,serving]==0.1.0a3", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml==6.0.3", "ruff==0.17.3", "ty==1.0.0"]
+dev = ["httpx2==2.18.1", "markdown-it-py==4.0.0", "novirhyza-batten-local[lakebase,serving]==0.1.0a4", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml==6.0.3", "ruff==0.17.3", "ty==1.0.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/novirhyza_quoin"]
@@ -30,10 +30,10 @@ packages = ["src/novirhyza_quoin"]
 # Batten's wheels are not published, so all four come from one commit of batten main.
 # Move every rev together. Delete this table when the wheels are on PyPI (ADR-004).
 [tool.uv.sources]
-novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "023b9e0b47a2e7a25f2ff07e23ecccc6f9dc42ee", subdirectory = "packages/batten" }
-novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "023b9e0b47a2e7a25f2ff07e23ecccc6f9dc42ee", subdirectory = "packages/batten-local" }
-novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "023b9e0b47a2e7a25f2ff07e23ecccc6f9dc42ee", subdirectory = "packages/batten-storage" }
-novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "023b9e0b47a2e7a25f2ff07e23ecccc6f9dc42ee", subdirectory = "packages/batten-tether" }
+novirhyza-batten = { git = "https://github.com/DocumentDrivenDX/batten", rev = "528ac6e5d85c963af73315498bfedee01b6186e5", subdirectory = "packages/batten" }
+novirhyza-batten-local = { git = "https://github.com/DocumentDrivenDX/batten", rev = "528ac6e5d85c963af73315498bfedee01b6186e5", subdirectory = "packages/batten-local" }
+novirhyza-batten-storage = { git = "https://github.com/DocumentDrivenDX/batten", rev = "528ac6e5d85c963af73315498bfedee01b6186e5", subdirectory = "packages/batten-storage" }
+novirhyza-batten-tether = { git = "https://github.com/DocumentDrivenDX/batten", rev = "528ac6e5d85c963af73315498bfedee01b6186e5", subdirectory = "packages/batten-tether" }
 
 [tool.uv]
 # The versions batten's own CI runs against at the pinned commit.

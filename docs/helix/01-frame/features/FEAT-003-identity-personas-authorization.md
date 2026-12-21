@@ -85,8 +85,8 @@ operation nobody granted is refused with a typed reason.
 - **IDN-07**: Anything not granted must be denied, including operations with no
   declared grants. (FR-18)
 - **IDN-08**: Admission must follow operator settings for groups and default role.
-  (FR-19) Waits for batten SD-022 and the UMF shared-role change, as FR-19 says. Until then the
-  host admits only the people on its roster, who are fixed at install.
+  (FR-19) Waits for Quoin to configure it, as FR-19 says. Until then the host admits only the
+  people on its roster, who are fixed at install.
 
 ### Non-Functional Requirements
 
@@ -118,7 +118,7 @@ None yet.
 
 - **Other features**: FEAT-004, FEAT-017 (admin UI).
 - **External**: batten CONTRACT-035 rule 7, batten ROADMAP (group admission; batten SD-022,
-  proposed), BFR-05; batten identity (exists). The UMF shared-role change, for IDN-08.
+  proposed; in the pin), BFR-05; batten identity (exists).
 
 ## Out of Scope
 

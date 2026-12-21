@@ -136,7 +136,7 @@ changed, and then deleted everything. It had one real person and an invented sec
 
 | Found | What it means | State |
 |---|---|---|
-| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checked the session's engagement at every gate, and each check ran `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | Changed in batten, and in the pin since (dependency 13). On local PostgreSQL behind a relay that adds 1.83 ms to each round trip, as in batten SD-030, a question that searched and read one document took 13 seconds and 5,680 round trips on the old pin, and 4.2 seconds and 1,886 on this one. The third question in the same session took 29 to 36 seconds and 13,100 round trips, and now 5.5 seconds and 2,340. The time on a workspace has not been measured again |
+| A question that read two short documents took 47 seconds; one with a search took 63 | Batten checked the session's engagement at every gate, and each check ran `locate_engagement` as a full call of about 0.2 seconds, one after another. It made 2,764 of 4,343 audit rows in six turns. The test asked for the turn's state every second, which added some | Changed in batten, and in the pin since (dependency 13). On local PostgreSQL behind a relay that adds 1.83 ms to each round trip, as in batten SD-030, a question that searched and read one document took 13 seconds and 5,680 round trips on the old pin, and 4.2 seconds and 1,886 from batten `023b9e0b` on; the current pin measured the same round trips. The third question in the same session took 29 to 36 seconds and 13,100 round trips, and now 5.5 seconds and 2,340: each question in a session still adds about 230. The time on a workspace has not been measured again |
 | A database command in a child process cannot sign in | The runbook's recipe was wrong | Corrected |
 | Nobody can be added to the tables after the install | The second person must be known before step 3 | In the runbook |
 
@@ -183,7 +183,7 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 9 | Whether another person is still admitted | PR 144, PR 160 | In the pin. Quoin's jobs do not ask yet: their entry point is not written | Watch. Not QA: it has no scheduled run |
 | 10 | Table upgrades on Databricks | PR 161, for the upgrade files | In the pin. Not rehearsed by Quoin | The second release. Not the first: it installs |
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
-| 12 | Admission by group (FR-19), and people added after the install | SD-022 (proposed), PR 193 | In the pin for a deployment without UMF tables. One that serves UMF tables, as Quoin does, is refused at start until UMF supports one shared database role | Not the first deployment: its two people are fixed at install |
+| 12 | Admission by group (FR-19), and people added after the install | SD-022 (proposed), PR 193, PR 198, PR 204, PR 205 | In the pin, also for a release that declares agents and serves UMF tables, as Quoin's does. With UMF tables a group admits only the people the operator has added, one at a time, with `tables-migrate --add-person`, and the host reads them when it starts. The start is refused unless the stores binding lists audit and identity. Not configured or rehearsed by Quoin; not run on a workspace | Not the first deployment: its two people are fixed at install |
 | 13 | Fewer database round trips in a turn: an allowed answer about the session's engagement used again for less than one second in a running turn; no liveness query on a store connection used in the last five seconds; one recorded check for one read-back of a session, with Tether 0.4.1 | PR 169, PR 171, PR 180, PR 195 | In the pin. Not run on a workspace | QA: a question takes less time |
 
 ### UMF, Tether and the platform
@@ -192,8 +192,8 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 |---|---|---|
 | `umf-core`, `umf-access`, `umf-codegen` 0.10.21 | On PyPI; in the pin | QA |
 | `umf-migration-runtime` 0.10.21 | Attached to UMF's GitHub release `umf-v0.10.21`, not on PyPI. The operator downloads it | QA |
-| Shared roles: roles own the tables, and a person is known by a signed identity | Not built | Admission by group (FR-19). Not the first deployment |
-| `novirhiza-tether` 0.4.1 | On PyPI; in the pin | QA |
+| Shared roles: roles own the tables, and a person is known by a signed identity | Paused by the owner on 2026-12-18 (batten SD-022). Nothing waits for it: batten row 12 adds people one at a time | Nothing now |
+| `novirhiza-tether` 0.4.2 | On PyPI; in the pin | QA |
 | Tether accepts a tool call whose arguments are an empty string | Since Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
 | `@tether/client`, `@tether/react`, `@tether/ui` | **Not on npm.** The page Quoin has does not use them; the later web application does | Quoin's first release (ADR-004) |
 | `pgserver-pg18` 18.7.0 | On PyPI | QA |

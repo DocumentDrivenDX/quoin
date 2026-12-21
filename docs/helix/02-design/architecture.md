@@ -199,8 +199,8 @@ CONTRACT-035 (resource entitlements).
 
 | Need | ROADMAP item |
 |---|---|
-| Group admission with a default role (FR-19) | "Production identity"; batten SD-022, proposed. It also waits for the UMF shared-role change: roles own the tables, and a person is known by a signed identity |
-| People added after the tables are installed | Waits for the same work as FR-19: batten SD-022 and the UMF shared-role change |
+| Group admission with a default role (FR-19) | "Production identity"; batten SD-022, proposed. In the pin: with UMF tables a group admits only the people the operator has added. Quoin has not configured or rehearsed it |
+| People added after the tables are installed | In the pin: `tables-migrate --add-person` (batten SD-022). Not rehearsed by Quoin |
 | Readiness report and probes; an observations exporter | "Readiness and observations (CONTRACT-001)" follow-up |
 | A person's token held for a whole streamed turn | "Credential hold (CONTRACT-017)" follow-up |
 | `embedded` host profile | "Generic host profiles" (CONTRACT-004) |
