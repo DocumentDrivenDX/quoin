@@ -65,7 +65,8 @@ that is filled in.
 
 ### 1. Create the workspace resources
 
-1. Copy `deploy/databricks.yml` to the directory that holds `$SRC`. It describes a Lakebase project with
+1. Copy `deploy/databricks.yml` to the directory that holds `$SRC`. Keep `$BATTEN` out of that directory:
+   the bundle uploads everything in it. It describes a Lakebase project with
    PostgreSQL 18, and the App with the user API scope `model-serving`, its database and its two
    secrets. Choose the name with the variable `name`; the default is `quoin`.
    Batten's database roles have fixed names and are shared by every database of a branch, so no other
@@ -104,7 +105,11 @@ that is filled in.
    for p in batten batten-local batten-tether batten-storage; do
      uv build --wheel "$BATTEN/packages/$p" --out-dir "$SRC/wheels"
    done
+   rm "$SRC/wheels/.gitignore"
    ```
+
+   `uv build` writes that `.gitignore`, and `databricks sync` obeys it: with the file there, step 6 leaves
+   the wheels out without a word and the App fails with `Error installing packages`.
 
 3. Package the App as a uv project. Starting from Quoin's lock file keeps the versions that its CI ran:
 
@@ -423,7 +428,10 @@ locked `protobuf` 7 crashes the kernel. A job avoids that by leaving the package
    `packaging`, `certifi`, `requests`, `urllib3`, `idna`, `charset-normalizer`, `cffi`, `cryptography`,
    `google-auth`, `typing-extensions`, `platformdirs`, `anyio`, `pyasn1`, `pyasn1-modules`, `click`,
    `sniffio`, `pycparser`, `pygments` and `tzdata`.
-4. Read the result with `databricks jobs get-run-output <task run id>`. Delete the run afterwards with
+4. Read the result with `databricks jobs get-run-output <task run id>`. The platform repeats a failed
+   attempt by itself, so a run can have two tasks: read the last one. On the workspace on 2026-12-16 the first attempt
+   of step 4 aborted (`SIGABRT`) and the second passed. If an attempt of `--install` ends
+   like that, find out whether it installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
    `databricks jobs delete-run <run id>`.
 
 ## Settings
