@@ -29,8 +29,7 @@ commit that `pyproject.toml` names has every part that engagement-qa needs. What
 
 - **Component**: Quoin as one Databricks App that embeds the batten host, with fabricated data.
 - **Version**: `novirhyza-quoin` 0.1.0a1, in a development workspace. This is not a release:
-  [ADR-004](../02-design/adr/ADR-004-own-repository-and-distribution.md) keeps that for published
-  batten wheels.
+  [ADR-004](../02-design/adr/ADR-004-own-repository-and-distribution.md) keeps that for a release.
 - **Steps**: the [runbook](runbook.md#first-deployment).
 - **Smoke test**: `scripts/smoke_workspace.py`.
 
@@ -51,7 +50,7 @@ two workflows.
 | D6 | Who provisions the database, and who approves permission requests? | **Settled 2026-12-15: as in batten's live checks.** The operator's own login provisions and approves. It is not an administrator. The release names an invented author, as theirs did, so this deployment does not show that an author is kept from approving. A release for real use needs two people | Nothing waits |
 | D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace. They are fixed at install, and the data is invented. Admission by group stays a requirement and waits (FR-19) | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run is skipped |
-| D9 | May the first deployment use batten wheels built from one pinned commit? | **Settled 2026-12-15: yes, in the development workspace only.** All four wheels come from the same commit, the one Quoin's `uv.lock` pins | Nothing waits |
+| D9 | May the first deployment use batten wheels not yet released? | **Settled 2026-12-15: yes, in the development workspace only.** Superseded 2026-12-24: the wheels are now the published 0.1.0a5, which `uv.lock` pins with hashes | Nothing waits |
 
 ### The model endpoint
 
@@ -166,7 +165,7 @@ an engagement the session was not started about. That opens no document; see the
 ## Dependencies
 
 State on 2026-12-18. "QA" marks what a deployment of engagement-qa alone needs; "Watch" is the topic
-watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
+watch. "In the pin" means that the batten release in `pyproject.toml` has it.
 
 ### Batten
 
@@ -182,9 +181,10 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 8 | A setting for how many entries one agent turn may have in the store | PR 142 | In the pin: 2,000 by default. `limits.py` still asks for 1,000 | Research |
 | 9 | Whether another person is still admitted | PR 144, PR 160 | In the pin. Quoin's jobs do not ask yet: their entry point is not written | Watch. Not QA: it has no scheduled run |
 | 10 | Table upgrades on Databricks | PR 161, for the upgrade files | In the pin. Not rehearsed by Quoin | The second release. Not the first: it installs |
-| 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **Not on PyPI** | Quoin's first release, not the first deployment (D9) |
+| 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **On PyPI at 0.1.0a5** (not `-lintel`, which Quoin does not use); Quoin pins it from there since 2026-12-24 | Nothing waits |
 | 12 | Admission by group (FR-19), and people added after the install | SD-022 (proposed), PR 193, PR 198, PR 204, PR 205 | In the pin, also for a release that declares agents and serves UMF tables, as Quoin's does. With UMF tables a group admits only the people the operator has added, one at a time, with `tables-migrate --add-person`, and the host reads them when it starts. The start is refused unless the stores binding lists audit and identity. Not configured or rehearsed by Quoin; not run on a workspace | Not the first deployment: its two people are fixed at install |
 | 13 | Fewer database round trips in a turn: an allowed answer about the session's engagement used again for less than one second in a running turn; no liveness query on a store connection used in the last five seconds; one recorded check for one read-back of a session, with Tether 0.4.1 | PR 169, PR 171, PR 180, PR 195 | In the pin. Not run on a workspace | QA: a question takes less time |
+| 14 | Batten's start check for the module lock (ADR-023, 0.1.0a5): the Databricks host compares every installed distribution with its `databricks-apps` lock and refuses with `dependency_unapproved`; it cannot be turned off | batten 0.1.0a5 | **Blocks the next Databricks deployment.** Quoin as it is would be refused: the lock covers Python 3.11 only and Quoin needs 3.13; `novirhyza-batten-tether` and Tether are not in the lock; Quoin's wheel is installed from a local file; `uv` may add unowned files to the environment. `python -P` is done (`deploy/app.yaml`) | Everything on Databricks, until batten ships a lock or host profile that covers Quoin |
 
 ### UMF, Tether and the platform
 

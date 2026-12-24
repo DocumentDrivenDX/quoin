@@ -22,7 +22,15 @@ ddx:
 engagement-qa, document search and one person, apart from the corrections to
 [database steps](#running-a-database-step-inside-the-workspace) that this page now has. Everything it
 created was deleted. The checks that need a second person have not run. The batten commands are those of
-the batten commit that `pyproject.toml` names. A step marked **(waits)** cannot be done yet.
+the batten release that `pyproject.toml` names (0.1.0a5 since 2026-12-24; the recorded run used
+the commit before it). A step marked **(waits)** cannot be done yet.
+
+> **Blocked at 0.1.0a5.** Batten 0.1.0a5 adds a start check on the Databricks host that compares every
+> installed distribution with the `databricks-apps` module lock (ADR-023). It cannot be turned off.
+> Quoin as it is would be refused with `dependency_unapproved`: the lock covers Python 3.11 only and
+> Quoin needs 3.13; `novirhyza-batten-tether` and Tether are not in the lock; Quoin's wheel is installed
+> from a local file; and `uv` may add files to the environment that no distribution owns. Step 6 will
+> not start the App until batten ships a lock or host profile that covers Quoin. Do not deploy until then.
 
 ## Service Summary
 
@@ -55,7 +63,7 @@ Lakebase is reachable only inside the workspace, so the commands of steps 4, 5 a
 export NAME=quoin-test-1                 # every resource; a test name starts with quoin-test-
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
-export BATTEN=/absolute/path/batten      # a batten checkout at the commit Quoin pins
+export BATTEN=/absolute/path/batten      # a batten checkout of release 0.1.0a5, for its scripts
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -98,14 +106,15 @@ that is filled in.
 ### 2. Build the release
 
 1. Check out Quoin at the release commit, with its CI green.
-2. Build Quoin's wheel and, while batten is unpublished, batten's four:
+2. Build Quoin's wheel and download batten's four from PyPI at the version in Quoin's lock file:
 
    ```sh
    uv build --wheel --out-dir "$SRC/wheels"
    for p in batten batten-local batten-tether batten-storage; do
-     uv build --wheel "$BATTEN/packages/$p" --out-dir "$SRC/wheels"
+     uv run --no-project --with pip pip download --no-deps "novirhyza-$p==0.1.0a5" \
+       --only-binary :all: --dest "$SRC/wheels"
    done
-   rm "$SRC/wheels/.gitignore"
+   rm -f "$SRC/wheels/.gitignore"
    ```
 
    `uv build` writes that `.gitignore`, and `databricks sync` obeys it: with the file there, step 6 leaves

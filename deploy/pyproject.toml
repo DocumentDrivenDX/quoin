@@ -1,6 +1,8 @@
 # What Databricks Apps installs. Copy it to the App's source directory, beside `wheels/`, and lock
 # it there; see docs/helix/05-deploy/runbook.md. Apps runs a source with a requirements.txt on
 # Python 3.11, where Quoin does not install, so that file must not be in the source directory.
+# Batten 0.1.0a5's start check compares the installed set with its Python 3.11 lock and would
+# refuse this one (runbook, top; deployment checklist, dependency 14).
 [project]
 name = "quoin-app"
 version = "0"
@@ -16,7 +18,7 @@ dependencies = [
 # The wheels are not published. Their versions are in their names.
 [tool.uv.sources]
 novirhyza-quoin = {path = "wheels/novirhyza_quoin-0.1.0a1-py3-none-any.whl"}
-novirhyza-batten = {path = "wheels/novirhyza_batten-0.1.0a4-py3-none-any.whl"}
-novirhyza-batten-local = {path = "wheels/novirhyza_batten_local-0.1.0a4-py3-none-any.whl"}
-novirhyza-batten-storage = {path = "wheels/novirhyza_batten_storage-0.1.0a4-py3-none-any.whl"}
-novirhyza-batten-tether = {path = "wheels/novirhyza_batten_tether-0.1.0a4-py3-none-any.whl"}
+novirhyza-batten = {path = "wheels/novirhyza_batten-0.1.0a5-py3-none-any.whl"}
+novirhyza-batten-local = {path = "wheels/novirhyza_batten_local-0.1.0a5-py3-none-any.whl"}
+novirhyza-batten-storage = {path = "wheels/novirhyza_batten_storage-0.1.0a5-py3-none-any.whl"}
+novirhyza-batten-tether = {path = "wheels/novirhyza_batten_tether-0.1.0a5-py3-none-any.whl"}
