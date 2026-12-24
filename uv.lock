@@ -532,6 +532,7 @@ dependencies = [
     { name = "novirhyza-batten-storage" },
     { name = "novirhyza-batten-tether", extra = ["postgres"] },
     { name = "psycopg" },
+    { name = "umf-access" },
 ]
 
 [package.optional-dependencies]
@@ -562,6 +563,7 @@ requires-dist = [
     { name = "novirhyza-batten-storage", specifier = "==0.1.0a5" },
     { name = "novirhyza-batten-tether", extras = ["postgres"], specifier = "==0.1.0a5" },
     { name = "psycopg", specifier = "==3.3.7" },
+    { name = "umf-access", specifier = "==0.10.24" },
 ]
 provides-extras = ["databricks"]
 

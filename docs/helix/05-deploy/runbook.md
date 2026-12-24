@@ -131,7 +131,7 @@ that is filled in.
    with Quoin's own wheel passed to batten's preparation script by its `--wheel` flag, and no
    `deploy/pyproject.toml`. That needs the lock to include `novirhyza-batten-tether` and the Tether
    serving closure, and the host to admit exactly one declared application wheel by hash; both are
-   being built in batten. Until then, the interim, which batten's start check refuses, is a uv project on
+   being built in batten (PR 298, ADR-024, open). Until then, the interim, which batten's start check refuses, is a uv project on
    Python 3.11, starting from Quoin's lock file so that it keeps the versions that CI ran:
 
    ```sh

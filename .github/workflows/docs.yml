@@ -30,6 +30,13 @@ jobs:
           uv run ruff check src tests
           uv run ruff format --check src tests
           uv run ty check
+      - name: Runtime dependencies alone import the app and batten's hosted tables
+        run: |
+          uv export --frozen --no-dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/runtime.txt"
+          uv venv --python 3.11 "$RUNNER_TEMP/runtime"
+          uv pip install --python "$RUNNER_TEMP/runtime" -r "$RUNNER_TEMP/runtime.txt" .
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/runtime/bin/python" -P -c "import umf_access, novirhyza_quoin.databricks, batten.umf_postgres.hosted_tables"
       - name: Unit tests
         run: uv run pytest
       - name: Build the wheel

@@ -17,6 +17,7 @@ dependencies = [
   "novirhyza-batten-local==0.1.0a5",
   "novirhyza-batten-tether[postgres]==0.1.0a5",
   "psycopg==3.3.7",
+  "umf-access==0.10.24",
 ]
 
 [project.optional-dependencies]
