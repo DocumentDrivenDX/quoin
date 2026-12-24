@@ -165,7 +165,7 @@ an engagement the session was not started about. That opens no document; see the
 ## Dependencies
 
 State on 2026-12-18. "QA" marks what a deployment of engagement-qa alone needs; "Watch" is the topic
-watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
+watch. "In the pin" means that the batten release in `pyproject.toml` has it.
 
 ### Batten
 
@@ -184,6 +184,7 @@ watch. "In the pin" means that the batten commit in `pyproject.toml` has it.
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **On PyPI at 0.1.0a5** (not `-lintel`, which Quoin does not use); Quoin pins it from there since 2026-12-24 | Nothing waits |
 | 12 | Admission by group (FR-19), and people added after the install | SD-022 (proposed), PR 193, PR 198, PR 204, PR 205 | In the pin, also for a release that declares agents and serves UMF tables, as Quoin's does. With UMF tables a group admits only the people the operator has added, one at a time, with `tables-migrate --add-person`, and the host reads them when it starts. The start is refused unless the stores binding lists audit and identity. Not configured or rehearsed by Quoin; not run on a workspace | Not the first deployment: its two people are fixed at install |
 | 13 | Fewer database round trips in a turn: an allowed answer about the session's engagement used again for less than one second in a running turn; no liveness query on a store connection used in the last five seconds; one recorded check for one read-back of a session, with Tether 0.4.1 | PR 169, PR 171, PR 180, PR 195 | In the pin. Not run on a workspace | QA: a question takes less time |
+| 14 | Batten's start check for the module lock (ADR-023, 0.1.0a5): the Databricks host compares every installed distribution with its `databricks-apps` lock and refuses with `dependency_unapproved`; it cannot be turned off | batten 0.1.0a5 | **Blocks the next Databricks deployment.** Quoin as it is would be refused: the lock covers Python 3.11 only and Quoin needs 3.13; `novirhyza-batten-tether` and Tether are not in the lock; Quoin's wheel is installed from a local file; `uv` may add unowned files to the environment. `python -P` is done (`deploy/app.yaml`) | Everything on Databricks, until batten ships a lock or host profile that covers Quoin |
 
 ### UMF, Tether and the platform
 

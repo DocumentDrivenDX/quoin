@@ -22,7 +22,15 @@ ddx:
 engagement-qa, document search and one person, apart from the corrections to
 [database steps](#running-a-database-step-inside-the-workspace) that this page now has. Everything it
 created was deleted. The checks that need a second person have not run. The batten commands are those of
-the batten commit that `pyproject.toml` names. A step marked **(waits)** cannot be done yet.
+the batten release that `pyproject.toml` names (0.1.0a5 since 2026-12-24; the recorded run used
+the commit before it). A step marked **(waits)** cannot be done yet.
+
+> **Blocked at 0.1.0a5.** Batten 0.1.0a5 adds a start check on the Databricks host that compares every
+> installed distribution with the `databricks-apps` module lock (ADR-023). It cannot be turned off.
+> Quoin as it is would be refused with `dependency_unapproved`: the lock covers Python 3.11 only and
+> Quoin needs 3.13; `novirhyza-batten-tether` and Tether are not in the lock; Quoin's wheel is installed
+> from a local file; and `uv` may add files to the environment that no distribution owns. Step 6 will
+> not start the App until batten ships a lock or host profile that covers Quoin. Do not deploy until then.
 
 ## Service Summary
 
