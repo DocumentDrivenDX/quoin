@@ -27,10 +27,16 @@ the commit before it). A step marked **(waits)** cannot be done yet.
 
 > **Blocked at 0.1.0a5.** Batten 0.1.0a5 adds a start check on the Databricks host that compares every
 > installed distribution with the `databricks-apps` module lock (ADR-023). It cannot be turned off.
-> Quoin as it is would be refused with `dependency_unapproved`: the lock covers Python 3.11 only and
-> Quoin needs 3.13; `novirhyza-batten-tether` and Tether are not in the lock; Quoin's wheel is installed
-> from a local file; and `uv` may add files to the environment that no distribution owns. Step 6 will
-> not start the App until batten ships a lock or host profile that covers Quoin. Do not deploy until then.
+> Quoin as it is would be refused with `dependency_unapproved`: `novirhyza-batten-tether` and Tether
+> are not in the lock; Quoin's wheel is installed from a local file; and `uv` may add files to the
+> environment that no distribution owns. Quoin now runs on the lock's Python 3.11 and its third-party
+> versions (see below), so those three remain. Step 6 will not start the App until batten ships a
+> lock that includes the Tether serving closure and a way to admit one declared application wheel by
+> hash. Do not deploy until then.
+>
+> **Databricks Apps runs Python 3.11, and so does Quoin.** There is one version and no 3.13 path:
+> `requires-python` is `>=3.11,<3.12`, CI runs the unit and integration suites on 3.11, and the
+> deploy files name 3.11.
 
 ## Service Summary
 
@@ -120,14 +126,19 @@ that is filled in.
    `uv build` writes that `.gitignore`, and `databricks sync` obeys it: with the file there, step 6 leaves
    the wheels out without a word and the App fails with `Error installing packages`.
 
-3. Package the App as a uv project. Starting from Quoin's lock file keeps the versions that its CI ran:
+3. Package the App. **(waits, on batten)** The target is the `requirements.txt` that
+   `python "$BATTEN/scripts/host_locks.py" requirements databricks-apps --wheels "$SRC/wheels"` writes,
+   with Quoin's own wheel passed to batten's preparation script by its `--wheel` flag, and no
+   `deploy/pyproject.toml`. That needs the lock to include `novirhyza-batten-tether` and the Tether
+   serving closure, and the host to admit exactly one declared application wheel by hash; both are
+   being built in batten. Until then, the interim, which batten's start check refuses, is a uv project on
+   Python 3.11, starting from Quoin's lock file so that it keeps the versions that CI ran:
 
    ```sh
    cp deploy/pyproject.toml uv.lock "$SRC/"
    (cd "$SRC" && uv lock)
    ```
 
-   Do not add a `requirements.txt`: the App then runs on Python 3.11, where Quoin does not install.
 4. Copy `deploy/people.example.json` to `$REL-people.json` and fill in the test people. It gives each one
    the database role of one of the fabricated people, and with it that person's engagements. In the
    example the first person reads one engagement, and the second is refused one of its documents.

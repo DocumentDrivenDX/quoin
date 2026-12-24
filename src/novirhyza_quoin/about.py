@@ -6,11 +6,15 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from typing import TypeVar
 
 from batten.contracts import OperationOutcome
 from batten.tether import AgentCall, AgentRequest
 
 from . import research_agent, watch, watch_agent, workflows
+
+K = TypeVar("K")
+V = TypeVar("V")
 
 # Runs one of Quoin's queries as the person the call or request is about.
 Ask = Callable[
@@ -26,7 +30,7 @@ MAX_REMEMBERED = 4096  # sessions; the oldest is asked for again
 NONE_SECONDS = 5.0  # how long a session that holds none is believed to, outside a turn
 
 
-def _remember[K, V](kept: dict[K, V], key: K, value: V) -> None:
+def _remember(kept: dict[K, V], key: K, value: V) -> None:
     if len(kept) >= MAX_REMEMBERED:
         del kept[next(iter(kept))]
     kept[key] = value

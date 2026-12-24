@@ -6,7 +6,7 @@
 [project]
 name = "quoin-app"
 version = "0"
-requires-python = "==3.13.*"
+requires-python = "==3.11.*"
 dependencies = [
   "novirhyza-quoin[databricks]",
   "novirhyza-batten",
