@@ -22,7 +22,7 @@ application with Tether as the agent loop. Code is in `src/novirhyza_quoin`, tes
   has a CI step), `uv run ruff check src tests`, `uv run ty check`, `uv run pytest`,
   `uv run pytest -m integration`, and for the page (`web/`, tests in `tests/web`) `bun run build` then
   `bun run test:native`.
-- Batten comes from PyPI at one pinned release (`pyproject.toml`, `uv.lock`); move all its `==` pins together, and the wheel names in `deploy/pyproject.toml`.
+- Batten comes from PyPI at one pinned release (`pyproject.toml`, `uv.lock`); move all its `==` pins together. The App does not use them: it installs the `requirements.txt` that batten's `prepare_databricks_app.py --wheels` writes (batten ADR-024).
 - Fabricated data only. No client, organization or personal names, credentials or operational data:
   the repository will be published. MIT OR Apache-2.0, Copyright Synaptiq.
 - praxis-harness is reference material only; do not copy its handling banners, organization-specific text or

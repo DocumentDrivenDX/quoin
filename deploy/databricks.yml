@@ -9,7 +9,7 @@ variables:
     description: The name of every resource, and of the secret scope made before it
     default: quoin
   source:
-    description: The App's source directory, with app.yaml, pyproject.toml, uv.lock, wheels and deployment
+    description: The App's source directory, with app.yaml, requirements.txt, wheels and deployment
     default: ./quoin-app
 
 resources:
