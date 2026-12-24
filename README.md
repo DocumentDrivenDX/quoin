@@ -63,7 +63,7 @@ uv run pytest -m integration       # on a local PostgreSQL it starts itself
 bun run test:native               # the page in a browser, after `bun run build`
 ```
 
-Batten's packages are not on PyPI yet, so `uv sync` builds them from one pinned commit of Batten.
+Batten's packages come from PyPI, pinned to one release (0.1.0a5) in `pyproject.toml` and `uv.lock`.
 
 ## License
 
