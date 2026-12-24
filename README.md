@@ -26,7 +26,7 @@ It serves fabricated people, engagements and documents, and a rule-based demo mo
 machine only. It needs [uv](https://docs.astral.sh/uv/) and [bun](https://bun.sh/).
 
 ```sh
-uv sync --frozen --python 3.13
+uv sync --frozen --python 3.11
 bun install --frozen-lockfile
 bun run build
 uv run python -m novirhyza_quoin init     # once; installs PostgreSQL data in .local/quoin
@@ -55,7 +55,7 @@ It prints the alerts it would send.
 With [uv](https://docs.astral.sh/uv/) installed:
 
 ```sh
-uv sync --frozen --python 3.13
+uv sync --frozen --python 3.11
 python3 scripts/check_docs.py
 uv run scripts/check_build.py
 uv run pytest

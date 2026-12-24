@@ -7,32 +7,80 @@ name = "novirhyza-quoin"
 version = "0.1.0a1"
 description = "Quoin: governed AI workflows for professional-services work, on Batten and Tether"
 readme = "README.md"
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.11,<3.12"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]
 authors = [{name = "Synaptiq"}]
 dependencies = [
   "novirhyza-batten==0.1.0a5",
-  "novirhyza-batten-local[authoring]==0.1.0a5",
+  "novirhyza-batten-storage==0.1.0a5",
+  "novirhyza-batten-local==0.1.0a5",
   "novirhyza-batten-tether[postgres]==0.1.0a5",
   "psycopg==3.3.7",
+  "umf-access==0.10.24",
 ]
 
 [project.optional-dependencies]
 databricks = ["novirhyza-batten-local[lakebase,serving]==0.1.0a5"]
 
 [dependency-groups]
-dev = ["httpx2==2.18.1", "markdown-it-py==4.0.0", "novirhyza-batten-local[lakebase,serving]==0.1.0a5", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml==6.0.3", "ruff==0.17.3", "ty==1.0.0"]
+build = ["novirhyza-batten-local[authoring]==0.1.0a5"]
+dev = [{include-group = "build"}, "httpx2==2.18.1", "markdown-it-py==4.0.0", "novirhyza-batten-local[lakebase,serving]==0.1.0a5", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml==6.0.3", "ruff==0.17.3", "ty==1.0.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/novirhyza_quoin"]
 
 [tool.uv]
-# The versions batten's own CI runs against at the pinned release.
-constraint-dependencies = ["pgserver-pg18==18.7.0", "umf-weft==0.4.59", "psycopg==3.3.7"]
+# Third-party versions of batten's databricks-apps lock (0.1.0a5), so Quoin's tests run on what the
+# App runs. Move them with the batten pin: `scripts/host_locks.py requirements databricks-apps`.
+constraint-dependencies = [
+  "annotated-types==0.8.0",
+  "anyio==4.16.0",
+  "certifi==2026.11.20",
+  "cffi==2.1.1",
+  "charset-normalizer==3.5.3",
+  "click==8.5.0",
+  "cryptography==51.0.1",
+  "databricks-sdk==0.173.0",
+  "fasteners==0.20",
+  "google-auth==2.63.3",
+  "h11==0.16.0",
+  "idna==3.20",
+  "opentelemetry-api==1.45.2",
+  "opentelemetry-instrumentation==0.66b2",
+  "opentelemetry-instrumentation-dbapi==0.66b2",
+  "opentelemetry-instrumentation-psycopg==0.66b2",
+  "opentelemetry-sdk==1.45.2",
+  "opentelemetry-semantic-conventions==0.66b2",
+  "packaging==26.3",
+  "pgserver-pg18==18.7.0",
+  "pip==24.0",
+  "platformdirs==4.14.3",
+  "protobuf==7.36.2",
+  "psutil==7.2.2",
+  "psycopg==3.3.7",
+  "psycopg-binary==3.3.7",
+  "psycopg-pool==3.3.3",
+  "pyasn1==0.6.5",
+  "pyasn1-modules==0.4.2",
+  "pycparser==3.12",
+  "pydantic==2.14.2",
+  "pydantic-core==2.50.2",
+  "requests==2.34.2",
+  "setuptools==79.0.1",
+  "starlette==1.10.0",
+  "typing-extensions==4.16.0",
+  "typing-inspection==0.4.4",
+  "umf-access==0.10.24",
+  "umf-core==0.10.24",
+  "urllib3==2.8.0",
+  "uvicorn==0.54.0",
+  "wrapt==2.5.2",
+  "umf-weft==0.4.59",
+]
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py311"
 extend-exclude = ["*.md"]
 
 [tool.ruff.lint]

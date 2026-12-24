@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.11"
 # dependencies = ["PyYAML==6.0.3"]
 # ///
 """Check ADR-003 imports and CI coverage. Run with uv run scripts/check_build.py."""
