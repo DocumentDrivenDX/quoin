@@ -190,6 +190,16 @@ def manifest(
     }
 
 
+def _has_alert_channel(notify: Mapping[str, object]) -> bool:
+    """The file names the alerts' channel, and that channel has the alerts' template."""
+    channels = notify.get("channels")
+    channel = channels.get(alerts.CHANNEL) if isinstance(channels, Mapping) else None
+    templates = channel.get("templates") if isinstance(channel, Mapping) else None
+    return (
+        isinstance(templates, Mapping | list | tuple) and alerts.TEMPLATE in templates
+    )
+
+
 def capabilities(
     parts: Iterable[Workflow],
     notify: Mapping[str, object] | None,
@@ -201,13 +211,10 @@ def capabilities(
     components = [*STORES, *(name for part in parts for name in part.stores)]
     if ("notify" in components) != (notify is not None):
         raise ValueError("a mail channel goes with topic-watch, and only with it")
-    channels = {} if notify is None else notify.get("channels")
-    if notify is not None and not (
-        isinstance(channels, Mapping) and alerts.CHANNEL in channels
-    ):
+    if notify is not None and not _has_alert_channel(notify):
         raise ValueError(
-            f"the mail channel file names no channel `{alerts.CHANNEL}`, which the alerts of "
-            "topic-watch are sent through"
+            f"the mail channel file names no channel `{alerts.CHANNEL}` with the template "
+            f"`{alerts.TEMPLATE}`, which the alerts of topic-watch are sent through"
         )
     settings = {name: value for part in parts for name, value in part.settings.items()}
     hooks = [hook for part in parts for hook in part.hooks]

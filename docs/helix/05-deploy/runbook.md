@@ -60,6 +60,38 @@ project included, and a listing found nothing left.
 The run was made from commit aeb6ebc7; the commit after it adds only the refusal of control characters in request keys and a wording correction in the checklist, and no workspace run was made for it.
 Since then the branch has taken in main with pull request 45, which changes the step script only by refusing a settings file that gives both or neither of `args` and `script`; every settings file of this run gave exactly one, and 45's changes to `login.py` and `extension_check.py` are not used by a per-person installation. No workspace run was made for the merge.
 
+A fourth run on 2026-12-25, on the development workspace, rehearsed the updates of
+[standing operations](standing-operations.md), on batten `ffbec22c` and a throwaway installation with a role per
+person, fabricated data and engagement-qa only. The installation was built from main at `cb3f2be`, and followed this
+runbook literally: steps 1 to 8 ran, 21 requests were approved (the same digests as in the earlier local
+rehearsal), 9 smoke checks passed and 2 were not run (a second person); about 18 minutes from `bundle deploy` to the
+loaded records, with debugging. Where the runbook was wrong: the bundle's own name collided with another
+installation's state in the same workspace home (step 1, corrected above), and `sync` removes files (step 6,
+corrected above). Then, each as one release built from a throwaway copy of the source, never committed:
+
+- **Update A, code only** (`cb3f2be` with one string changed, wheel version raised): the release documents were
+  byte-identical and `tables-prepare` gave the install's migration, so no table step. A wheel with the
+  **same** version was not installed again by the platform and the start check refused it; with a raised
+  version, and a wrong digest in `app.yaml` the deploy was refused (`environment approval digest differs`) while the
+  previous deployment kept serving, and with the right digest it deployed in about 40 s. `sync` sent six files and
+  deleted the old wheel. No approval was asked. Smoke 9 passed, 2 not run. Audit rows 216 to 458, nothing lost.
+- **Update B, company research added** (main at `f65ed3a7`, which includes pull request 53; not a local merge; wheel
+  version raised): 11 requests pending and the 21 earlier still approved; the approving run took 140 s; the App
+  started; `propose_subject`, `confirm_subject` and `web_search` of company research returned the recorded
+  answer. Smoke 9 passed, 2 not run. Row counts after: audit 688, nothing lost.
+- **Update C, one nullable column** (`eng_note` on `Engagement`, wheel version raised): a Lakebase branch
+  of the project was made first (5 s). The App was stopped, `tables-prepare` took 43 s, the plan printed the digest of
+  the prepared migration and the install's head, the upgrade job took 93 s and printed a new head, and
+  `--grant-batch` ran again (`exit 0`). The old release started on the new tables stopped with `installed model
+  differs; startup never migrates`. The new release asked for **all 32** requests again; the approving run took 94 s;
+  the deploy took 39 s; smoke 9 passed, 2 not run. The 2 engagements, 3 documents and 3 entitlements were there, the new
+  column existed, audit rows had grown (878) with the first row unchanged. From stopping the App to the smoke test:
+  about 20 minutes.
+- **Not run:** the return to the branch and the expiry of an approval: the sign-in of the profile expired after
+  Update C and could not be renewed by the worker. The topic watch, a second person, and a table change that is not
+  one nullable column were not part of the run. What the run created on the workspace had not been deleted when this was written
+  (the sign-in was gone); the pull request says whether it has been.
+
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
 > Quoin ships one `requirements.txt` that the preparation script writes: binary-only, hash-pinned, with
@@ -119,7 +151,10 @@ that is filled in.
    PostgreSQL 18, and the App with the user API scope `model-serving`, its database and its two
    secrets. Choose the name with the variable `name`; the default is `quoin`.
    Batten's database roles have fixed names and are shared by every database of a branch, so no other
-   batten application may use this project.
+   batten application may use this project. The bundle's own name (`bundle: name:` at the top of the file) is a
+   second name, which keeps its state under `.bundle/<that name>` in your workspace home: a second
+   installation by the same person, or by one who shares the home, with the same bundle name finds the first one's
+   state. Give each installation its own bundle name (the rehearsal of 2026-12-25 edited it to `quoin-<NAME>`).
 2. The App needs the two secrets to exist first. Create the scope, then send each value straight to the
    workspace, so that it is never shown or saved:
 
@@ -390,8 +425,9 @@ databricks apps logs "$NAME" --tail-lines 100
 ```
 
 `$SRC` and the workspace folder must hold only the files of steps 2 and 3: no `pyproject.toml`, no `uv.lock`, and none of the scripts of the database steps (those live in a folder of their own). Start the App only when `$SRC` is complete. `apps start` deploys the bundle's source by itself, and a
-source that cannot start leaves a pending deployment that blocks the next one. `sync` did not remove a
-file that is gone from `$SRC`: delete an old file in the workspace folder by hand. Deploy the folder as
+source that cannot start leaves a pending deployment that blocks the next one. The first upload uses `--full`. A later `sync` without it sends only the changed files **and deletes the
+files that are gone from `$SRC`**; read its `Action:` line ([standing operations, 2.1](standing-operations.md#21-only-quoin-changed)).
+Exclude `.databricks`, the sync's state folder, from the comparison. Deploy the folder as
 prepared: the host's check cannot detect code that ran at install time from another file (ADR-024,
 decision 4), so compare the uploaded folder with `$SRC` before `apps deploy`.
 

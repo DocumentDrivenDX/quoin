@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 # A mail channel file that names the channel of the watch alerts, as a release needs.
 MAIL: dict[str, object] = {
-    "channels": {alerts.CHANNEL: {"templates": {}, "backend": {}}}
+    "channels": {alerts.CHANNEL: {"templates": {alerts.TEMPLATE: {}}, "backend": {}}}
 }
 
 

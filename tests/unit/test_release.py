@@ -228,10 +228,19 @@ def test_the_page_offers_what_the_release_has(tmp_path: Path) -> None:
         release.write_page(tmp_path / "again", tmp_path / "page", ["engagement-qa"])
 
 
-def test_a_mail_channel_file_must_name_the_alert_channel(
+def test_a_mail_channel_file_must_name_the_alert_channel_and_its_template(
     tmp_path: Path, chosen: None
 ) -> None:
-    for notify in ({"channels": {}}, {}, {"channels": {"other": {}}}):
+    named = alerts.CHANNEL
+    for notify in (
+        {"channels": {}},
+        {},
+        {"channels": {"other": {}}},
+        {"channels": {named: {}}},  # no templates
+        {"channels": {named: {"templates": {}}}},  # none of them the alerts'
+        {"channels": {named: {"templates": {"other": {}}}}},
+        {"channels": {named: {"templates": "new-finding"}}},  # not a collection
+    ):
         with pytest.raises(ValueError, match=alerts.CHANNEL):
             release.write(tmp_path / "new", ["topic-watch"], notify)
         assert not (tmp_path / "new").exists()
