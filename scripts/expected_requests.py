@@ -18,11 +18,11 @@ from pathlib import Path
 
 from batten.capabilities import permission_drafts
 
-from novirhyza_quoin import public_web, release
+from novirhyza_quoin import alerts, public_web, release
 
 FOLDER = Path(__file__).resolve().parents[1] / "deploy" / "expected-requests"
 PROVIDER = "provider.example"  # a name for the derivation only; the real host comes with --resource
-MAIL = {"id": "watch-alerts", "kind": "email"}
+MAIL = {"channels": {alerts.CHANNEL: {"templates": {}, "backend": {}}}}
 
 
 def sets() -> list[tuple[str, ...]]:

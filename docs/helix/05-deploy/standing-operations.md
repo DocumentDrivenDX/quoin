@@ -311,8 +311,8 @@ script must treat 10 as "not finished".
 not known: the job has one attempt, and when the step stops on the wrong architecture (`wrong architecture`, exit 3) nothing was done and the step is run again.
 
 1. The run id is in the output of `databricks jobs submit` above the message.
-2. List the attempts: `databricks jobs get-run <run id>`. Read the output of the **last** attempt's task run id:
-   `databricks jobs get-run-output <task run id>`.
+2. Read the result: `databricks jobs get-run <run id>` gives the task run id, then
+   `databricks jobs get-run-output <task run id>`. The job has one attempt and nothing repeats it.
 3. Success is one JSON line from `tables-migrate` whose `status` is `added`, `unchanged` or `repaired`.
 4. State at the pause: the App is **not** redeployed, so nobody has new access in the App. The endpoint grant is made;
    `identities.json`, `app.yaml` and the volume's `deployment/` hold the new person.

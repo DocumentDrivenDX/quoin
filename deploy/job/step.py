@@ -1,8 +1,9 @@
 """One database step of the runbook, run as a one-time serverless job.
 
 The settings file is documented in the runbook, "Running a database step inside the workspace".
-In `args`, the element `{approver}` after `--as` becomes `user:<the job identity's user name>`; a settings file
-cannot name anyone else."""
+For `permissions approve`, `approve-release`, `reject` and `revoke` the script itself adds
+`--as user:<the job's run-as identity>`; a settings file cannot name anyone else, and the ledger key goes only to
+`permissions`."""
 
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ KEYS = frozenset(
     }
 )
 RESERVED = ("PATH", "HOME")
-APPROVER = "{approver}"
+APPROVING = (["approve"], ["approve-release"], ["reject"], ["revoke"])
 WRONG_ARCHITECTURE = (
     "wrong architecture: this attempt runs on {}; the lock is for x86_64. Nothing was installed or run, "
     "and nothing repeats the job by itself: run the step again."
@@ -52,7 +53,7 @@ WRONG_ARCHITECTURE = (
 def refuse_unusable(settings: dict[str, Any]) -> None:
     """Stops on a settings file that holds a key this script does not read, or an `env` that would replace
     the child's own PATH, HOME or credential variable, one that does not give exactly one of `args` and
-    `script`, and an `--as` in `args` that is not followed by `{approver}`. Nothing is ignored."""
+    `script`, `ledger` with anything but a `permissions` command, and an `--a` or `--as` in `args`. Nothing is ignored."""
     unknown = sorted(set(settings) - KEYS)
     if unknown:
         sys.exit("settings: unknown key " + ", ".join(repr(key) for key in unknown))
@@ -64,21 +65,29 @@ def refuse_unusable(settings: dict[str, Any]) -> None:
         )
     if ("args" in settings) == ("script" in settings):
         sys.exit("settings: give exactly one of args and script")
-    given = settings.get("args", [])
-    for place, item in enumerate(given):
-        if item.split("=")[0] == "--as" and (
-            item != "--as" or given[place + 1 : place + 2] != [APPROVER]
-        ):
+    if settings.get("ledger") and (
+        "args" not in settings or settings["args"][:1] != ["permissions"]
+    ):
+        sys.exit(
+            "settings: ledger is for batten's own `permissions` command only (args starting with "
+            "`permissions`); a script never gets the ledger key"
+        )
+    for item in settings.get("args", []):
+        if item.split("=")[0] in ("--a", "--as"):
             sys.exit(
-                f"settings: --as takes only {APPROVER}, the identity that runs the job"
+                "settings: no argument may be --a or --as (or an abbreviation of it): the step script "
+                "puts the approver, the job's run-as identity, in itself"
             )
 
 
 def with_approver(arguments: list[str], user: str) -> list[str]:
-    """`{approver}` becomes `user:<the job identity's user name>`: the one way to say who approves."""
-    if not user and APPROVER in arguments:
+    """For the `permissions` commands that take an approver, `--as user:<the job's run-as identity>` goes in
+    right after the command's name. The settings never mention the approver."""
+    if arguments[:1] != ["permissions"] or arguments[1:2] not in APPROVING:
+        return arguments
+    if not user:
         sys.exit("settings: the job identity has no user name to approve as")
-    return [f"user:{user}" if item == APPROVER else item for item in arguments]
+    return [*arguments[:2], "--as", f"user:{user}", *arguments[2:]]
 
 
 def connection(settings: dict[str, Any], user: str, token: str) -> str:

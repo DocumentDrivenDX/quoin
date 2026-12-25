@@ -417,7 +417,7 @@ def add_person_job(ctx: Context) -> None:
             "  - Read the result: `databricks jobs get-run <run id>` gives the task run id, then "
             "`databricks jobs get-run-output <task run id>`. The job has one attempt and nothing repeats it: "
             "on `wrong architecture` (exit 3) nothing was done, so run the step again with --from-step "
-            f"{ctx.number}.\n"
+            f"{ctx.number} --digest <the one in app.yaml>.\n"
             "  - Success is one JSON line from tables-migrate whose status is added, unchanged or repaired.\n"
             "  - State now: the App is not redeployed, so nobody has new access in the App. The endpoint grant is made; "
             "identities.json, app.yaml and the volume's deployment folder hold the new person.\n"

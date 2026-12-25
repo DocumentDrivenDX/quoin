@@ -268,16 +268,31 @@ install file other than the declared one. Run the preparation again after any ch
    wheel included). Both targets are locked: macOS 14 or later on arm64, and Linux x86_64, with CPython 3.11.
 
 5. **Name the authors of the release.** Decide, before the App first starts, who counts as an author: everyone who
-   wrote or changed this release's documents, code or permission list, or who built it. Give each as
-   `user:<address>`, the form `--as` takes in step 7, comma-separated, and put them into `BATTEN_MANIFEST_AUTHORS` in
-   `app.yaml` (the committed file holds a placeholder, never an address), and into the compute of every scheduled
-   job if there are any (step 9). **No author may approve the release's requests**; batten refuses it
-   (`approval_self`). Batten compares the entries after stripping space from each, as a set: order and duplicates do
-   not count, and letter case does. An empty list is allowed and then stops nobody. The authors are fixed when the
-   App first submits this revision's requests, which is its first start: a list set later changes nothing for that
-   revision, and a mistake needs a new release revision. Quoin passes batten no list of its own, so the variable is the only source (batten
-   refuses to start when both are set and differ). The host logs a warning at start when the configured authors
-   are not the ones recorded for its revision.
+   wrote or changed this release's documents, code or permission list, or who built it. **No author may approve the
+   release's requests**; batten refuses it (`approval_self`). The authors are a required input of
+   `scripts/prepare_app_yaml.py`, which writes `app.yaml` from the committed template (the committed files hold a
+   marked placeholder that batten would take for an author who matches nobody, so the script always replaces it, and
+   refuses to finish without the authors):
+
+   ```sh
+   python3 scripts/prepare_app_yaml.py deploy/app.yaml "$SRC/app.yaml" \
+     --origin https://<the App's address> --digest <the SHA-256 the preparation printed> \
+     --endpoint projects/$NAME/branches/production/endpoints/primary \
+     --author user:<workspace user name> [--author user:<workspace user name> ...]
+   ```
+
+   Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
+   letter case included: the person signs in, or you read it with `databricks current-user me` on their profile
+   (`userName`), or in the workspace's user list. Batten compares the entries with letter case kept, and the step
+   script builds `--as` from the name the same way, so **an author written with another spelling is not stopped**.
+   Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors`, which prints that
+   the stop on self-approval is off for this release (a one-person rehearsal needs it); without either the script
+   writes nothing. On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
+   The authors are fixed when the App first submits this revision's requests, which is its first start: a list set
+   later changes nothing for that revision, and a mistake needs a new release revision. Quoin passes batten no list
+   of its own, so the variable is the only source (batten refuses to start when both are set and differ), and for
+   scheduled jobs (step 9) the same variable goes into the job's compute. The host logs a warning at start when the
+   configured authors are not the ones recorded for its revision.
 
 ### 4. Provision the stores
 
@@ -391,7 +406,7 @@ and the batch role is granted. The batten wheels of step 2 must come from batten
 before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
 `ModuleNotFoundError: No module named 'umf_codegen'`; before 318 an App needed `BATTEN_LAKEBASE_CA_FILE` to reach Lakebase.
 
-Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
+Write `$SRC/app.yaml` with `scripts/prepare_app_yaml.py` (step 3, item 5; the other [settings](#settings) are in the template), then:
 
 ```sh
 databricks sync "$SRC" "/Workspace/Users/<you>/$NAME" --full
@@ -437,7 +452,7 @@ outside it.
      "credential": "BATTEN_DATABASE_URL",
      "ledger": true,
      "env": {"BATTEN_ENVIRONMENT_SHA256": "<digest>", "BATTEN_POSTGRES_RESOURCE": "postgres:<name>"},
-     "args": ["permissions", "approve-release", "quoin.bab", "deployment", "--as", "{approver}",
+     "args": ["permissions", "approve-release", "quoin.bab", "deployment",
               "--expect", "expected-requests.json"]
    }
    ```
@@ -455,15 +470,19 @@ outside it.
    | The approver is the requester or an author of the release | `failed`, `approval_self`; nothing after it is tried | Have someone who is not an author run the step |
    | A request that needs a second approver (a credential) | `left`, `needs_second_approver`; exit 1 | A second, different person runs the step |
    | An approval fails | The run stops there; what was approved stands, the rest are `not_attempted`; exit 1 | Read the code, fix the cause, run the step again |
-   | Nothing of the release is pending | Exit 1 | Start the App once (step 6), or check the documents are the deployed ones |
+   | The release has no request at all | Exit 1 | Start the App once (step 6), or check the documents are the deployed ones |
+   | Everything on the list is approved already | Exit 0, counted as `already_approved` | Nothing to do. Running the step again is the normal way on after a second approver or a stopped attempt |
    | The documents are not the deployed ones, or the arguments are wrong | Refused, exit 2 | Fix the settings |
 
-4. **The approver is the identity that runs the job.** `{approver}` after `--as` is the one way to say who approves:
-   the step script replaces it with `user:<the job identity's user name>`, and refuses a settings file with any other
-   `--as`. Batten takes `--as` as given and refuses it only when it is the requester or one of the release's
-   authors, so **the person who runs step 7 must not be an author of the release**: who counts as an author is
-   [step 3](#3-prepare-and-review-the-deployment-documents), item 5. To approve one request by hand, with the same
-   job form: `permissions list --status pending`, then `permissions approve --as {approver} -- <request id>`.
+4. **The approver is the job's run-as identity, and the settings decide nothing about it.** The step script itself puts
+   `--as user:<that identity's user name>` right after the name of `approve`, `approve-release`, `reject` and
+   `revoke`, and refuses a settings file that holds an argument `--a` or `--as` (or either with `=`), so that no
+   abbreviation can choose another approver. The identity is the one who submits the job, or the `run_as` of the
+   submit settings. The ledger key goes only to batten's `permissions` command (`ledger: true` is refused with
+   `script`, and with any other command). Batten takes `--as` as given and refuses it only when it is the requester
+   or one of the release's authors, so **the person who runs step 7 must not be an author of the release**: who
+   counts as an author is [step 3](#3-prepare-and-review-the-deployment-documents), item 5. To approve one request
+   by hand, with the same job form: `permissions list --status pending`, then `permissions approve -- <request id>`.
 
 What each group of requests is for. The keys are in the files, not here; a test fails when this column and the files
 disagree about a group:
@@ -648,7 +667,7 @@ Run the steps of [First deployment](#first-deployment) as written, except as lis
 | 3 | Fill in `deploy/shared/data-binding.json` (it names no endpoint: the connection string is in the App's secret). The roster, `identities.json`, is as before and still names who may sign in. There is no `people.json`: use `deploy/shared/roles.json`, which is `{"people": {}, "memberships": {}}`. |
 | 4 | `stores-migrate ... --login "$LOGIN"` in place of the App's application id. The stores' runtime login is the host login. |
 | 5 | Use `deploy/shared/table-configuration.json`. The model's names come from the release, and `identityHostLogin` is `$LOGIN`. Skip the check that the roster and people agree, and the `people.json` copy. Install with `--config roles.json --identity-key-secret "$NAME/identity-key"`, and `--login "$LOGIN"`; `--grant-batch` is not needed, because the host login may act as the batch role. The install writes the key to the installation and to the secret in one transaction, and prints the key's id and a fingerprint, never the key. |
-| 6 | Copy `deploy/shared/app.yaml`, which adds `BATTEN_IDENTITY_KEY` and `BATTEN_DATABASE_URL` and drops `ENDPOINT_NAME`. |
+| 6 | Write `app.yaml` from `deploy/shared/app.yaml` with `scripts/prepare_app_yaml.py`; the template adds `BATTEN_IDENTITY_KEY` and `BATTEN_DATABASE_URL` and drops `ENDPOINT_NAME`. |
 | 7 | As written: `permissions` runs no start check. A job of the deployment (step 9) needs the same two secrets. |
 | 8 | Use the checks of [B](#b-check-it-with-two-people) in place of the smoke test's two-person checks. |
 
@@ -844,7 +863,7 @@ script runs a short `psycopg` query in the venv in place of the batten command (
 
 `deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. A key not named here
 stops the script before anything runs, with the key's name in the message: nothing is ignored. So does an `env`
-that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself; and an `--as` in `args` that is not followed by `{approver}`, which the script replaces by `user:<the job identity's user name>`.
+that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself; `ledger` with `script` or with any command but batten's `permissions`; and an `--a` or `--as` in `args`, which the script adds itself, as `user:<the job's run-as identity>`, to `permissions approve`, `approve-release`, `reject` and `revoke`.
 
 **A settings file never holds a secret.** It sits on the volume and `env` is copied to the child as written. The
 credential, the ledger key, the host login's connection string, the new password and the job's token are made
@@ -862,7 +881,7 @@ or read by the script at run time, from the keys below, and are never put in the
 | `env` | no | More variables for the child (never a secret; never `PATH`, `HOME` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5. `QUOIN_THROWAWAY_INSTALLATION` with the value `database-project-deleted-at-the-end` is read by `login.py` only, for a throwaway installation (see [A](#a-the-host-login)) |
 | `credential` | no | The variable that gets the database connection string. Default `BATTEN_PROVISION_DATABASE_URL`; `BATTEN_DATABASE_URL` for step 7 |
 | `scope` | with `ledger`, `host_dsn` or `host_login` | The secret scope of the deployment |
-| `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7) |
+| `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7). Only with `args` starting `permissions`: a script never gets the key |
 | `workspace_auth` | no | `true` gives the child `DATABRICKS_HOST` and `DATABRICKS_TOKEN`, the job identity's full token, masked in the output: needed for `--identity-key-secret` and `--add-key` with a secret |
 | `host_dsn` | no | `true` puts `<scope>/database-url` in `HOST_DSN`, for a check script |
 | `host_login` | no | A login name: the child gets `HOST_LOGIN` and a new `NEW_PASSWORD`, and on success the script writes `<scope>/database-url` with the login's connection string |
@@ -878,7 +897,7 @@ or read by the script at run time, from the keys below, and are never put in the
 }
 ```
 
-**Step 7** (`credential`, `ledger`, and `{approver}` after `--as` in `args`) is described in step 7 above.
+**Step 7** (`credential`, `ledger`, and the approver the script adds) is described in step 7 above.
 
 ## Settings
 
@@ -896,7 +915,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call to `assistant` first reserves its input and 16,384 tokens of output (`screening` reserves 1,024), so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<address>`, comma-separated, who then cannot approve its requests ([step 3](#3-prepare-and-review-the-deployment-documents), item 5). In the first deployment `user:author@example.invalid` (decision D6); the file in this repository holds a placeholder |
+| `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<workspace user name>`, comma-separated, who then cannot approve its requests. Written by `scripts/prepare_app_yaml.py` from a required input ([step 3](#3-prepare-and-review-the-deployment-documents), item 5); the file in this repository holds a marked placeholder, never an author |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |

@@ -75,9 +75,9 @@ def test_a_key_the_script_does_not_read_is_refused_by_name() -> None:
 
 def test_every_documented_key_is_accepted() -> None:
     every: dict = {key: 1 for key in step.KEYS if key not in ("script", "args")}
-    every["args"] = ["x"]
+    every["args"] = ["permissions", "x"]
     step.refuse_unusable({**every, "env": {}, "credential": "X"})
-    scripted = {k: v for k, v in every.items() if k != "args"}
+    scripted = {k: v for k, v in every.items() if k not in ("args", "ledger")}
     step.refuse_unusable(
         {**scripted, "env": {}, "credential": "X", "script": "login.py"}
     )
@@ -101,7 +101,8 @@ def test_env_may_not_replace_the_credential_variable() -> None:
         step.refuse_unusable({**named, "env": {"BATTEN_DATABASE_URL": "x"}})
 
 
-AS = [
+RELEASE = [
+    "permissions",
     "approve-release",
     "quoin.bab",
     "deployment",
@@ -110,13 +111,33 @@ AS = [
 ]
 
 
-def test_the_approver_in_args_is_the_job_identity_and_nothing_else() -> None:
-    given = {**SETTINGS, "args": [*AS, "--as", "{approver}"]}
-    step.refuse_unusable(given)
-    assert step.with_approver(given["args"], "me@example.invalid")[-2:] == [
+def test_the_step_script_puts_the_approver_in_right_after_the_command() -> None:
+    step.refuse_unusable({**SETTINGS, "args": RELEASE})
+    assert step.with_approver(RELEASE, "me@example.invalid") == [
+        "permissions",
+        "approve-release",
+        "--as",
+        "user:me@example.invalid",
+        *RELEASE[2:],
+    ]
+    one = ["permissions", "approve", "--", "abc"]
+    assert step.with_approver(one, "me@example.invalid")[:4] == [
+        "permissions",
+        "approve",
         "--as",
         "user:me@example.invalid",
     ]
+
+
+@pytest.mark.parametrize("command", ["approve", "approve-release", "reject", "revoke"])
+def test_each_command_that_takes_an_approver_gets_one(command: str) -> None:
+    found = step.with_approver(["permissions", command], "me@example.invalid")
+    assert found == ["permissions", command, "--as", "user:me@example.invalid"]
+
+
+@pytest.mark.parametrize("command", [["permissions", "list"], ["tables-migrate", "x"]])
+def test_other_commands_are_left_alone(command: list[str]) -> None:
+    assert step.with_approver(command, "me@example.invalid") == command
 
 
 @pytest.mark.parametrize(
@@ -124,23 +145,46 @@ def test_the_approver_in_args_is_the_job_identity_and_nothing_else() -> None:
     [
         ["--as", "user:x@example.invalid"],
         ["--as=user:x@example.invalid"],
+        ["--a", "user:x@example.invalid"],
+        ["--a=user:x@example.invalid"],
         ["--as"],
-        ["--as", "--dry-run", "{approver}"],
+        ["--as", "user:x@example.invalid", "--as", "user:y@example.invalid"],
+        ["--", "--as", "user:x@example.invalid"],
+        ["--", "--a=user:x@example.invalid"],
     ],
 )
-def test_a_settings_file_cannot_name_another_approver(tail: list[str]) -> None:
-    with pytest.raises(SystemExit, match="--as takes only"):
-        step.refuse_unusable({**SETTINGS, "args": [*AS, *tail]})
+def test_a_settings_file_cannot_mention_the_approver(tail: list[str]) -> None:
+    with pytest.raises(SystemExit, match="--a or --as"):
+        step.refuse_unusable({**SETTINGS, "args": [*RELEASE, *tail]})
+
+
+def test_an_option_that_merely_starts_like_it_is_not_refused() -> None:
+    step.refuse_unusable(
+        {
+            **SETTINGS,
+            "args": ["tables-migrate", "--add-person", "--approve-digest", "x"],
+        }
+    )
 
 
 def test_the_placeholder_needs_a_user_name() -> None:
     with pytest.raises(SystemExit, match="no user name"):
-        step.with_approver(["--as", "{approver}"], "")
+        step.with_approver(["permissions", "approve-release"], "")
 
 
 def test_a_dry_run_is_just_another_argument() -> None:
-    given = {**SETTINGS, "args": [*AS, "--as", "{approver}", "--dry-run"]}
-    step.refuse_unusable(given)
+    step.refuse_unusable({**SETTINGS, "args": [*RELEASE, "--dry-run"]})
+
+
+def test_the_ledger_key_goes_only_to_the_permissions_command() -> None:
+    step.refuse_unusable({**SETTINGS, "args": RELEASE, "ledger": True, "scope": "x"})
+    scripted = {k: v for k, v in SETTINGS.items() if k != "args"}
+    for given in (
+        {**scripted, "script": "x.py", "ledger": True, "scope": "x"},
+        {**SETTINGS, "args": ["tables-migrate", "x"], "ledger": True, "scope": "x"},
+    ):
+        with pytest.raises(SystemExit, match="ledger is for batten's own"):
+            step.refuse_unusable(given)
 
 
 @pytest.mark.parametrize("given", [{"args": ["x"], "script": "login.py"}, {}])

@@ -8,7 +8,6 @@ from pathlib import Path
 
 import expected_requests as derived  # scripts/, on the test path
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ROOT / "deploy" / "expected-requests"
@@ -51,13 +50,6 @@ def test_the_key_groups_of_the_runbook_table_are_those_of_the_files() -> None:
         for key in keys(path)
     }
     assert in_table == in_files
-
-
-def test_the_deploy_files_hold_a_placeholder_for_the_authors_and_no_address() -> None:
-    for name in ("app.yaml", "shared/app.yaml"):
-        env = yaml.safe_load((ROOT / "deploy" / name).read_text())["env"]
-        (value,) = [e["value"] for e in env if e["name"] == "BATTEN_MANIFEST_AUTHORS"]
-        assert value.startswith("fill in: ") and "<email>" in value
 
 
 def test_every_job_the_runbook_and_the_person_script_submit_sets_one_attempt() -> None:
