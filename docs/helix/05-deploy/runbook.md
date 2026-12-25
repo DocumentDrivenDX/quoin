@@ -58,6 +58,7 @@ the person who runs step 7 is not an author of the release (nothing checks it), 
 (Quoin's release cannot use it, see below). The installation and everything it created were deleted, the Lakebase
 project included, and a listing found nothing left.
 The run was made from commit aeb6ebc7; the commit after it adds only the refusal of control characters in request keys and a wording correction in the checklist, and no workspace run was made for it.
+Since then the branch has taken in main with pull request 45, which changes the step script only by refusing a settings file that gives both or neither of `args` and `script`; every settings file of this run gave exactly one, and 45's changes to `login.py` and `extension_check.py` are not used by a per-person installation. No workspace run was made for the merge.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
