@@ -1,5 +1,5 @@
 """A scheduled run works for the person who set the watch up, as the application, and skips when
-that person is not admitted. Whether runs may ask is open (D8): without it every run is skipped."""
+that person is not admitted. A scheduled run always asks."""
 
 from __future__ import annotations
 
@@ -36,23 +36,6 @@ async def test_a_run_for_an_admitted_owner_collects_and_alerts_as_the_applicatio
     made = frames(quoin)[mark:]
     assert {str(f["actor"]) for f in made} == {SERVICE}
     assert "people:read:roster" in {str(f["operation"]) for f in made}
-
-
-async def test_the_answer_switched_off_skips_every_run_as_before(
-    quoin: Quoin, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ident, watch = await running(quoin)
-    quoin.mail.messages.clear()
-    admission = cast(Any, quoin.local.application).collecting.admission
-    monkeypatch.setattr(admission, "asks", False)
-    sent = len(quoin.web.sent)
-    mark = len(frames(quoin))
-    assert await run_watches(quoin.host, "daily") == {"succeeded": 1}
-    assert rows(quoin, SKIPPED, watch)[-1] == ("owner_not_active",)
-    assert len(quoin.web.sent) == sent and quoin.mail.messages == []
-    # Nothing was asked of the host either.
-    asked = {str(f["operation"]) for f in frames(quoin)[mark:]}
-    assert "people:read:roster" not in asked
 
 
 async def test_with_no_mail_channel_the_alert_is_recorded_and_nothing_is_sent(

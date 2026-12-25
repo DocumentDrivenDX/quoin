@@ -64,7 +64,7 @@ NO_PROVIDER = (
     " transport in main(), or build the release without those workflows"
 )
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
-TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
+TOKENS = "QUOIN_MODEL_TOKENS"  # a day for each alias on its own; batten refuses more
 MODEL_SECONDS = 120.0  # one model call; a long answer is streamed within it
 ASSETS = ("app.js", "style.css")
 HEADERS = {
@@ -86,11 +86,10 @@ async def _ask(
 @dataclass(frozen=True)
 class Scheduled:
     """What a job adds to the bindings the App has: the jobs API, the secrets for the mail
-    channel, and whether a run may ask that its owner is still on the roster (decision D8)."""
+    channel."""
 
     api: object
     secrets: SecretsBinding
-    owner_check: bool = False
 
 
 def _no_definitions(_name: str, _function: str) -> dict[str, object]:
@@ -114,7 +113,7 @@ def bindings(
     a day, and `transport` replaces the network in a test. `operations` are the release's: batten
     wants exactly the hooks that it declares. `web` is the research provider's transport, which a
     release that declares the public-web connection must have. `scheduled` is given by a job."""
-    parts = Hooks(scheduled.owner_check if scheduled else False)
+    parts = Hooks()
     searches = operations >= set(search.HOOKS)
     researching = {o.id for o in research.OPERATIONS} <= operations
     # The hooks that call the public-web connection are the release's sign that it declares it.

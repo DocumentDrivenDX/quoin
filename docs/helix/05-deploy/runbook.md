@@ -399,6 +399,7 @@ Approve only what this table lists, and report anything else:
 | `model/alias/screening` | The model, called as the application | Watch |
 | `jobs/run-as/run-watch`, `.../start-daily-watches`, `.../start-weekly-watches` | Scheduled runs | Watch |
 | `notify/channel/watch-alerts` | Mail about new findings | Watch |
+| `people/read/roster` | Whether a watch's owner is still on the roster, asked by every scheduled run. The owner's decision on it (D8) is open; without it every run fails | Watch |
 | `tables/batch/<command>`, for the seven writes and five reads of `BATCH_TABLES` in `access.py` | Who may read an engagement, when that changes | engagement-qa |
 | `tables/batch/<command>` | What a scheduled run reads and writes | Watch |
 | `tables/batch/add_engagement`, `.../add_document` | The fabricated records | `--fabricated` only |
@@ -457,14 +458,25 @@ yet on a workspace. It refuses plainly, before any run, when a setting or a secr
 while the research provider is not chosen (D3), because a run would be bound to a host that is
 nobody's; the mail channel is D4.
 
-**Whether a run may ask if its owner is still admitted is not decided (D8).** The question batten
-answers (PRs 144 and 160, in the pin) tells a job whether one person is on the roster the deployment
-was prepared with, plus invitations, and which roles they hold. It gives no name or address and cannot
-list people, and it does not read live workspace membership: "admitted" means "on the roster". The
-switch is `owner_check` in the settings file below. Anything but `yes`, or no key, and every scheduled
-run is skipped as `owner_not_active`. With `yes` a run is also skipped, as `owner_role_missing`, when
-the owner is on the roster without the `member` role. The release declares the question as one
-permission request (`people/read/roster`); approving it is the platform's side of the same decision.
+**Whether scheduled runs may look a person up is not decided (D8).** Every scheduled run asks whether
+its watch's owner is still admitted. The question batten answers (PRs 144 and 160, in the pin) tells a
+job whether one person is on the roster the deployment was prepared with, plus invitations, and which
+roles they hold. It gives no name or address and cannot list people, and it does not read live
+workspace membership: "admitted" means "on the roster". The approval of `people/read/roster` in the
+table of step 7 is the only switch, and it carries the owner's decision, which is still open. While it
+is not approved every scheduled run fails, with batten's code (`owner_check_failed:permission_denied`
+or `owner_check_failed:not_declared`, for example), and collects nothing, calls no model and sends
+no alert; so **do not create or resume the schedules before it is approved.** Revoking it stops scheduled
+work visibly in the same way, and never reads as "the owner left". A person who is not on the roster
+(or whom batten says it can never answer for, `not_known`) is not a failure: the run is skipped as
+`owner_not_active`, and as `owner_role_missing` when the owner is on the roster without the `member`
+role. What a person sees depends on where the question was refused. At the first check, before anything is
+kept, the run writes no `watch_runs` row: the page shows no run for that day, and the next run, which
+is made as usual, shows a window that starts at the last run the page does have. At a recheck during a
+run, or at an alert recipient, the run's row is already there with an empty `run_skipped`: the page
+shows an ordinary run whose remaining sources were not attempted, and the alerts not yet sent stay
+`waiting` for the next run. The page does not say that the run failed. The operator sees the failed run of `run-watch` in the workspace, with the status and code in its output,
+and the audit record of the roster question.
 
 **The settings file** is `quoin-settings.json` in the deployment folder, beside the other files the
 job is given, and the operator can read it back. A stopgap, because batten 0.1.0a5 takes job settings
@@ -472,7 +484,7 @@ only for its own fixed names. Whether batten's start check accepts an extra file
 **not been checked on a workspace**:
 
 ```json
-{"model_endpoint": "<serving endpoint>", "model_tokens": 100000, "owner_check": "no",
+{"model_endpoint": "<serving endpoint>", "model_tokens": 100000,
  "secret_scope": "<the value of $NAME>"}
 ```
 
@@ -516,7 +528,7 @@ login, the App's, and step 5 let that login act as the batch role.
    parameter, because anyone who can see a job can read those, and batten refuses it.
 5. Confirm one daily watch on the page, start the daily job by hand with
    `databricks jobs run-now <job id>`, and check that a `run-watch` run follows and that the page shows
-   it. Only then resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.
+   it. Only then, and only once `people/read/roster` is approved (step 7), resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.
 
 ## The shared person role
 
@@ -789,7 +801,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_AUDIT_DIRECTORY` | `/tmp/batten-audit`. The lasting copy is in the database |
 | `ENDPOINT_NAME` | The Lakebase endpoint |
 | `QUOIN_MODEL_ENDPOINT` | The name of the model serving endpoint (decision D2). It must be in the App's own workspace |
-| `QUOIN_MODEL_TOKENS` | How many tokens everyone together may use in a day, input and output. Batten keeps the count in the database and refuses more. Each call first reserves its input and 16,384 tokens of output, so a value below about 20,000 refuses every question |
+| `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call to `assistant` first reserves its input and 16,384 tokens of output (`screening` reserves 1,024), so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
@@ -838,7 +850,8 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
 | The daily job ends with `some_watches_not_started` | The principal may not start `run-watch`, or that job does not exist | Its permission, step 9 | It has `CAN_MANAGE_RUN` and the job exists |
-| Every scheduled run is skipped | `owner_check` is not `yes` in the settings file (decision D8), or the owner is off the roster or lacks `member` (`owner_role_missing`) | The skip reason in `quoin_app.watch_runs` | The switch is on, and the owner is on the roster |
+| Every scheduled run fails with `owner_check_failed:<code>` | `people/read/roster` is not approved, was revoked, or the lookup is unavailable (decision D8) | The failed `run-watch` runs; `permissions list` | The approval is in place |
+| Scheduled runs are skipped | The owner is off the roster (`owner_not_active`) or lacks `member` (`owner_role_missing`) | The skip reason in `quoin_app.watch_runs` | The owner is on the roster |
 
 ## Common Incident Procedures
 

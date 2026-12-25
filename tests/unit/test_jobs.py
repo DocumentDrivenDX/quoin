@@ -29,7 +29,6 @@ WORKFLOWS = ["engagement-qa", "company-research", "topic-watch"]
 SETTINGS = {
     "model_endpoint": "an-endpoint",
     "model_tokens": 1000,
-    "owner_check": "yes",
     "secret_scope": "a-scope",
 }
 SECRETS = {"ledger-key": "ledger-value", "host-material": "material-value"}
@@ -48,14 +47,11 @@ def made(
     return folder
 
 
-def given(
-    folder: Path, *, asks: bool = True, **changes: Any
-) -> jobs.DatabricksBindings:
+def given(folder: Path, **changes: Any) -> jobs.DatabricksBindings:
     wanted: dict[str, Any] = dict(
         workspace="workspace.example",
         endpoint="an-endpoint",
         tokens=1000,
-        owner_check=asks,
         source=jobs.WorkspaceSecrets("scope", SimpleNamespace()),
         api=object(),
         declared=databricks.declared(folder / "quoin.bab"),
@@ -233,24 +229,3 @@ def test_the_entry_refuses_plainly_when_a_secret_is_missing(
 def test_the_entry_needs_its_arguments() -> None:
     with pytest.raises(jobs.Missing, match="bundle and the deployment"):
         jobs.configured(["only-one"])
-
-
-def test_the_owner_check_is_on_only_when_the_file_says_yes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    folder = made(tmp_path / "release")
-    seen: list[bool] = []
-    real = jobs.bindings
-    monkeypatch.setattr(
-        jobs,
-        "bindings",
-        lambda **kept: (seen.append(kept["owner_check"]), real(**kept))[1],
-    )
-    for value in (None, "no", "true", "yes"):
-        changed = {k: v for k, v in SETTINGS.items() if k != "owner_check"}
-        if value is not None:
-            changed["owner_check"] = value
-        jobs.configured(surroundings(monkeypatch, folder, SECRETS, changed))
-        for name in jobs.SECRETS:
-            monkeypatch.delenv(name)
-    assert seen == [False, False, False, True]
