@@ -526,8 +526,9 @@ prints none of it.
      (documented for workspaces with the compliance profile) the text goes to an audit table for good.
 
    The check is `extension_check.py` (the same settings as the login job, without `host_login`): it counts
-   `pg_settings` rows named `pg_stat_statements.%`, which any role can read, and exits with an error when the module
-   is loaded. `login.py` makes the same test first, and sets no password when it finds the module loaded; and it
+   `pg_settings` rows named `pg_stat_statements.%`, and reads `pgaudit.log` (both readable by any role), and exits with an
+   error naming each reason: the module is loaded, or `pgaudit.log` is not `none`. The login job prints a line in its
+   output when the throwaway acknowledgment is used, so the run record shows that one was declared. `login.py` makes the same test first, and sets no password when it finds the module loaded; and it
    refuses **in every case** when `pgaudit.log` is anything but `none`: nothing acknowledges that.
 
    **A lasting installation stops here until the owner has decided** (a stored password, or the App signing in as

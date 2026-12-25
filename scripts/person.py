@@ -46,6 +46,9 @@ class Failed(Exception):
     """A step did not complete. The text holds codes and names only."""
 
 
+PAUSED = 10  # the exit status of a run that stopped on purpose after step 6, not a success
+
+
 class Pause(Exception):
     """The run stops here on purpose and carries on with --from-step. The text says why."""
 
@@ -362,15 +365,22 @@ def lakebase(ctx: Context) -> tuple[str, str, str | None]:
         return "<endpoint of data-binding.json>", "<host of data-binding.json>", None
     try:
         found = json.loads(path.read_text())["settings"]
-        return str(found["endpoint"]), str(found["host"]), found.get("database")
     except (OSError, ValueError, KeyError, TypeError):
-        raise Failed(f"{path} has no settings.endpoint and settings.host to read") from None
+        raise Failed(f"{path} cannot be read as a binding with settings") from None
+    if not isinstance(found, dict) or "endpoint" not in found or "host" not in found:
+        raise Failed(
+            f"{path} is the shared person role binding (it has no settings.endpoint and settings.host): "
+            "adding a person on it is not covered"
+        )
+    return str(found["endpoint"]), str(found["host"]), found.get("database")
 
 
 def add_person_job(ctx: Context) -> None:
     """Submit the one-time job that runs `tables-migrate --add-person` as the provisioning identity."""
     who = ctx.config
     endpoint, host, database = lakebase(ctx)
+    if ctx.digest is None and not ctx.dry:
+        raise Failed("no digest: give --digest, the BATTEN_ENVIRONMENT_SHA256 now in app.yaml")
     # The one settings form of deploy/job/step.py; the runbook's "The settings of a step" documents each key.
     settings_file: dict[str, Any] = {
         "volume": who.volume,
@@ -400,11 +410,21 @@ def add_person_job(ctx: Context) -> None:
     ctx.run(["databricks", "jobs", "submit", "--no-wait", "--json", f"@{directory / 'submit.json'}"])
     if not ctx.dry:
         raise Pause(
-            "the job runs on its own and its first attempt may land on the wrong architecture and be repeated "
-            "(runbook, 'Running a database step inside the workspace'). Read the last task's output with "
-            "`databricks jobs get-run-output <task run id>`; when `tables-migrate` printed `added`, continue with "
-            f"--from-step {ctx.number + 1}"
+            "the job was submitted and its result is not known. The run id is in the output of `jobs submit` above.\n"
+            "  - List the attempts: `databricks jobs get-run <run id>`; the platform may repeat a failed attempt, "
+            "so read the output of the LAST attempt's task run id: `databricks jobs get-run-output <task run id>`.\n"
+            "  - Success is one JSON line from tables-migrate whose status is added, unchanged or repaired.\n"
+            "  - State now: the App is not redeployed, so nobody has new access in the App. The endpoint grant is made; "
+            "identities.json, app.yaml and the volume's deployment folder hold the new person.\n"
+            f"  - After a success, continue with --from-step {ctx.number + 1}.\n"
+            "  - If the job did not succeed, do not continue: read the error, fix it and run --from-step "
+            f"{ctx.number} --digest <the one in app.yaml> again, or run `person.py remove` to take the roster back."
         )
+
+
+def clean_volume(ctx: Context) -> None:
+    """The settings file holds the person's address; the run it served has succeeded."""
+    ctx.run(["databricks", "fs", "rm", f"dbfs:{ctx.config.volume}/add-person.json"])
 
 
 def deploy(ctx: Context) -> None:
@@ -443,6 +463,7 @@ def plan(who: Settings) -> list[Step]:
         roster, prep, digest,
         ("copy the new deployment folder to the volume", refresh_volume),
         ("run tables-migrate --add-person in the workspace", add_person_job),
+        ("remove the settings file (it names the person) from the volume", clean_volume),
         ship, ("what is left to do by hand", remaining),
     ]
 
@@ -452,6 +473,11 @@ def execute(
 ) -> int:
     ctx = Context(who, dry, out, env, runner)
     steps = plan(who)
+    if who.action == "add":  # before any step changes anything
+        try:
+            lakebase(ctx)
+        except Failed as error:
+            raise Usage(f"{error}. Nothing was changed.") from None
     if first > len(steps):
         raise Usage(f"--from-step {first}: there are {len(steps)} steps")
     ctx.say(f"{who.action} {who.principal}: {len(steps)} steps" + (" (dry run: nothing is run or changed)" if dry else ""))
@@ -465,8 +491,8 @@ def execute(
             try:
                 step(ctx)
             except Pause as why:
-                ctx.say(f"PAUSED after step {number}: {why}")
-                return 0
+                ctx.say(f"PAUSED after step {number} (exit status {PAUSED}, not a success): {why}")
+                return PAUSED
             except Failed as error:
                 ctx.say(f"FAILED at step {number}: {error}")
                 ctx.say(f"steps 1 to {number - 1} are done; after fixing it, continue with --from-step {number}")

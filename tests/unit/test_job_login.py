@@ -84,3 +84,18 @@ def test_no_module_and_no_audit_needs_no_acknowledgement() -> None:
 def test_the_check_reads_the_modules_settings_and_not_the_extension_table() -> None:
     assert "pg_settings" in check.LOADED and "pg_extension" not in check.LOADED
     assert check.loaded(Fake(statements=2)) and not check.loaded(Fake(statements=0))
+
+
+def test_a_declared_throwaway_leaves_a_line_for_the_run_record() -> None:
+    assert "throwaway installation declared" in login.declared(ACK)
+    assert login.declared({}) is None
+    assert login.declared({login.THROWAWAY: "yes"}) is None
+
+
+def test_the_check_reports_both_reasons_to_stop() -> None:
+    assert check.reasons(Fake(statements=0, audit="none")) == []
+    assert check.reasons(Fake(statements=2, audit="none")) == [
+        "the pg_stat_statements module is loaded"
+    ]
+    both = check.reasons(Fake(statements=2, audit="ddl"))
+    assert len(both) == 2 and "pgaudit.log is not none" in both

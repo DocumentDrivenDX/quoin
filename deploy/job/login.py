@@ -24,6 +24,13 @@ def refusal(db, env) -> str | None:
     return None
 
 
+def declared(env) -> str | None:
+    """The line for the run record when the settings file declares a throwaway installation."""
+    if env.get(THROWAWAY) == THROWAWAY_VALUE:
+        return f"throwaway installation declared by the settings file ({THROWAWAY})"
+    return None
+
+
 def create_and_set(db, login: str, password: str) -> None:
     from psycopg import sql
 
@@ -53,6 +60,8 @@ if __name__ == "__main__":
         why = refusal(db, os.environ)
         if why:
             sys.exit(why)
+        if line := declared(os.environ):
+            print(line)
         create_and_set(db, login, os.environ["NEW_PASSWORD"])
         attributes = (
             "SELECT rolname, rolreplication, rolsuper FROM pg_roles WHERE rolname = %s"

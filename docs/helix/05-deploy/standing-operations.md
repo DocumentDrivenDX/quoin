@@ -281,8 +281,9 @@ endpoint's permissions, `--role loader` or `--role access_admin` (repeat; the de
 | 4 | Put the digest into `$SRC/app.yaml` | the operator | **[read]** |
 | 5 | Copy `deployment/` to the volume | the operator | **[unverified]** |
 | 6 | Submit the one-time job that runs `tables-migrate --add-person <email> --user-id <id> --group <group>` | the provisioning identity | **[unverified]**: never run |
-| 7 | Sync, compare with `$SRC`, deploy, print the log | the operator | as [2.1](#21-only-quoin-changed) |
-| 8 | Print what is left by hand | | |
+| 7 | Remove `add-person.json` (it names the person) from the volume | the operator | **[unverified]** |
+| 8 | Sync, compare with `$SRC`, deploy, print the log | the operator | as [2.1](#21-only-quoin-changed) |
+| 9 | Print what is left by hand | | |
 
 **The step script and its settings.** Step 6 runs `deploy/job/step.py`, set up as in
 [Running a database step inside the workspace](runbook.md#running-a-database-step-inside-the-workspace). Its settings
@@ -293,15 +294,36 @@ both. It takes `endpoint`, `host` and, when set, `database` from `settings` of `
 per-person binding, and writes `args` for `tables-migrate --add-person`, with `BATTEN_ENVIRONMENT_SHA256` and
 `BATTEN_POSTGRES_RESOURCE` in `env`. The step script's default credential variable
 (`BATTEN_PROVISION_DATABASE_URL`) is the one this step uses. The volume's folder must hold what the runbook lists,
-and `person.py` refreshes only `deployment/` in it. The file holds no secret.
+and `person.py` refreshes only `deployment/` in it. The file holds no secret, but it holds the person's address: it
+stays in the volume's folder after a failed run until the operator removes it
+(`databricks fs rm dbfs:<volume folder>/add-person.json`), and step 7 removes it once the run has succeeded.
 
-Step 6 submits the job with `--no-wait`, and the script then **pauses on purpose** and exits 0: the first attempt may land on
-the wrong architecture and be repeated, so the operator reads the last task's output (`databricks jobs get-run-output`),
-and when `tables-migrate` printed `added`, continues with `--from-step 7`.
+**Not covered: a shared-role installation.** The script reads the binding **before step 1**. If `data-binding.json` is
+the shared person role binding (it has no `settings.endpoint` and `settings.host`), it stops at once, exit status 2,
+with a message that says so, and has changed nothing. Adding a person on the shared person role has no command
+(runbook, Routine Operations); this script does not cover it.
+
+**Exit status.** 0: every step done (or a dry run complete). 1: a step failed. 2: the arguments, the environment or the
+binding were refused before anything ran. **10: the run paused after step 6 and is not a success.** Anything that runs the
+script must treat 10 as "not finished".
+
+**The pause after step 6.** Step 6 submits the job with `--no-wait` and the script stops with status 10, because its result is
+not known and the first attempt may land on the wrong architecture and be repeated.
+
+1. The run id is in the output of `databricks jobs submit` above the message.
+2. List the attempts: `databricks jobs get-run <run id>`. Read the output of the **last** attempt's task run id:
+   `databricks jobs get-run-output <task run id>`.
+3. Success is one JSON line from `tables-migrate` whose `status` is `added`, `unchanged` or `repaired`.
+4. State at the pause: the App is **not** redeployed, so nobody has new access in the App. The endpoint grant is made;
+   `identities.json`, `app.yaml` and the volume's `deployment/` hold the new person.
+5. After a success, continue with `--from-step 7`.
+6. If the job did not succeed, **do not continue**. Read the error, fix it and run `--from-step 6 --digest <the
+   BATTEN_ENVIRONMENT_SHA256 now in app.yaml>` again, or run `person.py remove` for that person to take the roster back
+   (the endpoint grant stays until a workspace administrator removes it).
 
 After a failure the script stops, prints which steps are done, and says which `--from-step` to use. Steps 2 and 4
-can be repeated; the script then skips a roster entry that is already there. Do not repeat step 6 without reading the log of
-the first attempt: whether `--add-person` repeated is harmless is **[unverified]**.
+can be repeated; the script then skips a roster entry that is already there. Repeating step 6 is harmless as far as batten goes: for a person already there it answers `unchanged` **[read]**: batten's
+`_people.py`, `add_person`; the run itself, on a workspace, is **[unverified]**.
 
 The script takes no secret as an argument or from a file. A token in the environment reaches only the commands
 it belongs to, and the script replaces any value of such a variable, and anything shaped like a token, with
@@ -443,7 +465,7 @@ pinned release, so none of this applies yet. When a release with that path is th
 - Secret rotation beyond the notes. A new `ledger-key` makes every recorded approval unreadable; `host-material` can be
   replaced with a restart; `identity-key` has its own two commands ([the shared person role](runbook.md#the-shared-person-role)).
 - Restoring from a Lakebase branch, and every table upgrade: never run ([section 3](#3-upgrading-the-tables)).
-- Adding a person: the script has not run against a workspace, and `--add-person` itself has never been rehearsed.
+- Adding a person: the script has not run against a workspace, and `--add-person` itself has never been rehearsed. Adding a person on a shared-role installation is not covered: the script stops before step 1 on its binding.
 - Giving a person added after the install access to an engagement, and loading real records: no operation does it (section 4).
 - Scheduled work: the jobs entry point and its runbook step, and the audit completeness check.
 - Alerts of any kind from the platform, and a way to read the token budget without opening turns.

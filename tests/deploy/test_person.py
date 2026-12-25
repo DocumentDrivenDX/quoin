@@ -79,9 +79,9 @@ def run(argv: list[str], env: dict[str, str], runner=None) -> tuple[int, str]:
     out = io.StringIO()
     try:
         who, dry, first = person.settings(argv, env)
+        code = person.execute(who, dry, first, out, env, runner or person._run)
     except person.Usage as error:
         return 2, str(error)
-    code = person.execute(who, dry, first, out, env, runner or person._run)
     return code, out.getvalue()
 
 
@@ -192,7 +192,19 @@ def test_a_real_run_edits_the_roster_and_the_digest(env: dict[str, str]) -> None
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     code, text = run([*ADD, "--role", "member", "--role", "loader"], env, runner)
-    assert code == 0 and "PAUSED after step 6" in text and "--from-step 7" in text
+    assert code == person.PAUSED and code not in (0, 1, 2)
+    assert (
+        "PAUSED after step 6" in text
+        and "not a success" in text
+        and "--from-step 7" in text
+    )
+    for wanted in (
+        "get-run-output",
+        "added, unchanged or repaired",
+        "is not redeployed",
+        "person.py remove",
+    ):
+        assert wanted in text, wanted
     roster = json.loads((Path(env["REL"]) / "identities.json").read_text())
     assert roster["identityBindings"][-1] == {
         "principal": "user:kim@example.org",
@@ -361,7 +373,7 @@ def test_the_settings_file_is_the_form_the_step_script_reads(
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     code, _ = run(ADD, env, runner)
-    assert code == 0 and len(written) == 1
+    assert code == person.PAUSED and len(written) == 1
     found = written[0]
     step.refuse_unusable(found)  # no key it does not read, no reserved name in env
     assert {"volume", "endpoint", "host"} <= set(found) and ("args" in found) != (
@@ -381,16 +393,39 @@ def test_the_settings_file_is_the_form_the_step_script_reads(
     ]
 
 
-def test_a_binding_without_an_endpoint_stops_the_run(env: dict[str, str]) -> None:
-    (Path(env["REL"]) / "data-binding.json").write_text("{}")
+def test_a_shared_role_binding_stops_before_any_change(env: dict[str, str]) -> None:
+    rel = Path(env["REL"])
+    (rel / "data-binding.json").write_text(
+        json.dumps({"settings": {"connection": "secret"}})
+    )
+    before = {p: p.read_bytes() for p in rel.parent.rglob("*") if p.is_file()}
 
-    def runner(argv):
-        out = (
-            f"environment SHA-256: {SHA}"
-            if "prepare_databricks_app.py" in argv[1]
-            else '{"id": "e"}'
-        )
-        return subprocess.CompletedProcess(argv, 0, out, "")
+    def forbidden(argv: object) -> None:
+        raise AssertionError(f"ran {argv}")
 
-    code, text = run(ADD, env, runner)
-    assert code == 1 and "no settings.endpoint" in text
+    code, text = run(ADD, env, forbidden)
+    assert code == 2
+    assert (
+        "shared person role binding" in text
+        and "not covered" in text
+        and "Nothing was changed" in text
+    )
+    assert before == {p: p.read_bytes() for p in rel.parent.rglob("*") if p.is_file()}
+    code, text = run([*ADD, "--dry-run"], env, forbidden)
+    assert code == 2 and "shared person role binding" in text
+
+
+def test_resubmitting_step_6_needs_the_digest(env: dict[str, str]) -> None:
+    ok = lambda argv: subprocess.CompletedProcess(argv, 0, '{"id": "e"}', "")  # noqa: E731
+    code, text = run([*ADD, "--from-step", "6"], env, ok)
+    assert code == 1 and "no digest" in text
+    code, _ = run([*ADD, "--from-step", "6", "--digest", SHA], env, ok)
+    assert code == person.PAUSED
+
+
+def test_the_settings_file_that_names_the_person_is_removed_after_success(
+    env: dict[str, str],
+) -> None:
+    code, text = run([*ADD, "--dry-run"], env)
+    assert "databricks fs rm dbfs:/Volumes/c/s/v/add-person.json" in text
+    assert text.index("jobs submit") < text.index("fs rm") < text.index("apps deploy")
