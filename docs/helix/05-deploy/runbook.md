@@ -152,9 +152,17 @@ that is filled in.
    **Two tests are therefore not held at the pinned commit**: the test that compares `APPROVING` in `deploy/job/step.py`
    with the `permissions` subcommands whose parser requires `--as` is skipped in CI (0.1.0a5 has no `approve-release`), and
    `deploy/expected-requests/` is compared with 0.1.0a5's `permission_drafts`. Until the tests run at the pin, the run
-   record below says the two checks were made by hand at the pinned commit: run `test_job_step.py` with the pinned
-   checkout's `packages/*/src` on `PYTHONPATH`, and `scripts/expected_requests.py` with the same path, which must derive
-   the committed files byte for byte.
+   record below says the two checks were made by hand at the pinned commit. From the Quoin checkout, with `$BATTEN` at `$BATTEN_COMMIT`:
+
+   ```sh
+   PP=$(ls -d "$BATTEN"/packages/*/src | tr '\n' ':')
+   PYTHONPATH=$PP uv run python -c "import batten.permissions as p; print(p.__file__)"   # must name $BATTEN, not a site-packages
+   PYTHONPATH=$PP uv run pytest tests/unit/test_job_step.py -q          # must show no `skipped`
+   PYTHONPATH=$PP uv run python scripts/expected_requests.py            # must print nothing
+   ```
+
+   Both also look like success when the path is wrong: with 0.1.0a5 the pytest run ends `39 passed, 1 skipped` (the
+   test of `APPROVING` skips) and the script prints nothing. So read the first line, and look for `skipped`.
 2. Build Quoin's wheel and batten's four from `$BATTEN` at `$BATTEN_COMMIT` (from 0.1.0a6 on, these four come
    from PyPI at the pinned release and this loop goes). Remove any wheel left from an earlier build first:
    the preparation refuses a directory that holds more than these five.
