@@ -513,6 +513,11 @@ Run the steps of [First deployment](#first-deployment) as written, except as lis
 As the provisioning identity, in a job, in the operator venv ([how](#running-a-database-step-inside-the-workspace)). The job does the whole of this and
 prints none of it.
 
+0. **Before anything else, check that `pg_stat_statements` is not installed**, in a job with the script
+   `extension_check.py` (the same settings as the login job, without `host_login`). It exits with an error if the
+   extension is there. Then **stop**: do not run the login job and do not rotate anything, because the statement that
+   sets a password would be kept in the extension's tables, in plain text. Take it to the owner. `login.py` makes the
+   same check first and sets no password if it finds the extension, but the check before is the one to run.
 1. Create the login with nothing but `LOGIN`, and give it a long random password. `deploy/job/login.py` does
    this, and `deploy/job/step.py` (settings `"host_login": "<login>"`, `"script": "login.py"`) makes the password
    and writes the secret:
@@ -531,8 +536,6 @@ prints none of it.
      text. Only this job sets it, and the password is never a job parameter and never printed.
    - **A failed `ALTER ROLE` can be logged with its full text** (by default PostgreSQL logs a statement that fails,
      `log_min_error_statement = error`). After any failure of that step, rotate the password by running the job again.
-   - **Check whether `pg_stat_statements` is on**: `SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements'`.
-     If it returns a row, rotate the password and tell the owner; the statement's text may be kept there.
    - If the secret write fails after `ALTER ROLE` succeeded, the App's secret is stale and its calls fail: run the
      job again, which sets a new password and writes the secret.
 2. Write the whole connection string to the `database-url` secret: `host`, `port`, `dbname`, `user`, `password`,
@@ -671,19 +674,24 @@ script runs a short `psycopg` query in the venv in place of the batten command (
 
 ### The settings of a step
 
-`deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. Keys not named here
-are ignored.
+`deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. A key not named here
+stops the script before anything runs, with the key's name in the message: nothing is ignored. So does an `env`
+that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself.
+
+**A settings file never holds a secret.** It sits on the volume and `env` is copied to the child as written. The
+credential, the ledger key, the host login's connection string, the new password and the job's token are made
+or read by the script at run time, from the keys below, and are never put in the file.
 
 | Key | Required | What it does |
 |---|---|---|
-| `volume` | yes | A volume folder, copied whole to local disk. It must hold `operator-requirements.txt`, `runtime/` (the `umf_migration_runtime` wheel), `wheels/`, the release's `.bab`, `deployment/`, and every file the step names in `args` or `script` (`migration.json`, `binding.json`, `people.json` or `roles.json`, `login.py`, `roles.py`) |
+| `volume` | yes | A volume folder, copied whole to local disk. It must hold `operator-requirements.txt`, `runtime/` (the `umf_migration_runtime` wheel), `wheels/`, the release's `.bab`, `deployment/`, and every file the step names in `args` or `script` (`migration.json`, `binding.json`, `people.json` or `roles.json`, `login.py`, `roles.py`, `extension_check.py`) |
 | `endpoint` | yes | The Lakebase endpoint, `projects/<name>/branches/production/endpoints/primary`: the `endpoint` of the release's `data-binding.json` where the binding pins it (per person); on the shared person role, from `databricks postgres list-endpoints` |
 | `host` | yes | The endpoint's host: the `host` of `data-binding.json`, or the one `list-endpoints` shows |
 | `port` | no | Default `5432`: the platform's, the same for every project |
 | `database` | no | Default `databricks_postgres`: the platform's default database; set it if the project's differs |
 | `args` | one of the two | The arguments of `python -P -m batten.hosting.databricks`, e.g. `["stores-migrate", "release.bab", "deployment", "--login", "<login>"]` |
 | `script` | one of the two | A Python file of the volume, run in the venv instead (`login.py`, `roles.py`) |
-| `env` | no | More variables for the child, e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5 |
+| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5 |
 | `credential` | no | The variable that gets the database connection string. Default `BATTEN_PROVISION_DATABASE_URL`; `BATTEN_DATABASE_URL` for step 7 |
 | `scope` | with `ledger`, `host_dsn` or `host_login` | The secret scope of the deployment |
 | `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7) |

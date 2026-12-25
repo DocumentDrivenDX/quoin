@@ -21,10 +21,43 @@ ROOT_CERTIFICATES = "/etc/ssl/certs/ca-certificates.crt"
 DATABASE = "databricks_postgres"
 PORT = 5432
 CREDENTIAL = "BATTEN_PROVISION_DATABASE_URL"
+KEYS = frozenset(
+    {
+        "volume",
+        "endpoint",
+        "host",
+        "port",
+        "database",
+        "args",
+        "script",
+        "env",
+        "credential",
+        "scope",
+        "ledger",
+        "workspace_auth",
+        "host_dsn",
+        "host_login",
+    }
+)
+RESERVED = ("PATH", "HOME")
 WRONG_ARCHITECTURE = (
     "wrong architecture: this attempt runs on {}; the lock is for x86_64, and the platform "
     "repeats the attempt. Nothing was installed or run."
 )
+
+
+def refuse_unusable(settings: dict[str, Any]) -> None:
+    """Stops on a settings file that holds a key this script does not read, or an `env` that would replace
+    the child's own PATH, HOME or credential variable. Nothing is ignored."""
+    unknown = sorted(set(settings) - KEYS)
+    if unknown:
+        sys.exit("settings: unknown key " + ", ".join(repr(key) for key in unknown))
+    reserved = (*RESERVED, settings.get("credential", CREDENTIAL))
+    clash = sorted(set(settings.get("env", {})) & set(reserved))
+    if clash:
+        sys.exit(
+            "settings: env may not set " + ", ".join(clash) + "; the script sets them"
+        )
 
 
 def connection(settings: dict[str, Any], user: str, token: str) -> str:
@@ -110,14 +143,15 @@ def secrets_for(client: Any, settings: dict[str, Any]) -> dict[str, str]:
 
 
 def main() -> None:
-    from databricks.sdk import WorkspaceClient
-
     machine = platform.machine()
     print("machine", machine, flush=True)
     if machine != "x86_64":
         print(WRONG_ARCHITECTURE.format(machine))
         sys.exit(3)
+    from databricks.sdk import WorkspaceClient
+
     settings = json.loads(Path(sys.argv[1]).read_text())
+    refuse_unusable(settings)
     if WORK.exists():
         shutil.rmtree(WORK)
     shutil.copytree(settings["volume"], WORK)

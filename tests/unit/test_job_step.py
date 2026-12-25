@@ -3,6 +3,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 SOURCE = Path(__file__).resolve().parents[2] / "deploy/job/step.py"
 spec = importlib.util.spec_from_file_location("job_step", SOURCE)
 assert spec is not None and spec.loader is not None
@@ -51,3 +53,44 @@ def test_database_and_port_are_settings_with_the_platforms_defaults() -> None:
     assert "port=5432 dbname=databricks_postgres" in step.host_connection(
         {**SETTINGS, "host_login": "host"}, "secret"
     )
+
+
+def test_an_attempt_on_another_architecture_stops_with_3_before_reading_settings(
+    monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(step.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(step.sys, "argv", ["step.py", "/nonexistent/settings.json"])
+    with pytest.raises(SystemExit) as stopped:
+        step.main()
+    assert stopped.value.code == 3
+    assert "wrong architecture" in capsys.readouterr().out
+
+
+def test_a_key_the_script_does_not_read_is_refused_by_name() -> None:
+    with pytest.raises(SystemExit) as stopped:
+        step.refuse_unusable({**SETTINGS, "workspace-auth": True})
+    assert "'workspace-auth'" in str(stopped.value)
+
+
+def test_every_documented_key_is_accepted() -> None:
+    step.refuse_unusable(
+        {**{key: 1 for key in step.KEYS}, "env": {}, "credential": "X"}
+    )
+
+
+@pytest.mark.parametrize("name", ["PATH", "HOME"])
+def test_env_may_not_replace_path_or_home(name: str) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        step.refuse_unusable({**SETTINGS, "env": {name: "/x"}})
+    assert name in str(stopped.value)
+
+
+def test_env_may_not_replace_the_credential_variable() -> None:
+    with pytest.raises(SystemExit) as stopped:
+        step.refuse_unusable(
+            {**SETTINGS, "env": {"BATTEN_PROVISION_DATABASE_URL": "x"}}
+        )
+    assert "BATTEN_PROVISION_DATABASE_URL" in str(stopped.value)
+    named = {**SETTINGS, "credential": "BATTEN_DATABASE_URL"}
+    with pytest.raises(SystemExit):
+        step.refuse_unusable({**named, "env": {"BATTEN_DATABASE_URL": "x"}})
