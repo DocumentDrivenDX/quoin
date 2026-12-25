@@ -240,10 +240,9 @@ def provider(operations: frozenset[str]) -> Transport | None:
 
 
 def main() -> None:
-    authors.check(
-        os.environ
-    )  # before anything is submitted: batten records the authors for good
     source = Path.cwd()
+    # before anything is submitted: batten records the authors for good
+    authors.check(os.environ, authors.read_settings(source / "deployment"))
     # Apps sets DATABRICKS_HOST, with or without the scheme.
     workspace = os.environ["DATABRICKS_HOST"].removeprefix("https://").rstrip("/")
     operations = declared(source / "quoin.bab")

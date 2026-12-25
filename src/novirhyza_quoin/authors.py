@@ -6,39 +6,62 @@ variable holds: the template's marked placeholder, or a bare address, would beco
 nobody, and the stop on self-approval would be off without a word. So the App's start and the job entry call
 `check` before anything is submitted. The local host and development runs do not call it.
 
-`scripts/prepare_app_yaml.py` writes either the authors or, with `--no-authors`, `QUOIN_NO_AUTHORS`."""
+`scripts/prepare_app_yaml.py` writes either the authors into `app.yaml` or, with `--no-authors`, the statement
+`"release_has_no_authors": true` into `quoin-settings.json` of the deployment folder. That file is the one place
+for the statement: the App reads it from `deployment/`, and a job reads it from the deployment folder it is given
+(batten hands a job only its own setting names, so the statement cannot travel as a variable; the authors
+themselves reach a job as `job-definitions --setting BATTEN_MANIFEST_AUTHORS=...`)."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
 
 AUTHORS = "BATTEN_MANIFEST_AUTHORS"
-NO_AUTHORS = "QUOIN_NO_AUTHORS"
-NO_AUTHORS_STATEMENT = "release-has-no-authors"
+SETTINGS = "quoin-settings.json"
+NO_AUTHORS = "release_has_no_authors"
 HOW = (
     "Write app.yaml with scripts/prepare_app_yaml.py: --author user:<workspace user name> for each author, "
-    "or, deliberately, --no-authors."
+    "or, deliberately, --no-authors --settings <the deployment folder>/quoin-settings.json."
 )
 ENTRY = re.compile(r"user:[^\s<>,]+")
 TEMPLATE_WORDS = ("fill in", "of each author")
 
 
-def check(environ: Mapping[str, str]) -> list[str]:
-    """The authors to be recorded (empty for a release that states it has none), or ValueError."""
+def read_settings(deployment: Path) -> dict[str, Any]:
+    """`quoin-settings.json` of the deployment folder; an absent file is empty, an unreadable one is refused."""
+    path = deployment / SETTINGS
+    try:
+        found = json.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{path} cannot be read as JSON: {error}") from None
+    if not isinstance(found, dict):
+        raise ValueError(f"{path} is not an object")
+    return found
+
+
+def check(environ: Mapping[str, str], settings: Mapping[str, Any]) -> list[str]:
+    """The authors to be recorded (empty for a release that states it has none), or ValueError.
+
+    `environ` gives `BATTEN_MANIFEST_AUTHORS`; `settings` is `quoin-settings.json`."""
     given = environ.get(AUTHORS, "")
-    stated = environ.get(NO_AUTHORS)
-    if stated is not None and stated != NO_AUTHORS_STATEMENT:
-        raise ValueError(f"{NO_AUTHORS} must be `{NO_AUTHORS_STATEMENT}`. {HOW}")
-    if stated is not None and given.strip():
+    stated = settings.get(NO_AUTHORS)
+    if stated is not None and stated is not True:
+        raise ValueError(f"{SETTINGS}: {NO_AUTHORS} must be true when present. {HOW}")
+    if stated and given.strip():
         raise ValueError(
-            f"{AUTHORS} holds authors and {NO_AUTHORS} says there are none: give one or the other. {HOW}"
+            f"{AUTHORS} holds authors and {SETTINGS} says {NO_AUTHORS}: give one or the other. {HOW}"
         )
-    if stated is not None:
+    if stated:
         return []
     if not given.strip():
         raise ValueError(
-            f"{AUTHORS} is missing or empty, and {NO_AUTHORS} is not set. {HOW}"
+            f"{AUTHORS} is missing or empty, and {SETTINGS} does not say {NO_AUTHORS}. {HOW}"
         )
     entries = given.split(",")
     for entry in entries:

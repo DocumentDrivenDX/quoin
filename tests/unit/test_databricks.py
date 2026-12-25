@@ -361,7 +361,6 @@ def test_a_real_research_release_is_refused_in_plain_words(
 def release_authors(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Databricks start needs authors; these tests are about other things."""
     monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", "user:author@example.invalid")
-    monkeypatch.delenv("QUOIN_NO_AUTHORS", raising=False)
 
 
 AUTHORS_TEMPLATE = "fill in: run scripts/prepare_app_yaml.py, which writes the authors (or says there are none)"
@@ -375,7 +374,7 @@ AUTHORS_TEMPLATE = "fill in: run scripts/prepare_app_yaml.py, which writes the a
         ("author@example.invalid", None),  # a bare address
         ("user:a@example.invalid, user:b@example.invalid", None),
         ("user:<email>", None),
-        ("user:a@example.invalid", "release-has-no-authors"),  # both statements
+        ("user:a@example.invalid", True),  # both statements
         (None, "yes"),
     ],
 )
@@ -383,7 +382,7 @@ def test_a_start_without_real_authors_is_refused_and_submits_nothing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     authors: str | None,
-    no_authors: str | None,
+    no_authors: bool | str | None,
 ) -> None:
     _declared_by(tmp_path, fabricated=True)
     started: list[object] = []
@@ -398,7 +397,11 @@ def test_a_start_without_real_authors_is_refused_and_submits_nothing(
     if authors is not None:
         monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", authors)
     if no_authors is not None:
-        monkeypatch.setenv("QUOIN_NO_AUTHORS", no_authors)
+        deployment = tmp_path / "test" / "deployment"
+        deployment.mkdir(exist_ok=True)
+        (deployment / "quoin-settings.json").write_text(
+            json.dumps({"release_has_no_authors": no_authors})
+        )
     with pytest.raises(ValueError, match="scripts/prepare_app_yaml.py"):
         databricks.main()
     assert started == []  # the host was never composed, so nothing was submitted
@@ -408,15 +411,15 @@ def test_a_start_without_real_authors_is_refused_and_submits_nothing(
     ("authors", "no_authors"),
     [
         ("user:a@example.invalid,user:B@example.invalid", None),
-        (None, "release-has-no-authors"),
-        ("", "release-has-no-authors"),
+        (None, True),
+        ("", True),
     ],
 )
 def test_a_start_with_real_authors_or_the_statement_proceeds(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     authors: str | None,
-    no_authors: str | None,
+    no_authors: bool | str | None,
 ) -> None:
     _declared_by(tmp_path, fabricated=True)
     started: list[object] = []
@@ -436,6 +439,10 @@ def test_a_start_with_real_authors_or_the_statement_proceeds(
     if authors is not None:
         monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", authors)
     if no_authors is not None:
-        monkeypatch.setenv("QUOIN_NO_AUTHORS", no_authors)
+        deployment = tmp_path / "test" / "deployment"
+        deployment.mkdir(exist_ok=True)
+        (deployment / "quoin-settings.json").write_text(
+            json.dumps({"release_has_no_authors": no_authors})
+        )
     databricks.main()
     assert len(started) == 1

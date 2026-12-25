@@ -104,7 +104,7 @@ export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no 
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
 export BATTEN_COMMIT=ede2a83e92e272fe3efcb15a48752d010b221ec8
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release) and 329 (authors from the variable), after 318 and 296; the run recorded below used this commit
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release) and 329 (authors from the variable), after 318 and 296
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -149,6 +149,12 @@ that is filled in.
 1. Check out Quoin at the release commit, with its CI green. Development and CI use batten 0.1.0a5 from
    PyPI; the App runs wheels built from batten at `$BATTEN_COMMIT`. Both say 0.1.0a5 but the code differs,
    and it stays so until a batten release carries the same code.
+   **Two tests are therefore not held at the pinned commit**: the test that compares `APPROVING` in `deploy/job/step.py`
+   with the `permissions` subcommands whose parser requires `--as` is skipped in CI (0.1.0a5 has no `approve-release`), and
+   `deploy/expected-requests/` is compared with 0.1.0a5's `permission_drafts`. Until the tests run at the pin, the run
+   record below says the two checks were made by hand at the pinned commit: run `test_job_step.py` with the pinned
+   checkout's `packages/*/src` on `PYTHONPATH`, and `scripts/expected_requests.py` with the same path, which must derive
+   the committed files byte for byte.
 2. Build Quoin's wheel and batten's four from `$BATTEN` at `$BATTEN_COMMIT` (from 0.1.0a6 on, these four come
    from PyPI at the pinned release and this loop goes). Remove any wheel left from an earlier build first:
    the preparation refuses a directory that holds more than these five.
@@ -281,18 +287,19 @@ install file other than the declared one. Run the preparation again after any ch
      --author user:<workspace user name> [--author user:<workspace user name> ...]
    ```
 
-   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space, `<`, `>` or comma) or `QUOIN_NO_AUTHORS` says `release-has-no-authors` with the authors line absent (`--no-authors` writes it); both together are refused. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
+   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space, `<`, `>` or comma) or `quoin-settings.json` of the deployment folder says `"release_has_no_authors": true` with the authors line absent (`--no-authors --settings` writes both); both together are refused. That file is the one place for the statement on both entries: the App reads it from its `deployment/` folder, a job from the deployment folder it is given. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
    letter case included: the person signs in, or you read it with `databricks current-user me` on their profile
    (`userName`), or in the workspace's user list. Batten compares the entries with letter case kept, and the step
    script builds `--as` from the name the same way, so **an author written with another spelling is not stopped**.
-   Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors`, which prints that
-   the stop on self-approval is off for this release (a one-person rehearsal needs it); without either the script
-   writes nothing. The local host and development runs do not need the variable; the check is Quoin's Databricks
+   Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors --settings "$SRC/deployment/quoin-settings.json"`, which writes the statement into that file (other
+   keys kept), takes the authors line out of `app.yaml` and prints that the stop on self-approval is off for this
+   release (a one-person rehearsal needs it); without either the script writes nothing. Given `--author` and `--settings`, it takes
+   the statement out of the file. The local host and development runs do not need the variable; the check is Quoin's Databricks
    entries only. On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
    The authors are fixed when the App first submits this revision's requests, which is its first start: a list set
    later changes nothing for that revision, and a mistake needs a new release revision. Quoin passes batten no list
    of its own, so the variable is the only source (batten refuses to start when both are set and differ), and for
-   scheduled jobs (step 9) the same variable goes into the job's compute. The host logs a warning at start when the
+   scheduled jobs (step 9) the same value goes to each job as `--setting BATTEN_MANIFEST_AUTHORS=<the value of app.yaml>` of `job-definitions` (step 9); batten hands a job only the names of its own list, and this is one. The host logs a warning at start when the
    configured authors are not the ones recorded for its revision.
 
 ### 4. Provision the stores
@@ -621,9 +628,15 @@ login, the App's, and step 5 let that login act as the batch role.
 
    ```sh
    python -P -m batten.hosting.databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
+     --setting BATTEN_MANIFEST_AUTHORS=<the value in app.yaml, the same as the App's> \
      --task-template task.json --bundle-path <path> --deployment-path <path> \
      --entry-point novirhyza-quoin:novirhyza-quoin-job
    ```
+
+   **Authors reach a job only this way.** A job refuses to start without them. Batten gives a job only the settings
+   named on `--setting`, and `BATTEN_MANIFEST_AUTHORS` is one of its names. A release with no authors (`--no-authors`) passes no
+   `--setting` for it; the job reads `"release_has_no_authors": true` from `quoin-settings.json` in the deployment folder
+   (below), which `prepare_app_yaml.py --no-authors --settings` wrote. A job given both, or neither, refuses.
 
 2. Create each one with `databricks jobs create --json @<file>`. Whoever does it needs
    `servicePrincipal.user` on the App's service principal, which the jobs run as. Pause both
@@ -923,7 +936,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<workspace user name>`, comma-separated, who then cannot approve its requests. Written by `scripts/prepare_app_yaml.py` from a required input ([step 3](#3-prepare-and-review-the-deployment-documents), item 5); the file in this repository holds a marked placeholder, never an author |
-| `QUOIN_NO_AUTHORS` | Optional: `release-has-no-authors`, written by `scripts/prepare_app_yaml.py --no-authors` in place of the authors line: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS` |
+| `release_has_no_authors` (key of `quoin-settings.json` in the deployment folder, not a variable) | Optional: `true`, written by `scripts/prepare_app_yaml.py --no-authors --settings`: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS`; read by the App and by every job |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |

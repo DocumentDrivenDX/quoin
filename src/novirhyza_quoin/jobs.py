@@ -148,13 +148,12 @@ def configured(argv: Sequence[str]) -> DatabricksBindings:
         raise Missing(
             "the job needs the bundle and the deployment folder as its arguments"
         )
+    bundle, found = Path(argv[0]), _settings(Path(argv[1]))
     try:
-        authors.check(
-            os.environ
-        )  # before anything is submitted: batten records the authors for good
+        # before anything is submitted: batten records the authors for good
+        authors.check(os.environ, found)
     except ValueError as error:
         raise Missing(str(error)) from None
-    bundle, found = Path(argv[0]), _settings(Path(argv[1]))
     endpoint, tokens = (
         _need(found, "model_endpoint", str),
         _need(found, "model_tokens", int),

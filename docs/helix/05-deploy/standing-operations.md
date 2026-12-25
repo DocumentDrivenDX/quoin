@@ -45,7 +45,7 @@ operator's own notes.
 2. Give the release's real authors to `scripts/prepare_app_yaml.py` (`--author user:<workspace user name>`, once for
    each, the name exactly as the workspace reports it), which writes them into `app.yaml`
    ([runbook step 3](runbook.md#3-prepare-and-review-the-deployment-documents), item 5); never edit the line by
-   hand. The App and the jobs refuse to start without the authors or the script's `--no-authors` statement.
+   hand. The App and the jobs refuse to start without the authors or the script's `--no-authors --settings` statement; a job gets the authors from `job-definitions --setting BATTEN_MANIFEST_AUTHORS=...`.
    The first deployment used an invented author, so nothing showed that an author is kept from approving; with real
    ones, check it once: have an author run `permissions approve` for a pending request and expect a refusal
    **[unverified]**.

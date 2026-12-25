@@ -3,7 +3,7 @@
     python3 scripts/prepare_app_yaml.py deploy/app.yaml "$SRC/app.yaml" \
         --origin https://<the App's address> --digest <the preparation's SHA-256> \
         --endpoint projects/<name>/branches/production/endpoints/primary \
-        --author user:<workspace user name> [--author ...]        # or --no-authors
+        --author user:<workspace user name> [--author ...]        # or --no-authors --settings "$SRC/deployment/quoin-settings.json"
 
 Every setting of the template marked "fill in" is replaced, and the output holds none: a missing value stops
 the script. The authors are required, because batten records them when the App first starts and they then stop
@@ -15,18 +15,22 @@ Use `deploy/shared/app.yaml` as the template on the shared person role (it has n
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
 
 PLACEHOLDER = re.compile(r'(\{name: (\w+), value: ")fill in[^"]*("\})')
+AUTHORS_LINE = re.compile(
+    r"^  - \{name: BATTEN_MANIFEST_AUTHORS, value: [^\n]*\}\n", re.M
+)
 NAMES = {
     "BATTEN_APP_ORIGIN": "origin",
     "BATTEN_ENVIRONMENT_SHA256": "digest",
     "ENDPOINT_NAME": "endpoint",
 }
 AUTHORS = "BATTEN_MANIFEST_AUTHORS"
-NO_AUTHORS = "{name: QUOIN_NO_AUTHORS, value: release-has-no-authors}"  # see novirhyza_quoin.authors
+NO_AUTHORS = "release_has_no_authors"  # the key in quoin-settings.json, see novirhyza_quoin.authors
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -57,10 +61,6 @@ def prepare(template: str, given: dict[str, str | None]) -> str:
     def fill(match: re.Match[str]) -> str:
         name = match.group(2)
         if name == AUTHORS:
-            if not given[
-                AUTHORS
-            ]:  # --no-authors: no batten variable at all, the statement instead
-                return NO_AUTHORS
             return match.group(1) + (given[AUTHORS] or "") + match.group(3)
         value = given.get(name)
         if not value:
@@ -71,12 +71,28 @@ def prepare(template: str, given: dict[str, str | None]) -> str:
             )
         return match.group(1) + value + match.group(3)
 
+    if AUTHORS not in template:
+        raise ValueError(f"the template has no {AUTHORS} setting")
+    if not given[AUTHORS]:  # --no-authors: no batten variable at all
+        template = AUTHORS_LINE.sub("", template)
+        if AUTHORS in template:
+            raise ValueError(f"the {AUTHORS} setting is not on a line of its own")
     out = PLACEHOLDER.sub(fill, template)
     if re.search(r'value: "fill in', out):
         raise ValueError("a setting marked fill in is left")
-    if AUTHORS not in template:
-        raise ValueError(f"the template has no {AUTHORS} setting")
     return out
+
+
+def write_statement(path: Path, stated: bool) -> None:
+    """Put `release_has_no_authors: true` into quoin-settings.json (other keys kept), or take it out."""
+    found = json.loads(path.read_text()) if path.exists() else {}
+    if not isinstance(found, dict):
+        raise ValueError(f"{path} is not a JSON object")
+    if stated:
+        found[NO_AUTHORS] = True
+    else:
+        found.pop(NO_AUTHORS, None)
+    path.write_text(json.dumps(found, indent=2) + "\n")
 
 
 def main() -> None:
@@ -88,10 +104,24 @@ def main() -> None:
     parser.add_argument("--endpoint")
     parser.add_argument("--author", action="append", default=[])
     parser.add_argument("--no-authors", action="store_true")
+    parser.add_argument(
+        "--settings",
+        type=Path,
+        help="quoin-settings.json of the deployment folder: required with --no-authors, which writes the "
+        "statement there; with --author the statement is taken out of it",
+    )
     args = parser.parse_args()
     try:
         given = values(args)
+        if args.no_authors and args.settings is None:
+            raise ValueError(
+                "--no-authors states in quoin-settings.json that the release has no authors: give --settings <file>"
+            )
+        if not args.no_authors and not given[AUTHORS]:
+            raise ValueError("no authors given")
         text = prepare(args.template.read_text(), given)
+        if args.settings is not None:
+            write_statement(args.settings, args.no_authors)
     except (ValueError, OSError) as error:
         sys.exit(f"app.yaml not written: {error}")
     args.output.write_text(text)
