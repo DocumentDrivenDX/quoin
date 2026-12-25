@@ -399,6 +399,84 @@ async def test_an_outage_is_a_failure_and_a_denial_is_a_refusal(
     assert not any("allowed=true" in x for x in person)
 
 
+async def test_outbound_calls_and_secrets_are_refusals_failures_or_neither(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    """batten's capability rows, in its form: `egress:<connection>` with `<method> <outcome>`, and
+    `secret:<purpose>` with `resolved` or an error code."""
+    host = " host=example.test"
+
+    def egress(status: str, call: str) -> tuple[str, dict[str, object]]:
+        return synthetic("analyst", "egress:web", status + host, call)
+
+    fine = [
+        egress("GET 200", "f1"),
+        egress("GET 302", "f2"),
+        egress("GET started", "f3"),
+        synthetic("analyst", "secret:search", "resolved", "f4"),
+    ]
+    refused = [
+        egress("GET permission_denied", "r1"),
+        egress("POST method_not_allowed", "r2"),
+        egress("GET egress_refused", "r3"),
+        synthetic("analyst", "secret:search", "permission_denied", "r4"),
+    ]
+    failed = [
+        egress("GET egress_failed", "x1"),
+        egress("GET egress_limit", "x2"),
+        egress("GET rate_limited", "x3"),
+        egress("GET cancelled", "x4"),
+        egress("GET audit_unavailable", "x5"),
+        egress("GET 404", "x6"),
+        egress("GET 503", "x7"),
+        egress("GET an_outcome_batten_may_add", "x8"),
+        synthetic("analyst", "secret:search", "secret_unavailable", "x9"),
+        synthetic("analyst", "secret:search", "a_code_batten_may_add", "x10"),
+    ]
+    both = ["refusals", "failures"]
+    # What went well is in neither answer.
+    for name in both:
+        out = ask_with(quoin, fine, name)
+        assert not any("example.test" in x or "resolved" in x for x in out)
+    # A refusal is counted with its outcome as the reason, for an outbound call and for a secret.
+    out = ask_with(quoin, refused, "refusals")
+    assert out[:5] == [
+        "refusals by reason: 4",
+        "not_entitled 2",
+        "permission_denied 2",
+        "egress_refused 1",
+        "method_not_allowed 1",
+    ]
+    listed = [x for x in out if " egress:web " in x or " secret:search " in x]
+    assert len(listed) == 4 and not any(" GET " in x.split()[3] for x in listed)
+    assert not any(
+        " egress:web " in x or " secret:search " in x
+        for x in ask_with(quoin, refused, "failures")
+    )
+    # A failure is everything else that is not started, a 2xx or 3xx code, or `resolved`, and an
+    # outcome nobody here has seen lands there too.
+    out = ask_with(quoin, failed, "failures")
+    assert out[0] == "failures by operation, status and code: 10"
+    shown = "\n".join(out)
+    for word in (
+        "egress_failed",
+        "egress_limit",
+        "rate_limited",
+        "cancelled",
+        "audit_unavailable",
+        "GET 404",
+        "GET 503",
+        "an_outcome_batten_may_add",
+        "secret_unavailable",
+        "a_code_batten_may_add",
+    ):
+        assert word in shown, word
+    assert not any(
+        " egress:web " in x or " secret:search " in x
+        for x in ask_with(quoin, failed, "refusals")
+    )
+
+
 async def test_a_call_with_no_end_is_shown_and_counted(
     quoin: Quoin, record: dict[str, str]
 ) -> None:

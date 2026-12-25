@@ -129,7 +129,9 @@ stop says nothing was lost through the queue; one without a clean stop says noth
 - **`refusals`**: a refusal in a turn is `agent:refusal:*`, with the reason (`not_entitled`, `outside_scope`, and
   the like); the host's own refusals are `denied` with a `code`; and a model call batten refused for a reason
   of `unknown_alias`, `permission_denied` or `budget_exhausted`. A model outage is not a refusal: it is in
-  `failures`. The third list of the answer, "decisions not allowed, not counted above", shows every authorization decision that
+  `failures`. An outbound call is a refusal when the host refused it: its outcome is `permission_denied` (not permitted), `method_not_allowed`
+  (a method the connection does not allow) or `egress_refused` (a redirect to another host). A secret lookup is a refusal when its
+  status is `permission_denied`. The reason shown for these is the outcome word, not the method. The third list of the answer, "decisions not allowed, not counted above", shows every authorization decision that
   was not allowed. It is listed apart because some of them repeat a refusal in the lists above and some do not: batten
   writes a refusal for an entitlement refusal and for "not admitted", and writes none for a missing credential or a
   ledger denial **[read]** (`tether/_policy.py`). Counting them would count some refusals twice; leaving them out
@@ -137,9 +139,13 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   out the ones that were allowed. A session that could not start leaves only a `locate_engagement` row with
   `not_found`, which the lists leave out; it is in the table.
 - **`failures`**: an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`, and a model call that
-  did not complete. It never counts a refusal. batten's egress rows (`egress:<connection>`, with the method, status and
-  host) and secret rows (`secret:<label>`, `resolved`) are the outcomes of fetches and lookups: they are in the table
-  and are not read here, so a failed fetch is not listed.
+  did not complete. It never counts a refusal. Outbound calls and secret lookups are read too. An outbound call is an
+  `egress:<connection>` row whose status is the method and an outcome, and a secret lookup is a `secret:<purpose>` row that
+  says `resolved` or an error code. An outbound call is a failure when its outcome is not `started`, not a 2xx or 3xx code and
+  not one of the three refusals below: `egress_failed`, `egress_limit`, `rate_limited`, `cancelled`, `audit_unavailable`, an
+  HTTP code of 400 or more, and any outcome a later batten adds. A secret lookup is a failure when it is not `resolved` and not
+  a refusal (`secret_unavailable`, and any code a later batten adds). Nothing that went well is listed: `GET 200`, `GET 302`,
+  `GET started` and `resolved` appear in neither `failures` nor `refusals`.
 - **A call with no recorded end.** batten writes `started` before a call and an end row after it. A call with
   only the first row either crashed, or ran and could not write its end row: a change may then have been
   committed, and the row says so ("a change: it may have been committed"). `person`, `session` and `engagement`
@@ -148,7 +154,7 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   still be running: a host operation is bounded at 30 seconds and a model call at 120 seconds with one attempt
   **[read]** (`HOST_TIMEOUT_SECONDS` in batten's deployment, `MODEL_SECONDS` in `databricks.py`), so after five minutes a
   call with no end row is not running. `engagement` cannot list a read that never finished: its `started` row holds only the
-  document, since the engagement is added in the handler. `person` and `failures` list it.
+  document, since the engagement is added in the handler. `person` and `failures` list it. A call and its outbound and secret rows share one id, so an end row counts only when it is the same operation's.
 - **`compare`**: what the table can say about itself. A turn that started and did not end, and a person and day
   on which the agent's tool calls or model calls that went through are not the host's. Model calls are paired one by one: the host's row has the model call id as its invocation, and the agent's entry names it.
   A difference is a lead and not a verdict: a call in progress or one that crossed midnight shows, and the host's rows for the

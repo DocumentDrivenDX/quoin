@@ -45,26 +45,40 @@ TOOL = "substring(status from 'tool=(\\S+)')"
 RESULT = "substring(status from 'status=(\\S+)')"
 # The reasons for which batten refuses a model call before it is sent.
 MODEL_DENIALS = "('unknown_alias', 'permission_denied', 'budget_exhausted')"
-# A refusal is a frame that says so: a tool refused in a turn, a call the host denied, or a model call
-# batten refused. An authorization decision that was not allowed is not counted: batten does not
-# always write a refusal beside it, so it is shown by `person`, `session` and `engagement` instead.
+# batten's capability rows: an outbound call is `egress:<connection>` with the status `<method> <outcome>`
+# (the outcome is `started`, an HTTP code or a word), and a secret lookup is `secret:<purpose>` with the
+# status `resolved` or an error code. They share the invocation of the operation that made them.
+EGRESS = "operation LIKE 'egress:%%'"
+SECRET = "operation LIKE 'secret:%%'"
+OUTCOME = "split_part(status, ' ', 2)"
+EGRESS_REFUSALS = "('permission_denied', 'method_not_allowed', 'egress_refused')"
+# A refusal is a frame that says so: a tool refused in a turn, a call the host denied, a model call
+# batten refused, an outbound call the host refused (not permitted, a method the connection does not
+# allow, a redirect to another host) or a secret it refused. An authorization decision that was not
+# allowed is not counted here: batten does not always write a refusal beside it, so it has its own list.
 REFUSAL = (
     "(operation LIKE 'agent:refusal:%%' OR status = 'denied' "
-    f"OR (operation LIKE 'model:stream:%%' AND status IN {MODEL_DENIALS}))"
+    f"OR (operation LIKE 'model:stream:%%' AND status IN {MODEL_DENIALS}) "
+    f"OR ({EGRESS} AND {OUTCOME} IN {EGRESS_REFUSALS}) "
+    f"OR ({SECRET} AND status = 'permission_denied'))"
 )
 # A failure is a call that ended in a way that is neither success nor refusal: a model call that did
-# not complete, or an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`. The
-# statuses are named: batten's egress rows (`GET 200 host=...`) and secret rows (`resolved`) are not
-# operations and their statuses are not outcomes of this kind.
+# not complete, an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`, an outbound
+# call that is not started, not a 2xx or 3xx code and not a refusal, or a secret that is not `resolved`
+# and not a refusal. Whatever outcome a later batten adds to those two lands here and is shown.
 FAILURE = (
     "((operation LIKE 'model:stream:%%' AND status <> 'started' AND status NOT LIKE 'ok%%' "
     f"AND status NOT IN {MODEL_DENIALS}) "
-    "OR (operation NOT LIKE 'agent:%%' AND operation NOT LIKE 'model:stream:%%' "
-    "AND status IN ('unavailable', 'uncertain', 'cancelled', 'invalid')))"
+    f"OR (NOT ({EGRESS}) AND NOT ({SECRET}) AND operation NOT LIKE 'agent:%%' "
+    "AND operation NOT LIKE 'model:stream:%%' "
+    "AND status IN ('unavailable', 'uncertain', 'cancelled', 'invalid')) "
+    f"OR ({EGRESS} AND {OUTCOME} <> 'started' AND {OUTCOME} !~ '^[23][0-9][0-9]$' "
+    f"AND {OUTCOME} NOT IN {EGRESS_REFUSALS}) "
+    f"OR ({SECRET} AND status <> 'resolved' AND status <> 'permission_denied'))"
 )
 REASON = (
-    "coalesce(frame ->> 'code', "
-    "substring(status from 'reason=(\\S+)'), split_part(status, ' ', 1))"
+    "CASE WHEN operation LIKE 'egress:%%' THEN split_part(status, ' ', 2) ELSE "
+    "coalesce(frame ->> 'code', substring(status from 'reason=(\\S+)'), split_part(status, ' ', 1)) END"
 )
 DEFAULT_APPLICATION_ACTORS = (
     "system",
@@ -77,7 +91,7 @@ UNFINISHED = (
     f"FROM {TABLE} s WHERE at >= now() - make_interval(days => %(days)s) "
     f"AND at < now() - make_interval(mins => {GRACE_MINUTES}) AND status = 'started' "
     f"AND NOT EXISTS (SELECT 1 FROM {TABLE} e WHERE e.application = s.application "
-    "AND e.invocation = s.invocation AND e.status <> 'started')"
+    "AND e.invocation = s.invocation AND e.operation = s.operation AND e.status <> 'started')"
 )
 SHOWN = (
     "at, actor, operation, "
