@@ -28,9 +28,9 @@ where an operator can read them back. Batten 0.1.0a5 takes job settings only for
 names, so this is a stopgap until batten lets an application declare its own:
 
     {"model_endpoint": "...", "model_tokens": 100000, "owner_check": "yes",
-     "secret_scope": "quoin"}
+     "secret_scope": "..."}
 
-`secret_scope` is optional (`quoin`). `owner_check` lets a run ask whether its watch's owner is
+`secret_scope` is the name of the scope that holds the two secrets, and is required: there is no default. `owner_check` lets a run ask whether its watch's owner is
 still on the roster; anything but `yes`, and an absent key, does not, and every run is skipped as
 `owner_not_active` (decision D8, not yet made).
 """
@@ -55,9 +55,7 @@ from batten.network.egress.https import HttpsTransport
 from batten.secrets import SecretSource
 
 from . import databricks, public_web
-from .app import ID
 
-DEFAULT_SCOPE = ID  # the runbook's default name for the scope
 SETTINGS = "quoin-settings.json"
 SECRETS = {"BATTEN_LEDGER_KEY": "ledger-key", "BATTEN_HOST_MATERIAL": "host-material"}
 MODEL_SECONDS = databricks.MODEL_SECONDS
@@ -153,10 +151,11 @@ def configured(argv: Sequence[str]) -> DatabricksBindings:
         _need(found, "model_endpoint", str),
         _need(found, "model_tokens", int),
     )
+    scope = _need(found, "secret_scope", str)
     from databricks.sdk import WorkspaceClient
 
     client = WorkspaceClient()
-    source = WorkspaceSecrets(str(found.get("secret_scope") or DEFAULT_SCOPE), client)
+    source = WorkspaceSecrets(scope, client)
     # Batten reads these two from the environment after it has the bindings.
     for name, key in SECRETS.items():
         value = os.environ.get(name) or asyncio.run(source.read(key))

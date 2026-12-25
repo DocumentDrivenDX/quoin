@@ -31,6 +31,7 @@ SETTINGS = {
     "model_endpoint": "an-endpoint",
     "model_tokens": 1000,
     "owner_check": "yes",
+    "secret_scope": "a-scope",
 }
 SECRETS = {"ledger-key": "ledger-value", "host-material": "material-value"}
 
@@ -92,8 +93,6 @@ def composed(folder: Path, model: ModelBindingConfig | None) -> None:
     """The release's own capabilities against these bindings: batten's admission check."""
     settings = json.loads((folder / "capabilities.json").read_text())
     found = given(folder)
-    for connection in settings["connections"]:  # the declared host is the chosen one
-        connection["host"] = public_web.HOST
     batch = parse_batch_tables(settings["batch_tables"])
     port = SimpleNamespace(operations=batch.operations)
     HostCapabilities(
@@ -154,7 +153,7 @@ class Scope:
         self.secrets = self
 
     def get_secret(self, scope: str, key: str) -> SimpleNamespace:
-        assert scope == jobs.DEFAULT_SCOPE
+        assert scope == SETTINGS["secret_scope"]
         encoded = base64.b64encode(self.values[key].encode()).decode()
         return SimpleNamespace(value=encoded)
 
@@ -204,6 +203,11 @@ def test_secrets_come_from_the_scope_and_settings_from_the_file(
             {k: v for k, v in SETTINGS.items() if k != "model_tokens"},
             "no `model_tokens`",
         ),
+        (
+            {k: v for k, v in SETTINGS.items() if k != "secret_scope"},
+            "no `secret_scope`",
+        ),
+        ({**SETTINGS, "secret_scope": ""}, "no `secret_scope`"),
     ],
 )
 def test_the_entry_refuses_plainly_when_a_setting_is_missing(
