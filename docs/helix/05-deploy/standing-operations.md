@@ -14,9 +14,10 @@ ddx:
 
 # Runbook: operating a Quoin deployment that stays up
 
-**Status**: Draft, 2026-12-25. Sections 2, 3 and 5 were rehearsed on 2026-12-25, locally and on a throwaway installation of the
+**Status**: Draft, 2026-12-25. Sections 2 and 3 were rehearsed on 2026-12-25, locally and on a throwaway installation of the
 development workspace (fabricated data, one person; the [runbook's status](runbook.md) names the releases); the rest
-was written from the code and the [first-deployment runbook](runbook.md). With one person, every check that needs a
+was written from the code and the [first-deployment runbook](runbook.md); section 5 (approvals that expire) was
+read from batten's code and **not run**. With one person, every check that needs a
 second person is **not run**. Each step carries one of these marks:
 
 - **[run on the dev workspace, 2026-12-25]**: done on the development workspace, as the line says. Where the line says
@@ -67,15 +68,12 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
 
 ### 2.1 Only Quoin changed
 
-1. Check out the release commit with its CI green. Whether the tables change is decided by one rule, and by
-   nothing you can read in the diff: after the preparation (step 4 below), build the upgrade as in
-   [section 3](#3-upgrading-the-tables), step 4, and read `steps` in `migration-next.json`. Empty means no table
-   upgrade: for an unchanged model `tables-prepare` writes a migration and a binding that are byte-for-byte those of
-   the install, with the same approve-digest, so `cmp` against the previous copies is the quick check
-   **[run on the dev workspace, 2026-12-25]** (a code-only release, and a release that adds a workflow). Not empty means
-   section 3, from its step 1, **before** step 9 below. The model's source is generated
-   into `src/novirhyza_quoin/models/quoin.umf.json`, so a diff of `model.py` alone would miss it: do not use a diff
-   as the rule.
+1. Check out the release commit with its CI green. Raise the version of Quoin's wheel (step 2). Whether the tables
+   change is decided after the preparation, by step 4 below, and by nothing you can read in a diff: the model's
+   source is generated into `src/novirhyza_quoin/models/quoin.umf.json`, so a diff of `model.py` alone would miss it.
+   If step 4 says the tables change, stop and read [section 3](#3-upgrading-the-tables), **including its box
+   "Read before step 1"**: the upgrade cannot be undone, every approval of the release is asked again, and the App is
+   down until they are given.
 2. Keep batten's four wheels. Replace only Quoin's, then build the new one:
 
    ```sh
@@ -95,8 +93,29 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
 3. Write the release documents again (runbook step 2.5), copy `quoin.bab` and `page` into `$SRC`.
 4. Prepare again (runbook step 3.3): install the new Quoin wheel into the preparation venv, run the preparation
    script, and record the digest it prints. `--operator-install` writes `operator-requirements.txt` again; it
-   holds batten's wheels only, so it is byte-for-byte the same as before **[run on the dev workspace, 2026-12-25]**
-   (three releases): compare it with the previous release's copy. The operator venv needs no rebuild when it is.
+   holds batten's wheels only, so it is byte-for-byte the same as before (`cmp` with the previous release's copy):
+   **[run on the local host]** for a code-only release, and **[run on the dev workspace, 2026-12-25]** for a code-only
+   release, a workflow added and a nullable column added. The operator venv needs no rebuild when it is.
+
+   **Which update is it?** Decide here, with the new `quoin.bab` and the previous release's:
+
+   - *The model is unchanged* when `application.umf.json` has the same sha256 in the two bundles
+     (`unzip -p quoin.bab application.umf.json | shasum -a 256`) **[run on the local host]** and
+     **[run on the dev workspace, 2026-12-25]** (the model was the same for a code-only release and for company research
+     added). Then the tables need nothing. As a second check, `tables-prepare` in the form of the install (runbook
+     step 3, without `--previous-model`) writes a migration and a binding that are `cmp`-identical to the install's, with
+     the same approve-digest **[run on the local host]** (code-only release) and **[run on the dev workspace,
+     2026-12-25]** (code-only release, and company research added). Do not run `tables-migrate` for it: `--install`
+     is refused (`table installation already exists`) and `--plan` with an unchanged model is refused
+     **[run on the local host]**. Go on to step 5.
+   - *The model changed:* [section 3](#3-upgrading-the-tables), before step 9. Every request of the release is
+     pending again.
+   - *The release adds a workflow with a store component the installed one lacks* (the topic watch adds `notify`;
+     company research and engagement-qa add none): run `stores-migrate` first, before the deploy, with the same
+     logins and `--platform-extension vector` as at the install (runbook step 5, as a workspace job). Without it the
+     App stops with `store migration required: notify`; it took 11 s locally **[run on the local host]**. The topic
+     watch also needs the App's service principal in `identities.json`, with the role `watch_runner` (without it:
+     `unsupported jobs binding`), and the `--notify` file **[run on the local host]**. Not run on the workspace.
 5. Put the digest into `$SRC/app.yaml`, as `BATTEN_ENVIRONMENT_SHA256`. Nothing else in the file changes.
 6. Review the documents the preparation wrote, as at the first deployment. Compare them with the previous
    release's `$SRC/deployment` and read each line that differs: it must be the Quoin wheel's version and hash,
@@ -136,10 +155,11 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
     python -P -m batten.hosting.databricks permissions list --status pending
     ```
 
-    A code-only release asks for none: the list said "0 pending request(s) ... nothing of the release is pending",
-    and the deploy succeeded **[run on the dev workspace, 2026-12-25]**. A release that adds a workflow asks for that
+    A code-only release asks for none: 0 pending on the local host **[run on the local host]**, and on the workspace
+    the list said "0 pending request(s) ... nothing of the release is pending" and the deploy succeeded
+    **[run on the dev workspace, 2026-12-25]**. A release that adds a workflow asks for that
     workflow's requests and no others: the earlier ones stay approved, because the model (the revision) did not
-    change (11 new for company research, after 21) **[run on the dev workspace, 2026-12-25]**. A deploy that finds one
+    change (11 new for company research, after 21; 29 more for the topic watch **[run on the local host]**) **[run on the dev workspace, 2026-12-25]** for the 11. A deploy that finds one
     pending fails with `permission_pending` and the previous deployment keeps serving. Approve with runbook step 7's
     two runs (a run took 92 to 140 s), then deploy again.
 11. Run the **smoke test**, with the tokens of two people, as runbook step 8.3, and check readiness:
@@ -175,32 +195,45 @@ version, and the owner's word that this release is the one to deploy. Everything
 
 ## 3. Upgrading the tables
 
+> **Read before step 1.** Three facts, which come too late if first met in the steps:
+>
+> 1. **There is no reverse migration** **[read]**: runbook, Rollback and Recovery. The only way back is the Lakebase
+>    branch taken in step 1, and **returning to a branch has never been run** (not on the workspace, not locally;
+>    the CLI of 2026-12-25 has no restore command). A logical dump and restore does not give a working installation
+>    **[run on the local host]**. See "Going back to the branch", below.
+> 2. **Every approval of the release is asked again**, not only new ones: a table change changes the model, which is the
+>    revision of every request. 32 of 32 on the workspace for engagement-qa and company research; 61 of 61 locally with
+>    the topic watch **[run on the dev workspace, 2026-12-25]**, **[run on the local host]**. Some may need two
+>    approvers, or a person who is not an author of the release (credential requests; not exercised).
+> 3. **The App is down from step 2 until an approver has approved all of them** (step 8). The approving run took
+>    94 s for 32 on the workspace; locally one at a time took 56 s for 61. Book the approver and a quiet hour before
+>    step 2.
+
 **Rehearsed on 2026-12-25** on a throwaway installation of the workspace, for one nullable column added to one table
 **[run on the dev workspace, 2026-12-25]**, and on a local PostgreSQL before that **[run on the local host]**. Not rehearsed:
 a column that is not nullable, a dropped or renamed one, and a table with a great many rows.
 
-**Readiness will also cover the tables.** The owner accepted that `/api/readiness` reports not ready when the
-installed tables are not the ones the release expects (batten pull request 332, in its checks on 2026-12-25; it comes
-with the batten release that carries it). From that release an App left running after a table upgrade answers not
-ready, where today it still says `ready` **[not run]**. Until then, and still after, stop the App first and run the
-smoke test.
-
 **Stop the App before the tables are upgraded.** An old App that is still running when the tables change keeps
 saying `ready` while every call that touches a table fails with 503 `unavailable`, and a person is refused fail-closed,
-not "denied" **[run on the local host]**. The repair for this (the App noticing) waits on a decision in batten, so the
-order is the protection.
+not "denied" **[run on the local host]**. The owner has accepted that `/api/readiness` will also cover the installed
+tables (batten pull request 332, in its checks on 2026-12-25); an App left running after an upgrade then answers
+not ready, from the batten release that carries it, which this page's pin does not yet include **[not run]**. Until
+then, and still after, the order is the protection: stop the App first, and run the smoke test after.
 
-1. Name the branch for the upgrade and note the release it protects. It must not expire until the upgrade is
-   accepted: `--no-expiry` (a time to live is the other choice, and one of the two is required), then list it
-   **[run on the dev workspace, 2026-12-25]**: created in 5 s, from `production`, ready at once, with its own compute
-   endpoint, and the roles and the database of `production` as they were:
+1. Name the branch for the upgrade and note the release it protects. The command needs a lifetime, `--ttl` or
+   `--no-expiry`. The rehearsal ran it with `--ttl 2d` **[run on the dev workspace, 2026-12-25]**: created in 5 s,
+   from `production`, ready at once, with its own compute endpoint, and the roles and the database of `production` as
+   they were (listed with `list-roles`, `list-endpoints`, `list-databases`):
 
    ```sh
    BRANCH=pre-upgrade-<date>
-   databricks postgres create-branch "projects/$NAME" "$BRANCH" --no-expiry \
+   databricks postgres create-branch "projects/$NAME" "$BRANCH" --ttl 2d \
      --json '{"spec": {"source_branch": "projects/'"$NAME"'/branches/production"}}'
    databricks postgres list-branches "projects/$NAME"
    ```
+
+   The branch must not expire before the upgrade is accepted, so give a `--ttl` longer than that, or `--no-expiry`
+   in its place; `--no-expiry` is in the command's help and was **not run**.
 
    Note the time: what is written after it is not on the branch.
 2. Stop the App, so that nothing writes while the branch is taken and the tables change:
@@ -229,8 +262,13 @@ order is the protection.
    among the others is refused **[run on the local host]**: batten's guide, "Upgrade UMF tables".
 5. Copy `migration-next.json`, `binding-next.json`, the new `deployment/`, the new `quoin.bab` and the new
    `wheels/` to the step's volume (the step job reads them from there; the old ones are replaced). For the plan
-   also copy the previous model and the new one, as files, and a `plan.json` that names the new one:
-   `{"model": "new.umf.json"}`.
+   also make the two model files, copy them, and a `plan.json`:
+
+   ```sh
+   unzip -p <old release>/quoin.bab application.umf.json > prev-model.umf.json
+   unzip -p "$SRC/quoin.bab" application.umf.json > new.umf.json
+   echo '{"model": "new.umf.json"}' > plan.json
+   ```
 6. Run, as the provisioning identity, in the workspace job ([how](runbook.md#running-a-database-step-inside-the-workspace)).
    First the plan, which prints the digest and the head; the digest must equal the approve-digest that
    `tables-prepare` printed and the head the one of step 3. The plan is **not** given the prepared migration (it
@@ -271,10 +309,11 @@ order is the protection.
 
 **Check afterwards**
 
-1. The log shows no `tables are not installed`, and readiness says `ready` (`scripts/check_ready.py`).
+1. The log shows no `tables are not installed`, and readiness says `ready` (`scripts/check_ready.py`). Readiness is
+   not the proof: see the smoke test below.
 2. The new head is the one the command printed and is recorded.
 3. The **smoke test** passes (not readiness alone; with one person it gave 9 passed and 2 not run).
-   With two people: Each of them still reads what they read before and the second is
+   With two people (**not run**), each of them still reads what they read before and the second is
    still refused the document they were refused. A person's rows that vanished means stop **[read]**: smoke test.
 4. Row counts of the tables that held data are not smaller than before:
 
@@ -579,7 +618,8 @@ pinned release, so none of this applies yet. When a release with that path is th
 - More than one App instance: one only, until it is tried.
 - Secret rotation beyond the notes. A new `ledger-key` makes every recorded approval unreadable; `host-material` can be
   replaced with a restart; `identity-key` has its own two commands ([the shared person role](runbook.md#the-shared-person-role)).
-- Restoring from a Lakebase branch, and every table upgrade: never run ([section 3](#3-upgrading-the-tables)).
+- Restoring from a Lakebase branch: never run. Table upgrades: one added nullable column was run, on the workspace and on
+  the local host; a column that is not nullable, a dropped or renamed one, and a large table never were ([section 3](#3-upgrading-the-tables)).
 - Adding a person: the script has not run against a workspace, and `--add-person` itself has never been rehearsed. Adding a person on a shared-role installation is not covered: the script stops before step 1 on its binding.
 - Giving a person added after the install access to an engagement, and loading real records: no operation does it (section 4).
 - Scheduled work: the jobs entry point and its runbook step, and the audit completeness check.

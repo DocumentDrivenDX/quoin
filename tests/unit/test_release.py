@@ -239,6 +239,10 @@ def test_a_mail_channel_file_must_name_the_alert_channel_and_its_template(
         {"channels": {named: {}}},  # no templates
         {"channels": {named: {"templates": {}}}},  # none of them the alerts'
         {"channels": {named: {"templates": {"other": {}}}}},
+        {
+            "channels": {named: {"templates": [alerts.TEMPLATE]}}
+        },  # the host reads a mapping
+        {"channels": {named: {"templates": (alerts.TEMPLATE,)}}},
         {"channels": {named: {"templates": "new-finding"}}},  # not a collection
     ):
         with pytest.raises(ValueError, match=alerts.CHANNEL):

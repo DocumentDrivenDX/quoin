@@ -195,9 +195,7 @@ def _has_alert_channel(notify: Mapping[str, object]) -> bool:
     channels = notify.get("channels")
     channel = channels.get(alerts.CHANNEL) if isinstance(channels, Mapping) else None
     templates = channel.get("templates") if isinstance(channel, Mapping) else None
-    return (
-        isinstance(templates, Mapping | list | tuple) and alerts.TEMPLATE in templates
-    )
+    return isinstance(templates, Mapping) and alerts.TEMPLATE in templates
 
 
 def capabilities(
