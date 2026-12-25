@@ -247,7 +247,9 @@ def test_the_shared_person_role_files_agree_with_each_other_and_with_the_model()
     per_person = {
         s["name"] for s in yaml.safe_load((DEPLOY / "app.yaml").read_text())["env"]
     }
-    assert {s["name"] for s in settings} == (per_person - {"ENDPOINT_NAME"}) | {
+    assert {s["name"] for s in settings} == (
+        per_person - {"ENDPOINT_NAME", "BATTEN_LAKEBASE_CA_FILE"}
+    ) | {
         "BATTEN_IDENTITY_KEY",
         "BATTEN_DATABASE_URL",
     }

@@ -20,12 +20,11 @@ ddx:
 
 # Deployment checklist: the first deployment to a Databricks workspace
 
-**Status**: Draft, 2026-12-25. Steps 1 to 5 and 7 of the runbook ran on the development workspace with batten's
-operator profile (ADR-025): stores, tables, batch grant, permissions and the identity. The App then stops at
-start because `umf-codegen` is not in the App's lock ([step 6 of the runbook](runbook.md#6-deploy-the-app-waits)),
-which is for batten and UMF to settle. What remains after that is the
-[second sign-in](#what-the-second-test-person-does) and the recorded run with both people.
-[A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before that check.
+**Status**: Draft, 2026-12-25. Steps 1 to 8 of the runbook ran on the development workspace with one test person, on
+batten commit f0aa0984 (the head of batten pull request 296 before its squash merge as e41cd13d; their six lock
+files are byte-identical, the run was not repeated on e41cd13d): the App started, readiness and the first page
+answered, and one engagement-qa question was answered. What remains is the [second sign-in](#what-the-second-test-person-does) and the recorded run with
+both people. [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
 
 ## Release
 
@@ -259,7 +258,7 @@ Each of these works on the local host and assumes it.
 | Schemas installed by the provisioning identity | Deploying | `tables-migrate` printed a head, and it is recorded |
 | Every required permission approved | Letting people in | `permissions list --status pending` is empty |
 | The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line, or the two checks that need both people were tried by hand |
-| The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it-waits) |
+| The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it) |
 
 ## Rollout Stages
 
