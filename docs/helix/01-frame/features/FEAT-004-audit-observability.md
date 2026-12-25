@@ -29,15 +29,15 @@ ddx:
 Every session leaves a complete audit record the organization owns: who acted, on which
 engagement, with which workflow, model and tools, and what was refused. The record is the
 batten host's append-only audit table, written in the same call as each operation
-(ADR-010); the model gateway's records can be joined to it by session. It carries no
-engagement content.
+(ADR-010); the model gateway's records may be joined to it by session, if the gateway
+keeps the request tags (ADR-010, open question). It carries no engagement content.
 
 ## Ideal Future State
 
 A risk reviewer queries by engagement and sees each session, each tool call and each
 refusal with its reason, the workflow version and model alias. A completeness check
-runs nightly and lists no gaps. When the host cannot write the record, calls are refused
-and readiness says so.
+runs nightly and lists no gaps. When the host cannot write its row, the call is refused,
+and no agent entry is lost silently (not yet met: ADR-010, open question).
 
 ## Problem Statement
 
@@ -86,10 +86,12 @@ and readiness says so.
   record must not depend on the join. (FR-24)
 
 #### Integrity
-- **AUD-06**: A call whose audit row cannot be written must be refused before it runs,
-  and readiness must report the record unavailable when the host cannot write to it. A
-  frame that is written after the call and fails must show in the record (a call with no
-  recorded end) or be counted where the operator sees it. (FR-25)
+- **AUD-06**: A call whose host audit row cannot be written must be refused before it
+  runs; a failed end row must leave a call with no recorded end that the queries show.
+  Readiness must report the record unavailable when the App's login cannot insert into
+  it or reach it. No agent entry may be lost silently: not yet met, since a lost
+  background entry shows only in the App's log (ADR-010, decision 2 and open question).
+  (FR-25)
 - **AUD-07**: A completeness check must flag any session missing a required element and
   every call with no recorded end. For the first deployment, on fabricated data, the
   operator runs the queries by hand. Before real client records, the half that needs only
@@ -119,8 +121,9 @@ None yet.
 
 - **Capture failure**: a failed start row refuses the call (ADR-010). A failed end row
   after a change ran leaves the change possibly committed and only its start row in the
-  table; queries show it as a call with no recorded end. An agent frame that fails is
-  logged and counted, not refused.
+  table; queries show it as a call with no recorded end. An agent entry written in the
+  background that fails or is dropped is logged and counted in the App's log, not
+  refused (ADR-010, decision 2).
 - **Export backlog**: an exported trace is a copy; losing it loses nothing of the record.
 
 ## Constraints and Assumptions
@@ -146,7 +149,8 @@ None yet.
 
 - Retention period of the record, and who besides the operator may read it. Owner,
   before real client records.
-- Must a lost agent frame refuse the call, as a lost host frame does (a batten change)?
-  Owner, before real client records.
+- How no agent entry is lost silently (recommended: the turn stops, as for host rows).
+  Owner, before real client records (ADR-010).
+- Does the gateway keep the request tags? Not checked (ADR-010).
 - Capture-failure policy: proposed in ADR-010 (amended 2026-12-25) for the owner's
   acceptance: a failed capture refuses the call.

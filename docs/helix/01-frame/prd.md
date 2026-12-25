@@ -236,10 +236,12 @@ contiguous per feature.
 - **FR-22** — The audit record holds no prompt, document or answer text.
 - **FR-23** — Reviewers can query the record by session, person, engagement, workflow and
   refusal.
-- **FR-24** — Trace context and the session's ids propagate to the model gateway and tool
-  servers so their records can be joined to the session's record.
-- **FR-25** — A call whose audit record cannot be written is refused, and readiness
-  reports when the record cannot be written.
+- **FR-24** — Trace context and the session's ids propagate to the model gateway, and
+  trace context to tool servers when they exist, so their records can be joined to the
+  session's record.
+- **FR-25** — A call whose host audit row cannot be written is refused; readiness
+  reports the record unavailable when the App cannot insert into it or reach it; no
+  agent entry is lost silently (not yet met: ADR-010, open question).
 - **FR-26** — A completeness check identifies any session whose record has a gap.
 
 ### Subsystem: Model access through batten

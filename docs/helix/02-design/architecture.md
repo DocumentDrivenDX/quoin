@@ -334,8 +334,10 @@ journal without duplicate text (plan B.2, M3, M5, M6).
   reviewed releases; nothing is admitted at run time.
 - **Audit (OR-6).** Every model and tool call yields a frame with Quoin attributes; the
   record is the batten host's append-only table, written in the same call, and a failed
-  start row refuses the call (ADR-010). The gateway's records join it by session id when
-  needed; an exported trace is a copy. Audit carries no document text.
+  start row refuses the call; some of the agent's entries are written in the background
+  and a loss shows only in the App's log (ADR-010). The gateway's records may be joined
+  by session id if the gateway keeps the request tags (ADR-010, open question); an
+  exported trace is a copy. Audit carries no document text.
 - **Data (OR-5).** Fabricated fixtures only. Domain state is UMF records; turn coordination is
   Tether's store (ADR-008). Engagement close, retention and hold are Quoin's.
 - **Whose identity a call uses.** In production, an interactive operation calls models, governed

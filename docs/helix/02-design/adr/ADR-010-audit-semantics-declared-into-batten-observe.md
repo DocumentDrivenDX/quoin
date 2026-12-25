@@ -34,10 +34,10 @@ batten feature request BFR-04 only for the optional trace copy.
 
 OR-6 requires a complete audit record for every model and tool call. The earlier decision made the
 exported trace, joined to the model gateway's records, the record, and rejected a table as "a second
-record". The deployment does the opposite. Batten writes one row per frame to its own table
-`batten_store.audit_events`, in the same call as the operation, and no OTLP export is configured.
-Trace propagation, domain attributes and denial codes, which the earlier text said batten lacked, are
-all built. The record the decision named does not exist; the one that exists was not the decision.
+record". The deployment does the opposite. Batten writes its frames to its own table
+`batten_store.audit_events`: one row per host frame in the same call as the operation, and the
+agent's entries as decision 2 says. No OTLP export is configured. Trace propagation, domain
+attributes and denial codes, which the earlier text said batten lacked, are all built. The record the decision named does not exist; the one that exists was not the decision.
 
 ## Decision
 
@@ -45,20 +45,31 @@ all built. The record the decision named does not exist; the one that exists was
    table the batten host writes (`batten_store.audit_events`). The runtime role holds SELECT and
    INSERT only, and a trigger refuses UPDATE, DELETE and TRUNCATE, to the owner too. Quoin keeps no
    audit record of its own. An exported trace (BFR-04) is a copy for analysis that may be added later;
-   it is never the record. The model gateway's own records can be joined when someone needs them:
-   every model call already sends the gateway a `traceparent` and request tags with the session id,
-   principal, turn id and model call id. The record does not depend on that join. On the local host
-   without a shared database, frames go to the JSONL file; that is the prototype, not a deployment.
-2. **A failed capture refuses the call.** This is the host's behaviour and is the policy. If the start
-   row of an operation or a model call cannot be written, the call does not run. Two gaps remain, and
-   the queries must show them rather than hide them:
-   - When the end row fails after an operation ran, a change may be committed and the table holds only
-     its start row. The call returns `uncertain`; the record shows a call with no recorded end.
-   - The agent's own frames (turn, tool call, authorization, refusal, the agent's model-call count)
-     are written in the background once Quoin declares attributes, as it does. A frame that cannot be
-     written is logged and counted, and batten reports the count when the runtime closes; the call is
-     not refused. The host's own frame of the same operation or model call is still written or refused
-     as above.
+   it is never the record. Every model call already sends the gateway a `traceparent` and request
+   tags with the session id, principal, turn id and model call id, so the gateway's own records may
+   be joined when someone needs them, if the gateway keeps those tags (open question). The record
+   does not depend on that join. On the local host without a shared database, frames go to the
+   JSONL file; that is the prototype, not a deployment.
+2. **A failed capture of a host row refuses the call.** This is the host's behaviour and is the
+   policy. If the start row of an operation or a model call cannot be written, the call does not run.
+   When the end row fails after an operation ran, a change may be committed and the table holds only
+   its start row; the call returns `uncertain`, and the queries must show it as a call with no
+   recorded end. The agent's own entries are of two kinds:
+   - **Written in the call, and a failed write fails it:** the provider's refusals (not entitled,
+     outside scope, not admitted to the workflow, state unavailable), `agent:state` and
+     `session_started`.
+   - **Written in the background, and can be lost:** turn, tool call, the model-call count,
+     authorization decisions, approvals, `session_closed`, and the gate's "not admitted" refusal.
+     Tether hands each of these but the gate's refusal to batten through a queue that drops it when
+     the queue is full, the record is too large, or the queue has closed. Batten's own queue, used for
+     all of them because Quoin declares attributes, logs a failed write and goes on. The call is not
+     refused.
+
+   A loss shows only in the App's log: `agent frame not recorded: <error>` for each failed write,
+   `audit_records_undelivered count=<n>` from Tether, and `agent audit records were lost: <counts>`
+   when the agent runtime closes, so the totals appear only then. It does not show in readiness, in the
+   table or in any metric. Whether that is acceptable before real client records is the open question
+   below.
 3. **What a frame holds.** Who (the person's subject, or the application's name), which operation,
    when, the session for the agent's frames, the engagement and workflow with its version where the
    operation or the agent declares them (Quoin declares `engagement`, `workflow`, `workflow_version`),
@@ -79,7 +90,7 @@ all built. The record the decision named does not exist; the one that exists was
 ### Over the exported trace as the record
 It needs a collector and a readiness signal for the export, neither built, and it makes the record
 depend on an export the host does not enforce: a lost export would lose the record. The table is
-written in the same call and a failed write refuses the call.
+written in the same call, and a failed write of a host row refuses the call.
 
 ### Over a record of Quoin's own
 Execution is the host's. A second record kept by Quoin would duplicate batten's and could disagree
@@ -93,17 +104,28 @@ release. The gateway half can be joined later without changing the record.
 **Trade-offs**: the record lives in the application's database, so the platform's superuser and the
 owner role (and the login that installed the stores, which may take that role) can drop the table or
 its triggers; the runbook accepts this. The table grows without end until a retention period is
-decided. The agent's frames are not enforced like the host's (decision 2).
+decided. Some of the agent's entries are not enforced like the host's, and their loss shows only in
+the App's log (decision 2).
 
 **Drift signals to watch**: a model or tool call with no frame; a start row with no end row; a frame
-with document text; a Quoin-side audit table or exporter; a count of lost agent frames above zero.
+with document text; a Quoin-side audit table or exporter; any of decision 2's loss lines in the App's
+log.
 
 ## Open questions
 
 - Retention period and who besides the operator may read the record. Owner, before real client
   records.
-- Must a lost agent frame refuse the call, as a lost host frame does? That would be a batten change.
-  Owner, before real client records.
+- **No agent entry may be lost silently.** This is the requirement to meet before real client
+  records; how is the owner's then. Recommended: as strict as the host's own rows (the turn stops when
+  an entry cannot be written), because one rule for the whole record is the simplest to state to a
+  client's auditor. Named, not chosen: the record itself marks what was lost; readiness shows the
+  count. Each is a change in batten and Tether with a design of its own. Until then, for the first
+  deployment on fabricated data, the operator reads the App's log after each run for decision 2's
+  loss lines, and the hand-run queries (and later the table-only completeness check) compare tool
+  calls with the host's operation rows, the model-call count with the model streams, and turn starts
+  with turn ends. That comparison cannot find a lost entry with no host counterpart: a lost "not
+  admitted" refusal, an approval, an authorization decision, or a tool call Tether refused before it
+  reached the host.
 - Does the gateway keep the request tags it is sent? Not checked; it decides whether the gateway half
   of the completeness check can join by session id.
 
@@ -112,7 +134,9 @@ with document text; a Quoin-side audit table or exporter; a count of lost agent 
 - batten 0.1.0a5 as installed: `batten/postgres/audit.py` (table, insert, readiness probe),
   `batten/postgres/_migrate.py` (append-only triggers, SELECT and INSERT grant),
   `batten/hosting/local/_observations.py` (`capture`), `batten/runtime/__init__.py` (start and end
-  rows), `batten/tether/_audit.py` (agent frames written in the background),
+  rows), `batten/tether/_audit.py` (agent entries written in the background),
+  `batten/tether/_provider.py` and `_runtime.py` (entries written in the call),
+  `tether/engine/observers/delivery.py` (Tether's queue and what it drops),
   `batten/tether/_model.py` and `tether/adapters/pydantic_ai/transport.py` (`traceparent` and request
   tags to the gateway).
 - batten feature request BFR-04.
