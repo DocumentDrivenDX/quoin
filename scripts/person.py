@@ -396,6 +396,9 @@ def add_person_job(ctx: Context) -> None:
         "run_name": f"{who.name}-add-person",
         "tasks": [{
             "task_key": "step", "environment_key": "step",
+            # One attempt, so that a failure is read once and never repeated on other compute; the step
+            # script stops on any machine but x86_64 (exit 3), and the operator runs the step again.
+            "max_retries": 0, "disable_auto_optimization": True,
             "spark_python_task": {"python_file": who.steps_path, "parameters": [f"{who.volume}/add-person.json"]},
         }],
         "environments": [{"environment_key": "step", "spec": {"environment_version": "2"}}],
@@ -411,8 +414,10 @@ def add_person_job(ctx: Context) -> None:
     if not ctx.dry:
         raise Pause(
             "the job was submitted and its result is not known. The run id is in the output of `jobs submit` above.\n"
-            "  - List the attempts: `databricks jobs get-run <run id>`; the platform may repeat a failed attempt, "
-            "so read the output of the LAST attempt's task run id: `databricks jobs get-run-output <task run id>`.\n"
+            "  - Read the result: `databricks jobs get-run <run id>` gives the task run id, then "
+            "`databricks jobs get-run-output <task run id>`. The job has one attempt and nothing repeats it: "
+            "on `wrong architecture` (exit 3) nothing was done, so run the step again with --from-step "
+            f"{ctx.number}.\n"
             "  - Success is one JSON line from tables-migrate whose status is added, unchanged or repaired.\n"
             "  - State now: the App is not redeployed, so nobody has new access in the App. The endpoint grant is made; "
             "identities.json, app.yaml and the volume's deployment folder hold the new person.\n"

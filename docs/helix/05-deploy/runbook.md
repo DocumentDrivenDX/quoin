@@ -262,6 +262,18 @@ install file other than the declared one. Run the preparation again after any ch
    operator lock, and the operator check refuses it if anything else is installed (the application's own
    wheel included). Both targets are locked: macOS 14 or later on arm64, and Linux x86_64, with CPython 3.11.
 
+5. **Name the authors of the release.** Decide, before the App first starts, who counts as an author: everyone who
+   wrote or changed this release's documents, code or permission list, or who built it. Give each as
+   `user:<address>`, the form `--as` takes in step 7, comma-separated, and put them into `BATTEN_MANIFEST_AUTHORS` in
+   `app.yaml` (the committed file holds a placeholder, never an address), and into the compute of every scheduled
+   job if there are any (step 9). **No author may approve the release's requests**; batten refuses it
+   (`approval_self`). Batten compares the entries after stripping space from each, as a set: order and duplicates do
+   not count, and letter case does. An empty list is allowed and then stops nobody. The authors are fixed when the
+   App first submits this revision's requests, which is its first start: a list set later changes nothing for that
+   revision, and a mistake needs a new release revision. Quoin passes batten no list of its own, so the variable is the only source (batten
+   refuses to start when both are set and differ). The host logs a warning at start when the configured authors
+   are not the ones recorded for its revision.
+
 ### 4. Provision the stores
 
 As the provisioning identity, inside the workspace. Every command of this step and the next needs
@@ -395,60 +407,75 @@ refuses to run while one is pending.
 
 ### 7. Approve the permissions
 
-**This is a stopgap.** Batten (at `ffbec22c`) has `permissions approve <request>` for one request and no command for
-all the pending requests of one release; the coordinator asks batten for it. Until it exists, run
-`deploy/job/approve_release.py` through the step script (`script` key), **in two runs**, so that a person compares
-what is pending with the table below before anything is approved. The script reads the release's id and digest from
-`deployment/environment.umf.json` (it refuses an empty one) and only ever looks at the pending requests with that
-`application` and `revision`.
+Batten's `permissions approve-release` approves the pending requests of one release whose keys are on a list the
+operator agreed to. **That list is committed in this repository**, one file for each set of workflows
+(`deploy/expected-requests/`), in the format of `permissions check --manifest` (`{"requests": [{"key": ...}]}`),
+and a unit test fails when a file differs from what the release declares. The control stays "approve only what
+the list holds": the list is reviewed with the release, not typed at the keyboard.
 
-1. **List.** The settings below, without `EXPECT_COUNT` and `EXPECT_DIGEST`. The run approves nothing. It prints
-   `pending <key>` for every pending request of the release, in sorted order; `left pending (not this release): <application> <key>`
-   for those of other releases, which no run touches; and a last line with the count and the digest, for example
-   `21 pending request(s) of quoin.engagements; digest <64 hex>`. The digest is the SHA-256 of the sorted keys, each
-   followed by a newline: with the keys one to a line in a file, `LC_ALL=C sort keys.txt | shasum -a 256` gives it.
-   If nothing of the release is pending, it says so and why: the App has not submitted its requests (start it once,
-   step 6), the release file is not the deployed one, or everything is approved already.
-2. **Compare** the printed keys with the table. Approve only what the table lists, and report anything else.
-3. **Approve.** Add `EXPECT_COUNT` and `EXPECT_DIGEST` from the list run to `env` and run the job again. It approves
-   only if the requests it finds now have that count and digest; if not, it approves nothing, says what differs and
-   fails. It prints `approved <key>` for each one, then `approved N request(s) of <application>`, and fails if
-   nothing of the release is pending, if an approval is refused (the ones before it stand, the ones after it are not
-   tried) or if a request of the release is still pending afterwards, which is usually one that needs a second approver:
-   the message names its key. There is no way to approve without both values.
+1. **Choose the file.** Copy the file named for the workflows of the release, `engagement-qa.json`,
+   `engagement-qa+topic-watch.json` and so on, with `.fabricated` before `.json` for a release built with
+   `--fabricated`, to the volume as `expected-requests.json`. A release built with `--no-document-search` has no
+   committed file: copy the one for its workflows and remove `agent/tool/engagement-qa/search_documents` and
+   `vector/resource/documents`; the dry run below refuses a wrong copy. The key `egress/host/<resource>` is the
+   research provider's host, given as `RESOURCE` below.
+2. **Run `deploy/job/approve_expected.py` through the step script** (`script` key). The volume holds `quoin.bab`,
+   `deployment/`, `expected-requests.json` and the script:
 
-```json
-{
-  "volume": "/Volumes/<catalog>/<schema>/<volume>",
-  "endpoint": "projects/<name>/branches/production/endpoints/primary",
-  "host": "<endpoint host>",
-  "scope": "<name>",
-  "script": "approve_release.py",
-  "credential": "BATTEN_DATABASE_URL",
-  "ledger": true,
-  "env": {"EXPECT_COUNT": "<count of the list run>", "EXPECT_DIGEST": "<digest of the list run>"}
-}
-```
+   ```json
+   {
+     "volume": "/Volumes/<catalog>/<schema>/<volume>",
+     "endpoint": "projects/<name>/branches/production/endpoints/primary",
+     "host": "<endpoint host>",
+     "scope": "<name>",
+     "script": "approve_expected.py",
+     "credential": "BATTEN_DATABASE_URL",
+     "ledger": true,
+     "env": {"BATTEN_ENVIRONMENT_SHA256": "<digest>", "BATTEN_POSTGRES_RESOURCE": "postgres:<name>",
+             "RESOURCE": "<research provider host, only when the list has egress/host/<resource>>"}
+   }
+   ```
 
-The volume must hold `deployment/` and `approve_release.py`. **The approver is the identity that runs the job:** the
-step script gives the script `APPROVER=user:<the job identity's user name>`, and a settings file cannot set it
-(`env` may not name `APPROVER`). The person who runs step 7 must not be an author of the release; nothing checks that
-yet. To approve one request by hand, with the same job form and `args`: `permissions list --status pending`, then
-`permissions approve --as user:<the person's address> -- <request id>`.
+   The script runs batten's command first with `--dry-run`, and only when that finds nothing to stop on does it run
+   the command for real, passing on its output (one JSON line for each request, then a summary line) and its exit
+   status. It never approves a request that is not on the list.
+3. **What happens in each case**, as batten's command at `3fb1ed39` does it and as the script wraps it:
 
-| Request | Why | For |
+   | Case | Batten's command alone | This step |
+   |---|---|---|
+   | A pending request of the release is not on the list | It is left pending (`left`, reason `not_expected`); the listed ones are approved; exit 1 | Approves nothing, names the key, exit 1 |
+   | A key on the list was never requested | A line `not_requested`; if all else is approved the exit is still 0 | Approves nothing, names the key, exit 1 |
+   | A key on the list was denied, revoked, expired or withdrawn | A line with its status and reason `ended`; exit 1 | Approves nothing, names the key, exit 1 |
+   | The approver is the requester or an author of the release | `failed`, `approval_self` | The dry run shows it; approves nothing |
+   | A request that needs a second approver (a credential) | `left`, `needs_second_approver`; exit 1 | Approves what it can; exit 1 until a second, different person runs the step |
+   | An approval fails | The run stops there; what was approved stands, the rest are `not_attempted`; exit 1 | The same |
+   | Nothing of the release is pending | Exit 1 | Exit 1 with the reason: start the App once (step 6), or this is not its release |
+   | The documents are not the deployed ones, or the arguments are wrong | Refused, exit 2 | Exit 2 |
+
+   The dry run decides nothing and does not promise the real run: another person can decide in between.
+4. **The approver is the identity that runs the job.** The step script gives the script `APPROVER=user:<the job
+   identity's user name>`, which goes to `--as`; a settings file cannot set it (`env` may not name `APPROVER`).
+   Batten takes `--as` as given and refuses it only when it is the requester or one of the release's authors, so
+   **the person who runs step 7 must not be an author of the release**: who counts as an author is
+   [step 3](#3-prepare-and-review-the-deployment-documents), and the authors are recorded when the App first submits
+   the release's requests. To approve one request by hand, with the same job form and `args`:
+   `permissions list --status pending`, then `permissions approve --as user:<the person's address> -- <request id>`.
+
+What each group of requests is for. The keys are in the files, not here; a test fails when this column and the files
+disagree about a group:
+
+| Keys beginning | Why | For |
 |---|---|---|
-| `agent/session/<agent>`, `agent/tool/<agent>/<tool>` | The agent and each of its tools | Every workflow |
-| `model/alias/assistant` | The model, called as the person | Every workflow |
-| `vector/resource/documents` | Document search | engagement-qa, unless the release leaves the search out |
-| `egress/host/<provider host>` | Public pages, through the research provider | Research, watch |
-| `model/alias/screening` | The model, called as the application | Watch |
-| `jobs/run-as/run-watch`, `.../start-daily-watches`, `.../start-weekly-watches` | Scheduled runs | Watch |
-| `notify/channel/watch-alerts` | Mail about new findings | Watch |
-| `people/read/roster` | Whether a watch's owner is still on the roster, asked by every scheduled run. The owner's decision on it (D8) is open; without it every run fails | Watch |
-| `tables/batch/<command>`, for the seven writes and five reads of `BATCH_TABLES` in `access.py` | Who may read an engagement, when that changes | engagement-qa |
-| `tables/batch/<command>` | What a scheduled run reads and writes | Watch |
-| `tables/batch/add_engagement`, `.../add_document` | The fabricated records | `--fabricated` only |
+| `agent/session/`, `agent/tool/` | The agent and each of its tools | Every workflow |
+| `model/alias/` (`assistant`; with the watch also `screening`, the model called as the application) | The model, called as the person | Every workflow |
+| `vector/resource/` | Document search | engagement-qa, unless the release leaves the search out |
+| `egress/host/` | Public pages, through the research provider | Research, watch |
+| `jobs/run-as/` | Scheduled runs | Watch |
+| `notify/channel/` | Mail about new findings | Watch |
+| `people/read/` | Whether a watch's owner is still on the roster, asked by every scheduled run. The owner's decision on it (D8) is open; without it every run fails | Watch |
+| `tables/batch/` for engagement-qa: the writes and reads of `BATCH_TABLES` in `access.py` | Who may read an engagement, when that changes | engagement-qa |
+| `tables/batch/` for the watch | What a scheduled run reads and writes | Watch |
+| `tables/batch/` (`add_engagement`, `add_document`) | The fabricated records | `--fabricated` only |
 
 A request that names a secret needs two approvers. Approvals for outside hosts, credentials and
 scheduled runs end after 90 days. Deploy the App again when none is pending.
@@ -770,6 +797,8 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
      "tasks": [{
        "task_key": "step",
        "environment_key": "step",
+       "max_retries": 0,
+       "disable_auto_optimization": true,
        "spark_python_task": {
          "python_file": "/Workspace/Users/<you>/quoin-test-1-steps/step.py",
          "parameters": ["/Volumes/<catalog>/<schema>/<volume>/<step>.json"]
@@ -781,17 +810,20 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
 
    The job installs nothing itself: `databricks-sdk` is already in the environment, and everything else
    comes from the venv.
-4. Read the result with `databricks jobs get-run-output <task run id>`; the command's own output is in
-   `logs`, after the pip output. The platform repeats a failed attempt by itself, so a run can have two
-   tasks: read the last one. On 2026-12-25 the first attempt of every job landed on aarch64 compute and stopped
-   at pip (`THESE PACKAGES DO NOT MATCH THE HASHES`, a `manylinux2014_aarch64` wheel); the second ran on x86_64 and
-   passed. That is expected, and `jobs submit` without `--no-wait` reports it as `INTERNAL_ERROR` before the second
-   task is read: use `--no-wait` and poll. The script itself checks the architecture first and stops an attempt on anything but x86_64
-   with its own message and exit 3, before pip: nothing was installed or run. On 2026-12-16 the first attempt of
-   step 4 aborted with `SIGABRT` and the second passed; on 2026-12-24 step 4 passed at the first attempt. If an
-   attempt of `--install` aborts with `SIGABRT` (not the architecture stop, which comes before any database work),
-   find out whether it installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
-   `databricks jobs delete-run <run id>`.
+   **Set both `max_retries: 0` and `disable_auto_optimization: true` on every job.** With the platform's defaults the
+   first attempt landed on aarch64 compute in 21 of 21 runs, stopped at pip
+   (`THESE PACKAGES DO NOT MATCH THE HASHES`, a `manylinux2014_aarch64` wheel), and the platform repeated it once on
+   x86_64. With both settings every observed run (51 of 51) was on x86_64, but Databricks' documentation promises no
+   architecture. With `max_retries: 0` alone the platform still repeated the job once, and the command line drops
+   `max_retries: 0` unless the other setting is there. **Nothing repeats a job by itself any more**: a job has one
+   attempt, and when it fails, the operator runs the step again.
+4. Read the result with `databricks jobs get-run <run id>`, which gives the task run id, and
+   `databricks jobs get-run-output <task run id>`; the command's own output is in `logs`, after the pip output. Use
+   `--no-wait` and poll. The script itself checks the architecture first and stops on anything but x86_64 with
+   `wrong architecture` and exit 3, before pip: nothing was installed or run, so run the step again. On 2026-12-16
+   the first attempt of step 4 aborted with `SIGABRT`. If an attempt of `--install` aborts with `SIGABRT` (not the
+   architecture stop, which comes before any database work), find out whether it installed before anything
+   else: look for the schema `quoin_app`. Delete the run afterwards with `databricks jobs delete-run <run id>`.
 
 The same job answers the queries of step 5 (the platform's role names and the database's number) when the
 script runs a short `psycopg` query in the venv in place of the batten command (`script`: `roles.py`); `deploy/job/audit.py` runs the query of step 8.4 that way.
@@ -834,7 +866,7 @@ or read by the script at run time, from the keys below, and are never put in the
 }
 ```
 
-**Step 7** (`credential`, `ledger`, `script`: `approve_release.py`, run twice) is described in step 7 above.
+**Step 7** (`credential`, `ledger`, `script`: `approve_expected.py`) is described in step 7 above.
 
 ## Settings
 
@@ -852,7 +884,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call to `assistant` first reserves its input and 16,384 tokens of output (`screening` reserves 1,024), so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
+| `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<address>`, comma-separated, who then cannot approve its requests ([step 3](#3-prepare-and-review-the-deployment-documents), item 5). In the first deployment `user:author@example.invalid` (decision D6); the file in this repository holds a placeholder |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |

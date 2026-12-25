@@ -1,0 +1,61 @@
+{
+  "requests": [
+    {
+      "key": "agent/session/engagement-qa"
+    },
+    {
+      "key": "agent/tool/engagement-qa/list_documents"
+    },
+    {
+      "key": "agent/tool/engagement-qa/list_engagements"
+    },
+    {
+      "key": "agent/tool/engagement-qa/read_document"
+    },
+    {
+      "key": "agent/tool/engagement-qa/search_documents"
+    },
+    {
+      "key": "model/alias/assistant"
+    },
+    {
+      "key": "tables/batch/add_document_reader"
+    },
+    {
+      "key": "tables/batch/add_engagement_reader"
+    },
+    {
+      "key": "tables/batch/add_entitlement"
+    },
+    {
+      "key": "tables/batch/add_expiring_entitlement"
+    },
+    {
+      "key": "tables/batch/list_document_readers"
+    },
+    {
+      "key": "tables/batch/list_documents"
+    },
+    {
+      "key": "tables/batch/list_engagement_entitlements"
+    },
+    {
+      "key": "tables/batch/list_engagement_readers"
+    },
+    {
+      "key": "tables/batch/list_engagements"
+    },
+    {
+      "key": "tables/batch/remove_document_reader"
+    },
+    {
+      "key": "tables/batch/remove_engagement_reader"
+    },
+    {
+      "key": "tables/batch/remove_entitlement"
+    },
+    {
+      "key": "vector/resource/documents"
+    }
+  ]
+}

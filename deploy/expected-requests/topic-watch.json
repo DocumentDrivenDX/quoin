@@ -1,0 +1,97 @@
+{
+  "requests": [
+    {
+      "key": "agent/session/topic-watch"
+    },
+    {
+      "key": "agent/tool/topic-watch/draft_watch"
+    },
+    {
+      "key": "agent/tool/topic-watch/list_findings"
+    },
+    {
+      "key": "agent/tool/topic-watch/pause_watch"
+    },
+    {
+      "key": "agent/tool/topic-watch/preview_sources"
+    },
+    {
+      "key": "agent/tool/topic-watch/read_finding"
+    },
+    {
+      "key": "egress/host/<resource>"
+    },
+    {
+      "key": "jobs/run-as/run-watch"
+    },
+    {
+      "key": "jobs/run-as/start-daily-watches"
+    },
+    {
+      "key": "jobs/run-as/start-weekly-watches"
+    },
+    {
+      "key": "model/alias/assistant"
+    },
+    {
+      "key": "model/alias/screening"
+    },
+    {
+      "key": "notify/channel/watch-alerts"
+    },
+    {
+      "key": "people/read/roster"
+    },
+    {
+      "key": "tables/batch/add_alert"
+    },
+    {
+      "key": "tables/batch/add_coverage"
+    },
+    {
+      "key": "tables/batch/add_finding"
+    },
+    {
+      "key": "tables/batch/add_item"
+    },
+    {
+      "key": "tables/batch/add_run"
+    },
+    {
+      "key": "tables/batch/adopt_alert"
+    },
+    {
+      "key": "tables/batch/claim_alert"
+    },
+    {
+      "key": "tables/batch/get_alert"
+    },
+    {
+      "key": "tables/batch/get_coverage"
+    },
+    {
+      "key": "tables/batch/get_finding"
+    },
+    {
+      "key": "tables/batch/get_item"
+    },
+    {
+      "key": "tables/batch/get_run"
+    },
+    {
+      "key": "tables/batch/get_watch"
+    },
+    {
+      "key": "tables/batch/list_alerts"
+    },
+    {
+      "key": "tables/batch/list_running_watches"
+    },
+    {
+      "key": "tables/batch/list_waiting_alerts"
+    },
+    {
+      "key": "tables/batch/settle_alert"
+    }
+  ]
+}

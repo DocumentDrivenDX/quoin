@@ -42,8 +42,8 @@ KEYS = frozenset(
 )
 RESERVED = ("PATH", "HOME", "APPROVER")
 WRONG_ARCHITECTURE = (
-    "wrong architecture: this attempt runs on {}; the lock is for x86_64, and the platform "
-    "repeats the attempt. Nothing was installed or run."
+    "wrong architecture: this attempt runs on {}; the lock is for x86_64. Nothing was installed or run, "
+    "and nothing repeats the job by itself: run the step again."
 )
 
 
