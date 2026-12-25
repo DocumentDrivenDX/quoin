@@ -201,6 +201,14 @@ def capabilities(
     components = [*STORES, *(name for part in parts for name in part.stores)]
     if ("notify" in components) != (notify is not None):
         raise ValueError("a mail channel goes with topic-watch, and only with it")
+    channels = {} if notify is None else notify.get("channels")
+    if notify is not None and not (
+        isinstance(channels, Mapping) and alerts.CHANNEL in channels
+    ):
+        raise ValueError(
+            f"the mail channel file names no channel `{alerts.CHANNEL}`, which the alerts of "
+            "topic-watch are sent through"
+        )
     settings = {name: value for part in parts for name, value in part.settings.items()}
     hooks = [hook for part in parts for hook in part.hooks]
     batch = [

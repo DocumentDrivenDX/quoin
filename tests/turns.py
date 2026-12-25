@@ -16,10 +16,17 @@ from tether.client import (
     TurnResult,
 )
 
+from novirhyza_quoin import alerts
 from novirhyza_quoin.demo import DemoModel
 
 if TYPE_CHECKING:
     from conftest import Quoin
+
+
+# A mail channel file that names the channel of the watch alerts, as a release needs.
+MAIL: dict[str, object] = {
+    "channels": {alerts.CHANNEL: {"templates": {}, "backend": {}}}
+}
 
 
 class Script:

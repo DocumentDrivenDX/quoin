@@ -190,7 +190,12 @@ that is filled in.
    needed, and neither is `--job-operation`: the release already writes `job: true` for the three
    scheduled operations.
 
-   `--fabricated` adds one operation, which fills the empty tables in step 8. Leave it out of any
+   `--fabricated` adds one operation, which fills the empty tables in step 8. With company-research in
+   the release it also makes the App answer research from recorded pages about invented companies,
+   because no research provider is chosen: the entry point binds the recorded provider only for a
+   release that declares that operation and whose public-web host is still the placeholder. Any other
+   release that declares company-research or topic-watch is refused at start, and cannot be built while
+   the host is the placeholder. Leave `--fabricated` out of any
    deployment that is to hold real records. Add `--no-document-search` to leave out the search and its
    store; people still list and read documents. The model in `quoin.bab` has no rows and names nobody.
 
@@ -476,6 +481,12 @@ disagree about a group:
 | `tables/batch/` for the watch | What a scheduled run reads and writes | Watch |
 | `tables/batch/` (`add_engagement`, `add_document`) | The fabricated records | `--fabricated` only |
 
+**How an approver tells a fabricated release.** A fabricated release has the requests marked `--fabricated`
+only in the table above (`tables/batch/add_engagement` and `.../add_document`, the loader's writes). If
+the release has company-research, its host request reads `egress/host/public-web.example`, the placeholder,
+and its research answers are recorded pages about invented companies. Approve those only on a test
+deployment. A release for real use has neither.
+
 A request that names a secret needs two approvers. Approvals for outside hosts, credentials and
 scheduled runs end after 90 days. Deploy the App again when none is pending.
 
@@ -570,9 +581,11 @@ keys `ledger-key` and `host-material`. A job reads them when the compute has not
 A release with the topic watch binds `screening` as the application in the App process too, not only
 in the job; only scheduled code calls it, and `assistant` stays the person's in both.
 
-With no mail channel configured, an alert is recorded and kept as `waiting`, and the run says so in its
-code (`alerts_not_sent_no_channel`). An alert that waits 14 days is marked `expired` and is never
-sent, so adding a channel later does not send a backlog; the watch's alert counts show them.
+A release with the topic watch needs a mail channel file, given to the release writer as `--notify FILE`,
+that names the channel `watch-alerts` with its templates; the writer refuses a file that does not, and
+the host refuses to start without the channel. Which mail service stands behind it is decision D4. An
+alert that is recorded and not sent within 14 days is marked `expired` and is never sent, so a later
+channel does not send a backlog; the watch's alert counts show them.
 
 **The jobs run as the App's own service principal**, and no other. The database has one runtime
 login, the App's, and step 5 let that login act as the batch role.

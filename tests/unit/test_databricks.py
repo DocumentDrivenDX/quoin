@@ -15,12 +15,20 @@ from batten.capabilities import HostCapabilities
 from batten.contracts import Actor, ExecutionScope, OperationOutcome
 from batten.hosting.databricks.embedded import DatabricksBindings
 from batten.network.egress import EgressError
+from batten.network.egress.address import PUBLIC_ONLY
 from batten.tether import AgentRequest
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from novirhyza_quoin import databricks, limits, public_web, release, research
+from novirhyza_quoin import (
+    databricks,
+    fabricated,
+    limits,
+    public_web,
+    release,
+    research,
+)
 from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.research_agent import AGENT_ID as RESEARCH
 
@@ -278,3 +286,72 @@ def test_the_turn_entry_limit_reaches_the_agent_store(tmp_path: Path) -> None:
     assert limit.max_lookup_entries == limits.RESEARCH_TURN_ENTRIES
     # It is an explicit setting, so batten's store reads as many entries as it names.
     assert "max_lookup_entries" in limit.model_fields_set
+
+
+def _declared_by(tmp_path: Path, fabricated: bool) -> frozenset[str]:
+    folder = tmp_path / ("test" if fabricated else "real")
+    if fabricated:
+        release.write(folder, ["engagement-qa", "company-research"], loads=True)
+    else:  # what a real release with research would be, once a provider host is chosen
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(public_web, "HOST", "provider.example")
+            release.write(folder, ["engagement-qa", "company-research"])
+    return databricks.declared(folder / "quoin.bab")
+
+
+def test_a_fabricated_release_has_the_fabricated_provider(tmp_path: Path) -> None:
+    web = databricks.provider(_declared_by(tmp_path, fabricated=True))
+    assert isinstance(web, RecordedWeb)
+    assert getattr(web, "address_policy", None) is PUBLIC_ONLY  # batten's start check
+    assert databricks.provider(_declared_by(tmp_path, fabricated=False)) is None
+
+
+def test_recordings_never_answer_for_a_chosen_provider_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    operations = _declared_by(tmp_path, fabricated=True)
+    assert fabricated.OPERATION.id in operations
+    monkeypatch.setattr(public_web, "HOST", "provider.example")
+    assert databricks.provider(operations) is None  # not the loader alone
+
+
+def test_main_starts_a_fabricated_research_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    operations = _declared_by(tmp_path, fabricated=True)
+    seen: list[DatabricksBindings] = []
+
+    class Host:
+        def __init__(self, bindings: DatabricksBindings) -> None:
+            seen.append(bindings)
+
+        def serve(self, app: object) -> None:
+            return None
+
+    def from_environment(*_args: object, bindings: DatabricksBindings) -> Host:
+        return Host(bindings)
+
+    monkeypatch.setattr(databricks.EmbeddedHost, "from_environment", from_environment)
+    monkeypatch.setattr(databricks, "create_app", lambda *_: object())
+    monkeypatch.chdir(tmp_path / "test")
+    monkeypatch.setenv("DATABRICKS_HOST", "workspace.example.org")
+    monkeypatch.setenv(databricks.ENDPOINT, "chat")
+    monkeypatch.setenv(databricks.TOKENS, "100000")
+    databricks.main()
+    (bound,) = seen
+    assert bound.egress is not None
+    assert getattr(bound.egress.transport, "address_policy", None) is PUBLIC_ONLY
+    assert set(bound.hooks) >= set(research.WebHooks().hooks())
+    assert operations >= set(bound.hooks)
+
+
+def test_a_real_research_release_is_refused_in_plain_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _declared_by(tmp_path, fabricated=False)
+    monkeypatch.chdir(tmp_path / "real")
+    monkeypatch.setenv("DATABRICKS_HOST", "workspace.example.org")
+    monkeypatch.setenv(databricks.ENDPOINT, "chat")
+    monkeypatch.setenv(databricks.TOKENS, "100000")
+    with pytest.raises(ValueError, match="needs a research provider"):
+        databricks.main()
