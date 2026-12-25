@@ -374,6 +374,8 @@ AUTHORS_TEMPLATE = "fill in: run scripts/prepare_app_yaml.py, which writes the a
         ("author@example.invalid", None),  # a bare address
         ("user:a@example.invalid, user:b@example.invalid", None),
         ("user:<email>", None),
+        ("user:" + "a" * 124, None),  # longer than batten's 128
+        ("user:a\x01b@example.invalid", None),  # a control character
         ("user:a@example.invalid", True),  # both statements
         (None, "yes"),
     ],

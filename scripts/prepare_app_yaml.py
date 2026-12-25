@@ -9,7 +9,8 @@ Every setting of the template marked "fill in" is replaced, and the output holds
 the script. The authors are required, because batten records them when the App first starts and they then stop
 those people from approving the release's requests. An empty list is possible only with `--no-authors`, which
 says that the stop is off for this release. Each author is `user:` plus the workspace user name exactly as the
-workspace reports it for that person: batten compares with letter case kept, and Quoin does not change it.
+workspace reports it for that person: batten up to `0f4595d0` compares with letter case kept (from its 338 without case), so the exact
+spelling is right for both, and Quoin does not change it.
 Use `deploy/shared/app.yaml` as the template on the shared person role (it has no `--endpoint`)."""
 
 from __future__ import annotations
@@ -36,9 +37,14 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 
 def author(entry: str) -> str:
     name = entry.removeprefix("user:")
-    if name == entry or not name or re.search(r"[\s,]", entry):
+    if (
+        name == entry
+        or not name
+        or len(entry) > 128
+        or re.search(r"[\s,<>\x00-\x1f\x7f]", entry)
+    ):
         raise ValueError(
-            f"{entry!r}: an author is `user:` and the workspace user name, with no space or comma"
+            f"{entry!r}: an author is `user:` and the workspace user name, with no space, control character or comma, at most 128 characters"
         )
     return entry
 

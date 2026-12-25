@@ -123,6 +123,8 @@ def test_authors_take_the_statement_out_of_the_settings(tmp_path: Path) -> None:
     [
         "a@example.invalid",
         "user:",
+        "user:" + "a" * 124,
+        "user:a\x01b@example.invalid",
         "user:a b",
         "user:a,user:b",
         "fill in: user:<email>",

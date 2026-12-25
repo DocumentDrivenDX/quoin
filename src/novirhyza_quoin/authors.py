@@ -27,7 +27,8 @@ HOW = (
     "Write app.yaml with scripts/prepare_app_yaml.py: --author user:<workspace user name> for each author, "
     "or, deliberately, --no-authors --settings <the deployment folder>/quoin-settings.json."
 )
-ENTRY = re.compile(r"user:[^\s<>,]+")
+LONGEST = 128  # batten's `principal_problem` (338) refuses a longer one
+ENTRY = re.compile(r"user:[^\s<>,\x00-\x1f\x7f]+")
 TEMPLATE_WORDS = ("fill in", "of each author")
 
 
@@ -65,9 +66,13 @@ def check(environ: Mapping[str, str], settings: Mapping[str, Any]) -> list[str]:
         )
     entries = given.split(",")
     for entry in entries:
-        if not ENTRY.fullmatch(entry) or any(w in entry for w in TEMPLATE_WORDS):
+        if (
+            len(entry) > LONGEST
+            or not ENTRY.fullmatch(entry)
+            or any(w in entry for w in TEMPLATE_WORDS)
+        ):
             raise ValueError(
                 f"{AUTHORS} holds an entry that is not `user:<workspace user name>` "
-                f"(no space, `<`, `>` or comma): {entry!r}. {HOW}"
+                f"(no space or control character, `<`, `>` or comma, at most 128 characters): {entry!r}. {HOW}"
             )
     return entries

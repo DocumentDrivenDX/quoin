@@ -295,10 +295,12 @@ install file other than the declared one. Run the preparation again after any ch
      --author user:<workspace user name> [--author user:<workspace user name> ...]
    ```
 
-   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space, `<`, `>` or comma) or `quoin-settings.json` of the deployment folder says `"release_has_no_authors": true` with the authors line absent (`--no-authors --settings` writes both); both together are refused. That file is the one place for the statement on both entries: the App reads it from its `deployment/` folder, a job from the deployment folder it is given. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
+   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space or control character, `<`, `>` or comma, at most 128 characters) or `quoin-settings.json` of the deployment folder says `"release_has_no_authors": true` with the authors line absent (`--no-authors --settings` writes both); both together are refused. That file is the one place for the statement on both entries: the App reads it from its `deployment/` folder, a job from the deployment folder it is given. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
    letter case included: the person signs in, or you read it with `databricks current-user me` on their profile
-   (`userName`), or in the workspace's user list. Batten compares the entries with letter case kept, and the step
-   script builds `--as` from the name the same way, so **an author written with another spelling is not stopped**.
+   (`userName`), or in the workspace's user list. Batten at the pin (`0f4595d0`) compares the entries with letter case kept (from its pull request 338 it compares
+   without case, and refuses an entry that is not `user:` in lower case plus a name without white space or control
+   characters, at most 128 characters), and the step script builds `--as` from the name the same way, so **at the pin an
+   author written with another spelling is not stopped**; the exact spelling is right under both.
    Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors --settings "$SRC/deployment/quoin-settings.json"`, which writes the statement into that file (other
    keys kept), takes the authors line out of `app.yaml` and prints that the stop on self-approval is off for this
    release (a one-person rehearsal needs it); without either the script writes nothing. Given `--author` and `--settings`, it takes
