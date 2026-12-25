@@ -20,12 +20,11 @@ ddx:
 
 # Deployment checklist: the first deployment to a Databricks workspace
 
-**Status**: Draft, 2026-12-25. Steps 1 to 5 and 7 of the runbook ran on the development workspace with batten's
-operator profile (ADR-025): stores, tables, batch grant, permissions and the identity. The App then stops at
-start because `umf-codegen` is not in the App's lock ([step 6 of the runbook](runbook.md#6-deploy-the-app-waits)),
-which is for batten and UMF to settle. What remains after that is the
-[second sign-in](#what-the-second-test-person-does) and the recorded run with both people.
-[A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before that check.
+**Status**: Draft, 2026-12-25. Steps 1 to 8 of the runbook ran on the development workspace with one test person, on
+batten commit f0aa0984 (the head of batten pull request 296 before its squash merge as e41cd13d; their six lock
+files are byte-identical, the run was not repeated on e41cd13d): the App started, readiness and the first page
+answered, and one engagement-qa question was answered. What remains is the [second sign-in](#what-the-second-test-person-does) and the recorded run with
+both people. [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
 
 ## Release
 
@@ -181,7 +180,7 @@ watch. "In the pin" means that the batten release in `pyproject.toml` has it.
 | 5 | Resource entitlements, and their check at each agent gate, on Databricks too | PR 111, PR 113, PR 132 | In the pin | QA |
 | 6 | Facts and attributes that read as the session's person | PR 131 | In the pin | QA |
 | 7 | Jobs on a release with its own operations, with the application's bindings and more than 30 seconds | PR 124, PR 126, PR 133 | In the pin | Watch |
-| 8 | A setting for how many entries one agent turn may have in the store | PR 142 | In the pin: 2,000 by default. `limits.py` still asks for 1,000 | Research |
+| 9 | Whether another person is still admitted | PR 144, PR 160 | In the pin. Quoin's jobs do not ask yet: their entry point is not written | Watch. Not QA: it has no scheduled run |
 | 9 | Whether another person is still admitted | PR 144, PR 160 | In the pin. The question tells a job whether one person is on the roster the deployment was prepared with (and invitations, not live workspace membership), and which roles they hold; no name or address, and no way to list people. Quoin's jobs ask through one place (`collect.Admission`), only when `owner_check` is `yes` in the deployment's `quoin-settings.json`, which waits for D8; otherwise every run is skipped. The entry point, `jobs.py`, is written and tested on the local host, not on a workspace | Watch. Not QA: it has no scheduled run |
 | 10 | Table upgrades on Databricks | PR 161, for the upgrade files | In the pin. Not rehearsed by Quoin | The second release. Not the first: it installs |
 | 11 | Published wheels: `novirhyza-batten`, `-local`, `-tether`, `-storage` | batten release | **On PyPI at 0.1.0a5** (not `-lintel`, which Quoin does not use); Quoin pins it from there since 2026-12-24 | Nothing waits |
@@ -207,7 +206,7 @@ Each of these works on the local host and assumes it.
 
 | What changes | Waits for | Needed by |
 |---|---|---|
-| The App's entry point: it opens batten's embedded host with Quoin's execution, hook, agent and page. Written for engagement-qa (`databricks.py`). It served the page, refusals and one agent turn on batten's local imitation of Lakebase. Company research and the topic watch need their parts bound too, and batten refuses to start a release that declares them without | Nothing | QA |
+| The App's entry point: it opens batten's embedded host with Quoin's execution, hook, agent and page. Binds engagement-qa and, when the release declares it, company-research, which needs a research provider's transport: batten does not start a release that declares the public-web connection unbound, so `databricks.py` refuses such a release at start in words, and `release.py` will not build one while the provider host is the placeholder (except `--fabricated`, for a test deployment). Engagement-qa alone is unaffected. It served the page, refusals and one agent turn on batten's local imitation of Lakebase. The topic watch needs its parts bound too (mail channel, jobs entry point), and batten refuses to start a release that declares them without | Nothing | QA |
 | The `attributes` function answers from memory where it can. Batten describes every frame of a turn with it and runs its queries one at a time, so one lookup for each frame can run out of time and leave the attributes out. A session's engagement never changes once it is held, so `about.py` reads it once for each person and session and then remembers it. Written | Nothing | QA: a complete audit record |
 | The release declares its entitlements and the engagement each operation is about. Written, and batten's preparation script accepts it. The deployed model has no rows | Nothing | QA: typed refusals |
 | The fabricated records are loaded by an operation, `load_fabricated_records`, which only a release written with `--fabricated` has. It needs the role `loader` and two approvals beyond those of engagement-qa, writes as the batch role, gives the rows to the people who are installed, and can be repeated. Written and tested on the local host and on batten's local imitation of Lakebase | Nothing | QA: something to ask about |
@@ -259,7 +258,7 @@ Each of these works on the local host and assumes it.
 | Schemas installed by the provisioning identity | Deploying | `tables-migrate` printed a head, and it is recorded |
 | Every required permission approved | Letting people in | `permissions list --status pending` is empty |
 | The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line, or the two checks that need both people were tried by hand |
-| The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it-waits) |
+| The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it) |
 
 ## Rollout Stages
 

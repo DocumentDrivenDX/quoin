@@ -251,6 +251,15 @@ def write(
     if not names or not names <= set(WORKFLOWS):
         raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
     parts = [part for name, part in WORKFLOWS.items() if name in names]
+    if (
+        any("connections" in part.settings for part in parts)
+        and public_web.HOST == public_web.PLACEHOLDER_HOST
+        and not loads
+    ):
+        raise ValueError(
+            "no research provider is chosen, so company-research and topic-watch cannot be "
+            "released; --fabricated builds them for a test deployment"
+        )
     if not searches:
         parts = [without_search(part) for part in parts]
     documents: dict[str, object] = {

@@ -18,6 +18,7 @@ from novirhyza_quoin import (
     collect,
     databricks,
     fabricated,
+    public_web,
     release,
     workflows,
 )
@@ -34,6 +35,12 @@ MAIL = {"channels": {}}
 EVERY = list(release.WORKFLOWS)
 
 
+@pytest.fixture
+def chosen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As if a provider were chosen: its host is no longer the placeholder."""
+    monkeypatch.setattr(public_web, "HOST", "provider.example")
+
+
 def read(folder: Path) -> tuple[dict, dict]:
     with zipfile.ZipFile(folder / "quoin.bab") as bundle:
         manifest = json.loads(bundle.read("manifest.json"))
@@ -43,7 +50,9 @@ def read(folder: Path) -> tuple[dict, dict]:
     return manifest, json.loads((folder / "capabilities.json").read_text())
 
 
-def test_all_three_workflows_are_the_local_application(tmp_path: Path) -> None:
+def test_all_three_workflows_are_the_local_application(
+    tmp_path: Path, chosen: None
+) -> None:
     assets = tmp_path / "assets"
     assets.mkdir()
     local = app.application(
@@ -71,7 +80,9 @@ def test_all_three_workflows_are_the_local_application(tmp_path: Path) -> None:
     } == local.capability_settings
 
 
-def test_people_and_scheduled_runs_share_no_operation(tmp_path: Path) -> None:
+def test_people_and_scheduled_runs_share_no_operation(
+    tmp_path: Path, chosen: None
+) -> None:
     release.write(tmp_path, EVERY, MAIL)
     manifest, _ = read(tmp_path)
     scheduled = {
@@ -88,7 +99,9 @@ def test_people_and_scheduled_runs_share_no_operation(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("name", EVERY)
-def test_one_workflow_carries_only_its_own(name: str, tmp_path: Path) -> None:
+def test_one_workflow_carries_only_its_own(
+    name: str, tmp_path: Path, chosen: None
+) -> None:
     release.write(tmp_path, [name], MAIL if name == "topic-watch" else None)
     manifest, declared = read(tmp_path)
     operations = {o["id"] for o in manifest["operations"]}
@@ -122,6 +135,30 @@ def test_only_a_test_release_can_load_the_fabricated_records(tmp_path: Path) -> 
     assert load in databricks.declared(tmp_path / "test/quoin.bab")
     with pytest.raises(ValueError, match="engagement-qa"):
         release.write(tmp_path / "new", ["company-research"], loads=True)
+
+
+def test_no_provider_no_release_with_the_public_web(tmp_path: Path) -> None:
+    for name in ("company-research", "topic-watch"):
+        with pytest.raises(ValueError, match="no research provider is chosen"):
+            release.write(
+                tmp_path / name, [name], MAIL if name == "topic-watch" else None
+            )
+        assert not (tmp_path / name).exists()
+    release.write(tmp_path / "qa", ["engagement-qa"])  # nothing to refuse
+    release.write(tmp_path / "test", EVERY, MAIL, loads=True)  # a test deployment
+
+
+def test_the_connection_declares_its_limits() -> None:
+    (declared,) = public_web.SETTINGS
+    assert declared["limits"] == {
+        "timeout_ms": public_web.TIMEOUT_MS,
+        "response_bytes": public_web.RESPONSE_BYTES,
+    }
+    caps = public_web.binding(RecordedWeb()).caps
+    assert (caps.timeout_ms, caps.response_bytes) == (
+        public_web.TIMEOUT_MS,
+        public_web.RESPONSE_BYTES,
+    )
 
 
 def test_a_release_can_leave_the_document_search_out(tmp_path: Path) -> None:
@@ -247,7 +284,9 @@ def test_the_shared_person_role_files_agree_with_each_other_and_with_the_model()
     per_person = {
         s["name"] for s in yaml.safe_load((DEPLOY / "app.yaml").read_text())["env"]
     }
-    assert {s["name"] for s in settings} == (per_person - {"ENDPOINT_NAME"}) | {
+    assert {s["name"] for s in settings} == (
+        per_person - {"ENDPOINT_NAME", "BATTEN_LAKEBASE_CA_FILE"}
+    ) | {
         "BATTEN_IDENTITY_KEY",
         "BATTEN_DATABASE_URL",
     }
