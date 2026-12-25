@@ -103,8 +103,8 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
-export BATTEN_COMMIT=ffbec22c3a0b92b7226f490041916022037696d1
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten pull request 318 as merged (it contains 296); no other commit has been run
+export BATTEN_COMMIT=ede2a83e92e272fe3efcb15a48752d010b221ec8
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release) and 329 (authors from the variable), after 318 and 296; the run recorded below used this commit
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -403,7 +403,7 @@ install does this step for you.
 ### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. The batten wheels of step 2 must come from batten at `ffbec22c3a0b92b7226f490041916022037696d1` (`$BATTEN_COMMIT`):
+and the batch role is granted. The batten wheels of step 2 must come from batten at `ede2a83e92e272fe3efcb15a48752d010b221ec8` (`$BATTEN_COMMIT`):
 before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
 `ModuleNotFoundError: No module named 'umf_codegen'`; before 318 an App needed `BATTEN_LAKEBASE_CA_FILE` to reach Lakebase.
 
@@ -461,7 +461,7 @@ outside it.
    Add `"--resource", "<provider host>"` when the list has `egress/host/<resource>`. Adding `"--dry-run"` first is an
    optional look with the same settings: it decides nothing and does not promise the real run. The command prints one
    JSON line for each pending request of the release, then a summary line; its exit status is the step's.
-3. **What the command does in each case**, at batten `3fb1ed39`, and what the operator does:
+3. **What the command does in each case**, at batten `ede2a83e` (its permissions command is the one of `3fb1ed39`), and what the operator does:
 
    | Case | The command | The operator |
    |---|---|---|
