@@ -18,14 +18,13 @@ ddx:
 
 # Runbook: Quoin on a Databricks workspace
 
-**Status**: Draft, 2026-12-16. A rehearsal on the development workspace ran steps 1 to 8 as written, with
-engagement-qa, document search and one person, apart from the corrections to
-[database steps](#running-a-database-step-inside-the-workspace) that this page now has. Everything it
-created was deleted. The checks that need a second person have not run. The batten commands are those of
-batten `main` from 2026-12-24 (PR 298, ADR-024), which is what step 2 builds. Steps 2, 3 and 6 were
-rehearsed that day on the development workspace with a throwaway App: the start check passed with the
-declared wheels, Quoin started and stopped at the database because steps 4 and 5 were not run, and an
-undeclared package added to `requirements.txt` was refused. The App and everything it used were deleted. A step marked **(waits)** cannot be done yet.
+**Status**: Draft, 2026-12-24. A rehearsal on the development workspace in mid-December ran steps 1 to 8 as written,
+before batten's start check (ADR-024). A second rehearsal on 2026-12-24 with that check ran steps 1 to 4 and step 7:
+the stores were provisioned, the App passed the start check, stopped at its 21 pending permission requests, and
+after their approval stopped at `tables are not installed`. **Step 5 cannot be done with what batten has today**
+(see the note under step 5), so nothing after it has run on the check. The batten commands are those of batten
+`main` from 2026-12-24 (PR 298, ADR-024), which is what step 2 builds. Everything the rehearsals created was
+deleted. A step marked **(waits)** cannot be done yet.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
@@ -113,9 +112,11 @@ that is filled in.
 
 1. Check out Quoin at the release commit, with its CI green.
 2. Build Quoin's wheel and batten's four from `$BATTEN` (batten `main`; from 0.1.0a6 on, these four come
-   from PyPI at the pinned release and this loop goes):
+   from PyPI at the pinned release and this loop goes). Remove any wheel left from an earlier build first:
+   the preparation refuses a directory that holds more than these five.
 
    ```sh
+   rm -rf "$SRC/wheels" && mkdir "$SRC/wheels"
    uv build --wheel --out-dir "$SRC/wheels"
    for p in batten batten-local batten-tether batten-storage; do
      uv build --wheel "$BATTEN/packages/$p" --out-dir "$SRC/wheels"
@@ -127,8 +128,9 @@ that is filled in.
    the wheels out without a word and the App fails with `Error installing packages`. The directory must
    hold exactly these five wheels: batten's own four and one application wheel.
 
-3. The App's `requirements.txt` is written by step 3, with the hashes of these wheels. There is no
-   `deploy/pyproject.toml` and no `uv.lock` in the App. Quoin's `uv.lock` serves development and CI only.
+3. Do not put a `pyproject.toml` or a `uv.lock` in `$SRC`. The App installs only the `requirements.txt` that
+   the preparation script writes in step 3, with the hashes of these five wheels. Quoin's own `uv.lock`
+   serves development and CI, and stays in the checkout.
 
 4. Copy `deploy/people.example.json` to `$REL-people.json` and fill in the test people. It gives each one
    the database role of one of the fabricated people, and with it that person's engagements. In the
@@ -166,11 +168,23 @@ that is filled in.
 2. Copy `deploy/data-binding.json` to `$REL` and fill in the endpoint, host and database that the
    Lakebase project shows.
 3. Run the preparation in an environment that holds the wheels of step 2 with the `authoring` extra
-   of `novirhyza-batten-local` (for example a venv made with `pip install --find-links "$SRC/wheels"
-   "novirhyza-batten-local[authoring]" novirhyza-batten-tether novirhyza-quoin`), on Python 3.11:
+   of `novirhyza-batten-local`, on Python 3.11. Install the wheels by path and with no index for them:
+   batten `main` still says 0.1.0a5, the number PyPI has, so a name would be satisfied by the wrong wheel.
+   The dependencies come from the index; `--find-links` adds the local files only as candidates, so check
+   afterwards that the installed `batten` is the local one:
 
    ```sh
-   python "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
+   uv venv --python 3.11 "$REL/prep-venv"
+   uv pip install --python "$REL/prep-venv/bin/python" \
+     "$SRC"/wheels/novirhyza_batten-*.whl "$SRC"/wheels/novirhyza_batten_local-*.whl \
+     "$SRC"/wheels/novirhyza_batten_tether-*.whl "$SRC"/wheels/novirhyza_batten_storage-*.whl \
+     "$SRC"/wheels/novirhyza_quoin-*.whl "umf-codegen==0.10.24" "umf-access==0.10.24" "umf-weft>=0.4.57,<0.5"
+   ```
+
+   Then run the preparation with that interpreter:
+
+   ```sh
+   "$REL/prep-venv/bin/python" "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
      "$REL/identities.json" postgres:quoin --capabilities "$REL/capabilities.json" \
      --data-binding "$REL/data-binding.json" --embedded --wheels "$SRC/wheels"
      # with jobs: --jobs "$REL/jobs.json"
@@ -190,16 +204,23 @@ As the provisioning identity, inside the workspace. Every command of this step a
 step 3; and `BATTEN_POSTGRES_RESOURCE`, which is `postgres:quoin`.
 
 ```sh
-batten-databricks stores-migrate quoin.bab deployment --login <app role> --login <approver's role> \
-  --platform-extension vector
+python -P -m batten.hosting.databricks stores-migrate quoin.bab deployment --login <app role> \
+  --login <approver's role> --platform-extension vector
 ```
+
+Every `batten-databricks` command of steps 4, 5 and 7 is written here as `python -P -m
+batten.hosting.databricks`, run by the interpreter of a venv that holds exactly `requirements.txt`
+([how](#running-a-database-step-inside-the-workspace)). The start check that the App runs also runs in these
+commands. It refuses the `batten-databricks` script, whose folder is then on `sys.path` (`the host was not
+started with python -P`), and it refuses any machine or compute that is not Linux x86_64 on Python 3.11 with
+no other package (`darwin-arm64-py3.11 is not a locked target`).
 
 `--platform-extension vector` accepts that every role of the database can run pgvector's functions. On
 Lakebase the platform owns them, so nobody else can close them. They only compute on values the caller
 already has. Give the option on every later run too. Leave it out when the release has no document
 search: it is refused when nothing needs the extension.
 
-The second `--login` lets the approver read the permission requests in step 7; without it their
+The `<app role>` is the App's application id, which is also its role. The second `--login` lets the approver read the permission requests in step 7; without it their
 command answers `store role membership missing`. `lakebase-probe` is not used here: it reads the
 variables that only the running App has. Do not use `--provision`: it refuses a release with UMF tables, its `--check` and `--create-login-role`
 included.
@@ -223,19 +244,31 @@ possible until the accepted lists below are changed.
    Remove `toleratedExtensions` when the release has no document search. **What this accepts:** the
    platform's superuser role can change or empty every table, the audit rows included, and its gateway
    and reader roles can read them.
-2. Build the migration and its binding, on the operator's machine in Quoin's checkout. It reaches no
-   database. It needs `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE`, as in step 4:
+2. Build the migration and its binding. It reaches no database. It needs `BATTEN_ENVIRONMENT_SHA256` and
+   `BATTEN_POSTGRES_RESOURCE`, as in step 4. **(waits)** It cannot be run today: see the note below.
 
    ```sh
-   uv run batten-databricks tables-prepare "$SRC/quoin.bab" "$SRC/deployment" \
+   python -P -m batten.hosting.databricks tables-prepare "$SRC/quoin.bab" "$SRC/deployment" \
      --configuration "$REL/table-configuration.json" \
      --prepared-migration "$REL/migration.json" --binding "$REL/binding.json"
    ```
 
    It prints `artifact-sha256`, `binding-sha256` and `approve-digest` for the install. Read
    `migration.json` first: `steps` is the SQL that will run, and `next.configuration` has the three lists.
-3. Install `umf-migration-runtime` 0.10.21 from UMF's GitHub release `umf-v0.10.21` where the next command
-   runs. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
+3. Download `umf_migration_runtime-0.10.24-py3-none-any.whl` from UMF's GitHub release `umf-v0.10.24` (the
+   version of the lock's `umf-core`; the release `umf-v0.10.21` no longer exists) where the next command
+   runs. **(waits)** The start check refuses it there too: see the note below. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
+
+> **Step 5 waits on batten (found 2026-12-24).** Both commands that need UMF's authoring and migration
+> packages run the start check of the App's `databricks-apps` lock, and that lock holds neither:
+> `tables-prepare` stops with `umf-codegen 0.10.24 (locked absent), umf-weft 0.4.63 (locked absent)` once the
+> `authoring` extra is installed (without it: `install novirhyza-batten-local[authoring] to prepare a
+> migration`), and `tables-migrate` with `umf-migration-runtime 0.10.24 (locked absent), installed from a file
+> that is not declared`. The declared application wheel is one file, so the migration runtime cannot be
+> declared for an operator. On a Mac the same commands stop at the lock's target. Without the install the App
+> reaches `tables are not installed; run tables-migrate --install`, and `tables-migrate --grant-batch` answers
+> `batch_grant_refused (SQLSTATE 42P01)`. Nothing here is a Quoin setting; batten needs an operator profile
+> (or a lock for the table commands) before steps 5 to 8 can run again.
 
 **Everyone must be known now.** The first deployment has two named people, fixed by this install. A person
 added later needs `tables-migrate --add-person` ([Routine Operations](#routine-operations)), which Quoin
@@ -257,7 +290,7 @@ PY
 ```
 
 ```sh
-batten-databricks tables-migrate quoin.bab deployment --login <app role> \
+python -P -m batten.hosting.databricks tables-migrate quoin.bab deployment --login <app role> \
   --prepared-migration migration.json --artifact-sha256 <sha> \
   --binding binding.json --binding-sha256 <sha> --approve-digest <plan digest> \
   --install --config people.json --config-sha256 <sha>
@@ -273,7 +306,7 @@ Then let the App's login act as the batch role. Run this once, alone, after the 
 safe:
 
 ```sh
-batten-databricks tables-migrate quoin.bab deployment --login <app role> --grant-batch
+python -P -m batten.hosting.databricks tables-migrate quoin.bab deployment --login <app role> --grant-batch
 ```
 
 A release that declares entitlements or batch access to tables does not start without it. engagement-qa
@@ -293,7 +326,7 @@ databricks apps deploy "$NAME" --source-code-path "/Workspace/Users/<you>/$NAME"
 databricks apps logs "$NAME" --tail-lines 100
 ```
 
-Start the App only when `$SRC` is complete. `apps start` deploys the bundle's source by itself, and a
+`$SRC` and the workspace folder must hold only the files of steps 2 and 3: no `pyproject.toml`, no `uv.lock`, and none of the scripts of the database steps (those live in a folder of their own). Start the App only when `$SRC` is complete. `apps start` deploys the bundle's source by itself, and a
 source that cannot start leaves a pending deployment that blocks the next one. `sync` did not remove a
 file that is gone from `$SRC`: delete an old file in the workspace folder by hand. Deploy the folder as
 prepared: the host's check cannot detect code that ran at install time from another file (ADR-024,
@@ -304,12 +337,12 @@ refuses to run while one is pending.
 
 ### 7. Approve the permissions
 
-The approver runs these inside the workspace, with `BATTEN_LEDGER_KEY` and with `BATTEN_DATABASE_URL`, a
+The approver runs these inside the workspace, in the same venv as step 4 (the commands read the ledger only, and need no UMF package), with `BATTEN_LEDGER_KEY` and with `BATTEN_DATABASE_URL`, a
 connection string of their own database role that checks the server's certificate:
 
 ```sh
-batten-databricks permissions list --status pending
-batten-databricks permissions approve <request id> --as user:<approver's email>
+python -P -m batten.hosting.databricks permissions list --status pending
+python -P -m batten.hosting.databricks permissions approve <request id> --as user:<approver's email>
 ```
 
 Approve only what this table lists, and report anything else:
@@ -383,7 +416,7 @@ login, the App's, and step 5 let that login act as the batch role.
    it. `task.json` is the compute, with Quoin's and batten's wheels in its libraries or environment.
 
    ```sh
-   batten-databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
+   python -P -m batten.hosting.databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
      --task-template task.json --bundle-path <path> --deployment-path <path> \
      --entry-point novirhyza-quoin:<script>
    ```
@@ -409,24 +442,41 @@ login, the App's, and step 5 let that login act as the batch role.
 
 ## Running a database step inside the workspace
 
-The rehearsal ran the database commands as one-time serverless jobs. A notebook does not work: Quoin's
-locked `protobuf` 7 crashes the kernel. A job avoids that by leaving the package out, as below.
+The database commands run as one-time serverless jobs, in a venv that holds exactly the App's
+`requirements.txt`. Three things force this, each found on 2026-12-24:
+
+- The commands run batten's start check. Serverless compute has hundreds of packages the lock does not
+  list, so a command run directly in the job's own environment stops with `dependency_unapproved`.
+- The lock is for Linux x86_64 on Python 3.11. Serverless **environment version 2** is that (3.11.10,
+  x86_64). Version 3 is Python 3.12, and Quoin's wheel refuses it (`ERROR_UNSUPPORTED_PYTHON_VERSION`).
+  A classic cluster would do, but the development workspace does not let this operator create one.
+- A notebook does not work: Quoin's locked `protobuf` 7 crashes the kernel.
 
 1. Create a schema and a volume in a catalog you may write to, both named after `$NAME`. They are on the
    [list of what to remove](deployment-checklist.md#what-is-created-and-removed-afterwards). Copy to the
-   volume: the wheels, `umf-migration-runtime`, `quoin.bab`, `deployment/`, and for step 5
-   `migration.json`, `binding.json` and `people.json`.
-2. Put a short Python script in your workspace folder with
-   `databricks workspace import <path> --file step.py --format RAW`. It changes to the volume's folder,
-   sets the variables of the step, puts the command's arguments in `sys.argv` and calls `main()` of
-   `batten.hosting.databricks.__main__`. Two things matter. Run the command in the script's own process:
-   a child process cannot sign in to the workspace and ends with `credential_unavailable`. And import
-   `psycopg` before `databricks.sdk`: the other order aborted the process at its first query. For step 7 it
-   reads the ledger key with `WorkspaceClient().secrets.get_secret`, and the password in the connection
-   string comes from `WorkspaceClient().postgres.generate_database_credential(endpoint=...)`. **Never
-   print either, and never put one in a job parameter.**
-   Set `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` too: on the ARM machines of serverless compute
-   the certificate check fails without it. Verification stays on.
+   volume: `requirements.txt`, the `wheels/` folder, `quoin.bab`, `deployment/`, and for step 5
+   `migration.json`, `binding.json`, `table-configuration.json` and `people.json`.
+2. Put a short Python script in a workspace folder **of its own** (`/Workspace/Users/<you>/$NAME-steps`, not
+   the App's source folder) with `databricks workspace import <path> --file step.py --format RAW`. The job
+   runs it with the path of a JSON file on the volume that holds the step's settings: which files to copy,
+   the environment variables, the arguments. The script, in the job's own process:
+   1. copies those files to local disk, makes a venv without pip (`python -m venv --without-pip /tmp/v`;
+      `ensurepip` fails on serverless) and installs `requirements.txt` into it with the job's pip
+      (`python -m pip --python /tmp/v/bin/python install --no-cache-dir -r requirements.txt`);
+   2. asks the workspace for a database credential with `WorkspaceClient().api_client.do("POST",
+      "/api/2.0/postgres/credentials", body={"endpoint": <endpoint>})` and builds a connection string of
+      the operator's own role from it, ending `?sslmode=verify-full&sslrootcert=system`. Without
+      `sslrootcert=system` the connection fails with `root certificate file ... does not exist`;
+   3. for step 7, reads the ledger key with `WorkspaceClient().secrets.get_secret(<scope>, "ledger-key")`
+      (the value comes back base64-encoded);
+   4. runs the command in a child process of the venv, `/tmp/v/bin/python -P -m
+      batten.hosting.databricks <command> ...`, with the connection string in `BATTEN_PROVISION_DATABASE_URL`
+      (steps 4 and 5; do not also set `BATTEN_PROVISION_USER`, which batten then refuses) or in
+      `BATTEN_DATABASE_URL` (step 7), and `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for
+      steps 4 and 5. A child process cannot sign in to the workspace by itself, which is why the job
+      passes it the connection string and no more. `-P` is required by the start check.
+
+   **Never print the credential or the ledger key, and never put one in a job parameter.**
 3. Run it with `databricks jobs submit --no-wait --json @step.json`:
 
    ```json
@@ -435,25 +485,26 @@ locked `protobuf` 7 crashes the kernel. A job avoids that by leaving the package
      "tasks": [{
        "task_key": "step",
        "environment_key": "step",
-       "spark_python_task": {"python_file": "/Workspace/Users/<you>/quoin-test-1/step.py"}
+       "spark_python_task": {
+         "python_file": "/Workspace/Users/<you>/quoin-test-1-steps/step.py",
+         "parameters": ["/Volumes/<catalog>/<schema>/<volume>/<step>.json"]
+       }
      }],
-     "environments": [{
-       "environment_key": "step",
-       "spec": {"environment_version": "3", "dependencies": ["<each wheel on the volume>", "<each pin>"]}
-     }]
+     "environments": [{"environment_key": "step", "spec": {"environment_version": "2"}}]
    }
    ```
 
-   The pins are the output of `uv export --frozen --no-dev --no-hashes --no-emit-project --extra databricks`
-   without batten's own packages and without what the kernel has already: `protobuf`, `psutil`,
-   `packaging`, `certifi`, `requests`, `urllib3`, `idna`, `charset-normalizer`, `cffi`, `cryptography`,
-   `google-auth`, `typing-extensions`, `platformdirs`, `anyio`, `pyasn1`, `pyasn1-modules`, `click`,
-   `sniffio`, `pycparser`, `pygments` and `tzdata`.
-4. Read the result with `databricks jobs get-run-output <task run id>`. The platform repeats a failed
-   attempt by itself, so a run can have two tasks: read the last one. On the workspace on 2026-12-16 the first attempt
-   of step 4 aborted (`SIGABRT`) and the second passed. If an attempt of `--install` ends
-   like that, find out whether it installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
+   The job installs nothing itself: `databricks-sdk` is already in the environment, and everything else
+   comes from the venv.
+4. Read the result with `databricks jobs get-run-output <task run id>`; the command's own output is in
+   `logs`, after the pip output. The platform repeats a failed attempt by itself, so a run can have two
+   tasks: read the last one. On 2026-12-16 the first attempt of step 4 aborted (`SIGABRT`) and the second
+   passed; on 2026-12-24 step 4 passed at the first attempt. If an attempt of `--install` ends like that, find out whether it
+   installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
    `databricks jobs delete-run <run id>`.
+
+The same job answers the queries of step 5 (the platform's role names and the database's number) when the
+script runs a short `psycopg` query in the venv in place of the batten command.
 
 ## Settings
 
