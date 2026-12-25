@@ -74,7 +74,8 @@ def test_a_key_the_script_does_not_read_is_refused_by_name() -> None:
 
 
 def test_every_documented_key_is_accepted() -> None:
-    every = {key: 1 for key in step.KEYS if key != "script"}
+    every: dict = {key: 1 for key in step.KEYS if key not in ("script", "args")}
+    every["args"] = ["x"]
     step.refuse_unusable({**every, "env": {}, "credential": "X"})
     scripted = {k: v for k, v in every.items() if k != "args"}
     step.refuse_unusable(
@@ -100,18 +101,46 @@ def test_env_may_not_replace_the_credential_variable() -> None:
         step.refuse_unusable({**named, "env": {"BATTEN_DATABASE_URL": "x"}})
 
 
-def test_the_settings_file_cannot_set_the_approver() -> None:
-    with pytest.raises(SystemExit):
-        step.refuse_unusable(
-            {**SETTINGS, "env": {"APPROVER": "user:x@example.invalid"}}
-        )
-    with pytest.raises(SystemExit):
-        step.refuse_unusable({**SETTINGS, "approver": "user:x@example.invalid"})
+AS = [
+    "approve-release",
+    "quoin.bab",
+    "deployment",
+    "--expect",
+    "expected-requests.json",
+]
 
 
-def test_the_child_gets_the_job_identity_as_approver() -> None:
-    found = step.child_environment(SETTINGS, "dsn", {}, "me@example.invalid")
-    assert found["APPROVER"] == "user:me@example.invalid"
+def test_the_approver_in_args_is_the_job_identity_and_nothing_else() -> None:
+    given = {**SETTINGS, "args": [*AS, "--as", "{approver}"]}
+    step.refuse_unusable(given)
+    assert step.with_approver(given["args"], "me@example.invalid")[-2:] == [
+        "--as",
+        "user:me@example.invalid",
+    ]
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        ["--as", "user:x@example.invalid"],
+        ["--as=user:x@example.invalid"],
+        ["--as"],
+        ["--as", "--dry-run", "{approver}"],
+    ],
+)
+def test_a_settings_file_cannot_name_another_approver(tail: list[str]) -> None:
+    with pytest.raises(SystemExit, match="--as takes only"):
+        step.refuse_unusable({**SETTINGS, "args": [*AS, *tail]})
+
+
+def test_the_placeholder_needs_a_user_name() -> None:
+    with pytest.raises(SystemExit, match="no user name"):
+        step.with_approver(["--as", "{approver}"], "")
+
+
+def test_a_dry_run_is_just_another_argument() -> None:
+    given = {**SETTINGS, "args": [*AS, "--as", "{approver}", "--dry-run"]}
+    step.refuse_unusable(given)
 
 
 @pytest.mark.parametrize("given", [{"args": ["x"], "script": "login.py"}, {}])
@@ -121,16 +150,3 @@ def test_exactly_one_of_args_and_script_is_required(given: dict) -> None:
         step.refuse_unusable({**base, **given})
     assert "exactly one of args and script" in str(stopped.value)
     step.refuse_unusable({**base, "script": "login.py"})
-
-
-def test_a_settings_file_may_name_the_guard_script_and_the_resource() -> None:
-    step.refuse_unusable(
-        {
-            **{k: v for k, v in SETTINGS.items() if k != "args"},
-            "script": "approve_expected.py",
-            "credential": "BATTEN_DATABASE_URL",
-            "ledger": True,
-            "scope": "x",
-            "env": {"RESOURCE": "provider.example"},
-        }
-    )

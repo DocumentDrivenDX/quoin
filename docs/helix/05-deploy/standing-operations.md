@@ -308,7 +308,7 @@ binding were refused before anything ran. **10: the run paused after step 6 and 
 script must treat 10 as "not finished".
 
 **The pause after step 6.** Step 6 submits the job with `--no-wait` and the script stops with status 10, because its result is
-not known and the first attempt may land on the wrong architecture and be repeated.
+not known: the job has one attempt, and when the step stops on the wrong architecture (`wrong architecture`, exit 3) nothing was done and the step is run again.
 
 1. The run id is in the output of `databricks jobs submit` above the message.
 2. List the attempts: `databricks jobs get-run <run id>`. Read the output of the **last** attempt's task run id:

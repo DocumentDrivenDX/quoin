@@ -1,7 +1,8 @@
 """One database step of the runbook, run as a one-time serverless job.
 
 The settings file is documented in the runbook, "Running a database step inside the workspace".
-The child always gets `APPROVER=user:<the job identity's user name>`; a settings file cannot set it."""
+In `args`, the element `{approver}` after `--as` becomes `user:<the job identity's user name>`; a settings file
+cannot name anyone else."""
 
 from __future__ import annotations
 
@@ -40,7 +41,8 @@ KEYS = frozenset(
         "host_login",
     }
 )
-RESERVED = ("PATH", "HOME", "APPROVER")
+RESERVED = ("PATH", "HOME")
+APPROVER = "{approver}"
 WRONG_ARCHITECTURE = (
     "wrong architecture: this attempt runs on {}; the lock is for x86_64. Nothing was installed or run, "
     "and nothing repeats the job by itself: run the step again."
@@ -49,8 +51,8 @@ WRONG_ARCHITECTURE = (
 
 def refuse_unusable(settings: dict[str, Any]) -> None:
     """Stops on a settings file that holds a key this script does not read, or an `env` that would replace
-    the child's own PATH, HOME, APPROVER or credential variable, and one that does not give exactly one of `args` and
-    `script`. Nothing is ignored."""
+    the child's own PATH, HOME or credential variable, one that does not give exactly one of `args` and
+    `script`, and an `--as` in `args` that is not followed by `{approver}`. Nothing is ignored."""
     unknown = sorted(set(settings) - KEYS)
     if unknown:
         sys.exit("settings: unknown key " + ", ".join(repr(key) for key in unknown))
@@ -62,6 +64,21 @@ def refuse_unusable(settings: dict[str, Any]) -> None:
         )
     if ("args" in settings) == ("script" in settings):
         sys.exit("settings: give exactly one of args and script")
+    given = settings.get("args", [])
+    for place, item in enumerate(given):
+        if item.split("=")[0] == "--as" and (
+            item != "--as" or given[place + 1 : place + 2] != [APPROVER]
+        ):
+            sys.exit(
+                f"settings: --as takes only {APPROVER}, the identity that runs the job"
+            )
+
+
+def with_approver(arguments: list[str], user: str) -> list[str]:
+    """`{approver}` becomes `user:<the job identity's user name>`: the one way to say who approves."""
+    if not user and APPROVER in arguments:
+        sys.exit("settings: the job identity has no user name to approve as")
+    return [f"user:{user}" if item == APPROVER else item for item in arguments]
 
 
 def connection(settings: dict[str, Any], user: str, token: str) -> str:
@@ -76,21 +93,16 @@ def connection(settings: dict[str, Any], user: str, token: str) -> str:
 
 
 def child_environment(
-    settings: dict[str, Any],
-    dsn: str,
-    extra: dict[str, str],
-    user: str | None = None,
+    settings: dict[str, Any], dsn: str, extra: dict[str, str]
 ) -> dict[str, str]:
     """The child's whole environment: nothing of the job's own, so that its PYTHONPATH cannot reach the
-    start check. `extra` holds the secrets read for this step. `user` is the job identity's user name; it
-    becomes `APPROVER`, which no settings file can set."""
+    start check. `extra` holds the secrets read for this step."""
     return {
         "PATH": "/usr/bin:/bin",
         "HOME": "/tmp",
         settings.get("credential", CREDENTIAL): dsn,
         **settings.get("env", {}),
         **extra,
-        **({"APPROVER": f"user:{user}"} if user else {}),
     }
 
 
@@ -182,10 +194,16 @@ def main() -> None:
     hidden += [value for key, value in extra.items() if key != "HOST_LOGIN"]
     user = client.current_user.me().user_name
     environment = child_environment(
-        settings, connection(settings, user or "", token), extra, user
+        settings, connection(settings, user or "", token), extra
     )
     if "args" in settings:
-        command = [PYTHON, "-P", "-m", "batten.hosting.databricks", *settings["args"]]
+        command = [
+            PYTHON,
+            "-P",
+            "-m",
+            "batten.hosting.databricks",
+            *with_approver(settings["args"], user or ""),
+        ]
     else:
         command = [PYTHON, "-P", str(WORK / settings["script"])]
     done = subprocess.run(
