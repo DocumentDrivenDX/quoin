@@ -16,8 +16,9 @@ What a run is bound to, and where each comes from:
   every release with the topic watch declares, is bound with the caller's identity: nobody is
   present in a job, so batten refuses every call to it, and scheduled code can never run the
   interactive assistant as the application;
-- the mail channel the release declares (decision D4), reached through the secret scope. With
-  none configured an alert is recorded and kept, and the run says that nothing was sent;
+- the mail channel the release declares (decision D4), reached through the secret scope. The
+  release writer refuses a release with the topic watch whose channel file names no `watch-alerts`;
+  an alert that is recorded and not sent within 14 days expires;
 - the ledger key and the host material, the two secrets: from `BATTEN_LEDGER_KEY` and
   `BATTEN_HOST_MATERIAL` if the compute set them, else from the secret scope (`ledger-key`,
   `host-material`), because a serverless task cannot carry them as parameters.

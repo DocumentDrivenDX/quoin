@@ -226,10 +226,17 @@ def declared(bundle: Path) -> frozenset[str]:
 
 
 def provider(operations: frozenset[str]) -> Transport | None:
-    """The research provider's transport. No provider is chosen (decision D3): a release built
-    with `--fabricated`, which is for a test deployment only, gets the fabricated one; any other
-    gets none, and `bindings` refuses it. A chosen provider's transport is returned here."""
-    return RecordedWeb() if fabricated.OPERATION.id in operations else None
+    """The research provider's transport. No provider is chosen (decision D3). A chosen
+    provider's transport is returned first, so that recordings can never answer in its place.
+    Otherwise a release built with `--fabricated` (it declares the loader operation) whose
+    public-web host is still the placeholder, which a test deployment is, gets the fabricated
+    one; any other gets none, and `bindings` refuses it."""
+    if (
+        fabricated.OPERATION.id in operations
+        and public_web.HOST == public_web.PLACEHOLDER_HOST
+    ):
+        return RecordedWeb()
+    return None
 
 
 def main() -> None:

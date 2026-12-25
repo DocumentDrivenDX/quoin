@@ -11,6 +11,7 @@ import pytest
 import yaml
 from batten.contracts import Resource
 from batten.notify.memory import Outbox
+from turns import MAIL
 
 from novirhyza_quoin import (
     access,
@@ -34,7 +35,6 @@ from novirhyza_quoin.seed import GROUPS
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 RUNBOOK = DEPLOY.parent / "docs/helix/05-deploy/runbook.md"
-MAIL = {"channels": {alerts.CHANNEL: {"templates": {}, "backend": {}}}}
 EVERY = list(release.WORKFLOWS)
 
 

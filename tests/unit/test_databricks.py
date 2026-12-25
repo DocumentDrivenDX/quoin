@@ -21,7 +21,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from novirhyza_quoin import databricks, limits, public_web, release, research
+from novirhyza_quoin import (
+    databricks,
+    fabricated,
+    limits,
+    public_web,
+    release,
+    research,
+)
 from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.research_agent import AGENT_ID as RESEARCH
 
@@ -297,6 +304,15 @@ def test_a_fabricated_release_has_the_fabricated_provider(tmp_path: Path) -> Non
     assert isinstance(web, RecordedWeb)
     assert getattr(web, "address_policy", None) is PUBLIC_ONLY  # batten's start check
     assert databricks.provider(_declared_by(tmp_path, fabricated=False)) is None
+
+
+def test_recordings_never_answer_for_a_chosen_provider_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    operations = _declared_by(tmp_path, fabricated=True)
+    assert fabricated.OPERATION.id in operations
+    monkeypatch.setattr(public_web, "HOST", "provider.example")
+    assert databricks.provider(operations) is None  # not the loader alone
 
 
 def test_main_starts_a_fabricated_research_release(

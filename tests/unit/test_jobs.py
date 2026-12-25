@@ -21,6 +21,7 @@ from batten.model import ModelError
 from batten.network.egress.address import PUBLIC_ONLY
 from batten.notify.memory import Outbox
 from batten.tables.batch import parse_batch_tables
+from turns import MAIL
 
 from novirhyza_quoin import alerts, databricks, jobs, public_web, release, search
 from novirhyza_quoin.workflows import ALIAS, SCREENING
@@ -43,7 +44,7 @@ def chosen(monkeypatch: pytest.MonkeyPatch) -> None:
 def made(
     folder: Path, *, fabricated: bool = False, workflows: list[str] = WORKFLOWS
 ) -> Path:
-    release.write(folder, workflows, {"channels": {}}, loads=fabricated, searches=True)
+    release.write(folder, workflows, MAIL, loads=fabricated, searches=True)
     return folder
 
 
