@@ -19,13 +19,14 @@ ddx:
 # Runbook: Quoin on a Databricks workspace
 
 **Status**: Draft, 2026-12-25. A rehearsal on the development workspace in mid-December ran steps 1 to 8 as written,
-before batten's start check (ADR-024). Rehearsals on 2026-12-24 and 2026-12-25 ran steps 1 to 5 and 7 with the
-check: stores provisioned, tables prepared and installed, the batch role granted, 21 permission requests approved,
-and the identity installed. They ran on batten `main` of 2026-12-25 (ADR-025, the locked operator profile).
-**The App then stops at start**: `ModuleNotFoundError: No module named 'umf_codegen'`, raised in
-`umf_access/lifecycle/head.py` (`_original_source`) from batten's `HostedTables.open()`, because `umf-codegen` is
-not in the App's lock (see the note under step 6). Steps 6 and 8 have not completed. Everything the rehearsals
-created was deleted. A step marked **(waits)** cannot be done yet.
+before batten's start check (ADR-024). A rehearsal on 2026-12-25 ran steps 1 to 8 with the check, on batten
+`main` at e41cd13d (pull request 296, which adds `umf-codegen` and `umf-weft` to the App's lock): stores, tables
+and the batch role installed with the operator profile (ADR-025), 21 permission requests approved, the App
+started and answered readiness and the first page, the fabricated records loaded and one engagement-qa
+question was answered. The checks that need a second person did not run: the refused document and the other
+people's sessions. The lock files at that commit have the digests of the proof run
+(`databricks-apps.json` `sha256:47d1b991b40b81e46969b4e91cfdffe81d5601f2879ca07cdbc4a1771f3db31f`). Everything
+the rehearsals created was deleted. A step marked **(waits)** cannot be done yet.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
@@ -330,19 +331,12 @@ declares both, because access records are written as the batch role. The loader 
 the scheduled runs of the topic watch write as it too. The jobs use this same login, so one grant serves them and the App. No
 install does this step for you.
 
-### 6. Deploy the App **(waits)**
+### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. It also waits on batten pull request 296 (still open), which adds `umf-codegen` to the App's lock.
-
-> **The App stops at start on 2026-12-25 even then.** With steps 4, 5 and 7 done, the log ends:
-> `batten/umf_postgres/hosted_tables.py, line 143, in open` (`await observe_table_head_async(...)`), then
-> `umf_access/unified/head_session.py`, line 31, `_prepare`, then `umf_access/lifecycle/head.py`, line 129
-> `prepare_table_head`, line 140 `_original_source`: `from umf_codegen import verify_table_deployment`,
-> `ModuleNotFoundError: No module named 'umf_codegen'`. `umf-codegen` is in the operator lock but not in the
-> App's. `umf-weft` is read in the code to be imported on the first table call; that call was not reached.
-> Nothing in Quoin or the install file may add either; whether they enter the `databricks-apps` lock is for
-> batten and UMF. This step waits on that.
+and the batch role is granted. The batten wheels of step 2 must come from batten `main` at e41cd13d or later:
+before that, the App's lock did not hold `umf-codegen`, and the App stopped at start with `ModuleNotFoundError: No
+module named 'umf_codegen'`.
 
 Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
 
@@ -391,9 +385,9 @@ Approve only what this table lists, and report anything else:
 A request that names a secret needs two approvers. Approvals for outside hosts, credentials and
 scheduled runs end after 90 days. Deploy the App again when none is pending.
 
-### 8. Check it **(waits)**
+### 8. Check it
 
-This step needs steps 5 and 6: the page, the records and the smoke test need the installed tables and a running App.
+This step needs steps 5 and 6: the page, the records and the smoke test need the installed tables and a running App. With one person only, the smoke test reports the two checks that need a second person as `not run`.
 
 1. Each test person opens the App once in a browser and consents to its scopes.
 2. Fill the empty tables. The person with the role `loader` does this once, with their own token in
@@ -401,9 +395,11 @@ This step needs steps 5 and 6: the page, the records and the smoke test need the
 
    ```sh
    APP=https://<the App's address>
+   # the key must be a lowercase UUID (32 to 36 of a-f, 0-9 and "-"); any other text is `invalid_key`.
+   # Keep one value for this call: the same key answers again without repeating the write.
    curl -sS "$APP/api/operations/load_fabricated_records" -H @- -H "origin: $APP" \
      -H 'content-type: application/json' \
-     -d '{"inputs": {}, "phase": "invoke", "key": "fabricated-1"}' <<< "authorization: Bearer $QUOIN_TOKEN"
+     -d '{"inputs": {}, "phase": "invoke", "key": "<a UUID in lower case>"}' <<< "authorization: Bearer $QUOIN_TOKEN"
    ```
 
    It answers `succeeded` with the number of records and changes nothing when repeated. It writes as the
@@ -485,6 +481,10 @@ UMF builds group rules for the shared role (batten SD-035 slice 7). Nothing conv
 other. This section is for a release that passes, and the stores binding it declares must list `audit` and
 `identity`.
 
+Quoin's own group rules are refused under the shared person role too, not only `currentPrincipal`: its model
+says who may read an engagement by group, and the install would stop on those rules as well. Quoin's release
+cannot use this role until UMF builds them.
+
 Run the steps of [First deployment](#first-deployment) as written, except as listed here. The files are in
 `deploy/shared/`.
 
@@ -522,6 +522,11 @@ prints none of it.
 
 Rotating the password is a short outage: calls answer `503` from `ALTER ROLE ... PASSWORD` until a new
 deployment (about 27 seconds on the development workspace), because UMF names exactly one host login.
+
+**What was checked.** The password verifier made on the client (`encrypt_password` with `scram-sha-256`) was
+checked on a local PostgreSQL only. The development workspace has not shown that Lakebase accepts such a verifier
+in `ALTER ROLE ... PASSWORD` and then admits a login that uses it; the first run of this section on a workspace
+has to show that.
 
 ### The key and the job's sign-in
 
@@ -643,6 +648,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens everyone together may use in a day, input and output. Batten keeps the count in the database and refuses more. Each call first reserves its input and 16,384 tokens of output, so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
+| `BATTEN_LAKEBASE_CA_FILE` | `/etc/ssl/certs/ca-certificates.crt`. A workaround until batten defaults the certificate: with psycopg 3.3.10 (batten pull request 299) an App without it stopped at start with `database_unavailable (no SQLSTATE)` at its first store connection, and with it the same deployment started. Not tried with psycopg 3.3.7 |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |

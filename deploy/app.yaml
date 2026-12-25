@@ -14,3 +14,4 @@ env:
   - {name: BATTEN_AUDIT_DIRECTORY, value: /tmp/batten-audit}
   - {name: BATTEN_LEDGER_KEY, valueFrom: ledger-key}
   - {name: BATTEN_HOST_MATERIAL, valueFrom: host-material}
+  - {name: BATTEN_LAKEBASE_CA_FILE, value: /etc/ssl/certs/ca-certificates.crt}
