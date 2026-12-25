@@ -34,9 +34,9 @@ the rehearsals created was deleted. A step marked **(waits)** cannot be done yet
 
 A further run on 2026-12-25 used batten `main` at ffbec22c (pull request 318, which has 296 in it; its six lock
 files are byte-identical to those of e41cd13d) for a per-person installation of Quoin's own release, with steps
-1 to 5 and 7 as written and the step script of `deploy/job/`, and **without any certificate setting** in the App:
+1 to 6 as written and the step script of `deploy/job/` (step 7 was done by a loop script that is not committed), and **without any certificate setting** in the App:
 the in-workspace steps passed (the role query, `stores-migrate`, `tables-migrate --install` and `--grant-batch`,
-and the approval of 21 permission requests by a script of the same job form); the App reached `RUNNING` and
+and, by that uncommitted loop script run as a job by the operator who ran the job, the approval of 21 permission requests); the App reached `RUNNING` and
 `/api/readiness` answered `ready` with `host` running, `audit` ready and `agent_store` open; the first page
 loaded; `load_fabricated_records` (11 records, 3 documents indexed) and `list_engagements` read rows; the deployed
 `app.yaml` has no `BATTEN_LAKEBASE_CA_FILE` or `SSL_CERT_FILE`, and the App's log (386 lines) has no certificate,
