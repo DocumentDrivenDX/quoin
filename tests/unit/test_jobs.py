@@ -22,7 +22,7 @@ from batten.network.egress.address import PUBLIC_ONLY
 from batten.notify.memory import Outbox
 from batten.tables.batch import parse_batch_tables
 
-from novirhyza_quoin import alerts, databricks, jobs, release, search
+from novirhyza_quoin import alerts, databricks, jobs, public_web, release, search
 from novirhyza_quoin.workflows import ALIAS, SCREENING
 
 WORKFLOWS = ["engagement-qa", "company-research", "topic-watch"]
@@ -32,6 +32,12 @@ SETTINGS = {
     "owner_check": "yes",
 }
 SECRETS = {"ledger-key": "ledger-value", "host-material": "material-value"}
+
+
+@pytest.fixture(autouse=True)
+def chosen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As if a provider were chosen: its host is no longer the placeholder."""
+    monkeypatch.setattr(public_web, "HOST", "provider.example")
 
 
 def made(
@@ -56,6 +62,17 @@ def given(
     return jobs.bindings(**{**wanted, **changes})
 
 
+def test_a_job_is_not_bound_to_the_placeholder_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = made(
+        tmp_path / "release", fabricated=True
+    )  # the one way to release without one
+    monkeypatch.setattr(public_web, "HOST", public_web.PLACEHOLDER_HOST)
+    with pytest.raises(jobs.Missing, match="no research provider is chosen"):
+        given(folder)
+
+
 @pytest.mark.parametrize("fabricated", [False, True])
 def test_the_hooks_are_exactly_those_the_release_declares(
     tmp_path: Path, fabricated: bool
@@ -74,6 +91,8 @@ def composed(folder: Path, model: ModelBindingConfig | None) -> None:
     """The release's own capabilities against these bindings: batten's admission check."""
     settings = json.loads((folder / "capabilities.json").read_text())
     found = given(folder)
+    for connection in settings["connections"]:  # the declared host is the chosen one
+        connection["host"] = public_web.HOST
     batch = parse_batch_tables(settings["batch_tables"])
     port = SimpleNamespace(operations=batch.operations)
     HostCapabilities(

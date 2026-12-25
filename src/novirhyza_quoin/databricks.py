@@ -17,18 +17,19 @@ import os
 import zipfile
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
-from batten.capabilities import ModelBindingConfig
-from batten.contracts import OperationOutcome
+from batten.capabilities import ModelBindingConfig, SecretsBinding
+from batten.contracts import Execution, OperationOutcome
 from batten.hosting.databricks.embedded import (
     AgentOperator,
     DatabricksBindings,
     EmbeddedHost,
     serving_alias,
 )
-from batten.model import Budget
+from batten.model import AliasBinding, Budget
 from batten.network.egress import Transport
 from batten.tables import TablePort
 from batten.tether import AgentCall, AgentRequest
@@ -40,16 +41,16 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import (
     about,
+    collect,
     fabricated,
     public_web,
     research,
     search,
     sessions,
-    watch,
     workflows,
 )
-from .access import CHANGE, REFRESH, AccessHooks
-from .app import QuoinOperations
+from .access import CHANGE, REFRESH
+from .app import Hooks
 from .limits import (
     DEFAULT_TURN_ENTRIES,
     RESEARCH_TURN_ENTRIES,
@@ -81,6 +82,22 @@ async def _ask(
     return await of.query(operation, inputs)
 
 
+@dataclass(frozen=True)
+class Scheduled:
+    """What a job adds to the bindings the App has: the jobs API, the secrets for the mail
+    channel, and whether a run may ask that its owner is still on the roster (decision D8)."""
+
+    api: object
+    secrets: SecretsBinding
+    owner_check: bool = False
+
+
+def _no_definitions(_name: str, _function: str) -> dict[str, object]:
+    """Batten wants a task binding to start jobs; only `job-definitions` makes the definitions,
+    from the operator's machine, naming the jobs' entry point (`jobs.py`)."""
+    raise ValueError("a job does not define jobs")
+
+
 def bindings(
     workspace: str,
     endpoint: str,
@@ -89,42 +106,61 @@ def bindings(
     operations: frozenset[str] = frozenset({*search.HOOKS, CHANGE.id, REFRESH.id}),
     transport: Any = None,
     web: Transport | None = None,
+    scheduled: Scheduled | None = None,
 ) -> DatabricksBindings:
-    """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
-    budget for a day, and `transport` replaces the network in a test. `operations`
-    are the release's: batten wants exactly the hooks that it declares. `web` is the research
-    provider's transport, which a release that declares the public-web connection must have."""
+    """Quoin's code and its model, for the App and for its jobs: one builder, so that they cannot
+    differ in what they bind. `workspace` is the bare host name, `tokens` the model's budget for
+    a day, and `transport` replaces the network in a test. `operations` are the release's: batten
+    wants exactly the hooks that it declares. `web` is the research provider's transport, which a
+    release that declares the public-web connection must have. `scheduled` is given by a job."""
+    parts = Hooks(scheduled.owner_check if scheduled else False)
     searches = operations >= set(search.HOOKS)
-    web_hooks = research.WebHooks()
     researching = {o.id for o in research.OPERATIONS} <= operations
     # The hooks that call the public-web connection are the release's sign that it declares it.
-    web_declared = bool(operations & {*web_hooks.hooks(), *watch.WatchHooks().hooks()})
+    web_declared = bool(operations & {*parts.web.hooks(), *parts.watch.hooks()})
     if web_declared and web is None:
         raise ValueError(NO_PROVIDER)
     loader = fabricated.Loader(indexes=searches)
-    access = AccessHooks()  # it knows no team: a host cannot list a group's members yet
     version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
-    hooks = {**search.HOOKS, **access.hooks(), **loader.hooks(), **web_hooks.hooks()}
+    hooks = {**parts.hooks(), **loader.hooks()}
 
-    def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
-        loader.people = access.people = people
-        found = QuoinOperations(tables)
-        web_hooks.records = found.records  # a hook gets no table port from batten
-        return found
+    def execution(tables: TablePort, people: Mapping[str, str]) -> Execution:
+        loader.people = people
+        return parts.execution(tables, people)
 
-    assistant = serving_alias(
-        endpoint,
-        Budget(tokens),
-        model_limits(MODEL_SECONDS),
-        workspace=workspace,
-        identity="caller",  # the person's own token, never the App's
-        transport=transport,
-    )
-    return DatabricksBindings(
+    def alias(identity: Literal["application", "caller"]) -> AliasBinding:
+        return serving_alias(
+            endpoint,
+            Budget(tokens),
+            model_limits(MODEL_SECONDS),
+            workspace=workspace,
+            identity=identity,
+            transport=transport,
+        )
+
+    # A release with scheduled work declares the screening alias too, so batten wants it bound,
+    # here and in a job alike. The assistant is the person's: it runs on the person's own token,
+    # never the App's, and with nobody present (a job) batten refuses every call to it. Screening
+    # is the application's, and only scheduled code calls it.
+    aliases = {workflows.ALIAS: alias("caller")}
+    if {o.id for o in collect.OPERATIONS} <= operations:
+        aliases[workflows.SCREENING] = alias("application")
+    model = ModelBindingConfig(aliases)
+    shared = DatabricksBindings(
         execution=execution,
         hooks={name: hook for name, hook in hooks.items() if name in operations},
-        model=ModelBindingConfig({workflows.ALIAS: assistant}),
+        model=model,
         egress=public_web.binding(web) if web_declared and web is not None else None,
+    )
+    if scheduled is not None:
+        return replace(
+            shared,
+            secrets=scheduled.secrets,
+            jobs_api=scheduled.api,
+            jobs_task=_no_definitions,
+        )
+    return replace(
+        shared,
         agents=AgentOperator(
             agent_binding(
                 endpoint,

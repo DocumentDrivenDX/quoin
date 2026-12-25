@@ -43,24 +43,18 @@ import os
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
-from batten.capabilities import ModelBindingConfig, SecretsBinding
-from batten.contracts import Execution
+from batten.capabilities import SecretsBinding
 from batten.hosting.databricks.embedded import (
     DatabricksBindings,
     job_main,
-    serving_alias,
 )
-from batten.model import AliasBinding, Budget
 from batten.network.egress.https import HttpsTransport
 from batten.secrets import SecretSource
-from batten.tables import TablePort
 
-from . import databricks, fabricated, public_web, search
-from .app import ID, Hooks
-from .limits import model_limits
-from .workflows import ALIAS, SCREENING
+from . import databricks, public_web
+from .app import ID
 
 DEFAULT_SCOPE = ID  # the runbook's default name for the scope
 SETTINGS = "quoin-settings.json"
@@ -114,10 +108,10 @@ def _need(found: Mapping[str, Any], name: str, kind: type) -> Any:
     return value
 
 
-def _no_definitions(_name: str, _function: str) -> dict[str, object]:
-    """Batten wants a task binding to start jobs; only `job-definitions` makes the definitions,
-    from the operator's machine, with `--entry-point novirhyza-quoin:novirhyza-quoin-job`."""
-    raise ValueError("a job does not define jobs")
+PLACEHOLDER = (
+    "no research provider is chosen: the public-web host is still the placeholder, so a"
+    " scheduled run would be bound to a host that is nobody's"
+)
 
 
 def bindings(
@@ -131,37 +125,19 @@ def bindings(
     declared: frozenset[str],
     transport: Any = None,
 ) -> DatabricksBindings:
-    """Everything a scheduled run is bound to. `workspace` is the bare host name; `declared`
-    is the set of operations the release declares, which batten wants hooks for exactly."""
-    parts = Hooks(asks_admission=owner_check)
-    loader = fabricated.Loader(indexes=declared >= set(search.HOOKS))
-    hooks = {**parts.hooks(), **loader.hooks()}
-
-    def execution(tables: TablePort, people: Mapping[str, str]) -> Execution:
-        loader.people = people
-        return parts.execution(tables, people)
-
-    def alias(identity: Literal["application", "caller"]) -> AliasBinding:
-        return serving_alias(
-            endpoint,
-            Budget(tokens),
-            model_limits(MODEL_SECONDS),
-            workspace=workspace,
-            identity=identity,
-            transport=transport,
-        )
-
-    return DatabricksBindings(
-        execution=execution,
-        hooks={n: h for n, h in hooks.items() if n in declared},
-        egress=public_web.binding(HttpsTransport()),
-        secrets=SecretsBinding({}, source),
-        # The assistant is the person's; with no person in a job batten refuses every call.
-        model=ModelBindingConfig(
-            {SCREENING: alias("application"), ALIAS: alias("caller")}
-        ),
-        jobs_api=api,
-        jobs_task=_no_definitions,
+    """Everything a scheduled run is bound to: the App's builder, with the jobs API, the
+    secrets for the mail channel and public web over batten's HTTPS transport (public addresses
+    only). `workspace` is the bare host name; `declared` is the release's operations."""
+    if public_web.HOST == public_web.PLACEHOLDER_HOST:
+        raise Missing(PLACEHOLDER)
+    return databricks.bindings(
+        workspace,
+        endpoint,
+        tokens,
+        operations=declared,
+        transport=transport,
+        web=HttpsTransport(),
+        scheduled=databricks.Scheduled(api, SecretsBinding({}, source), owner_check),
     )
 
 
