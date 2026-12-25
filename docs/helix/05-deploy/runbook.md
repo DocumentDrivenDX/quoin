@@ -460,12 +460,15 @@ only for its own fixed names. Whether batten's start check accepts an extra file
 
 ```json
 {"model_endpoint": "<serving endpoint>", "model_tokens": 100000, "owner_check": "no",
- "secret_scope": "quoin"}
+ "secret_scope": "<the value of $NAME>"}
 ```
 
-`secret_scope` is optional and defaults to `quoin`. **The secret scope** holds the two real secrets, as
+Write `secret_scope` from `$NAME`, the scope of step 2. It is required, and a file without it is refused. **The secret scope** holds the two real secrets, as
 keys `ledger-key` and `host-material`. A job reads them when the compute has not set
 `BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`.
+
+A release with the topic watch binds `screening` as the application in the App process too, not only
+in the job; only scheduled code calls it, and `assistant` stays the person's in both.
 
 With no mail channel configured, an alert is recorded and kept as `waiting`, and the run says so in its
 code (`alerts_not_sent_no_channel`). An alert that waits 14 days is marked `expired` and is never
