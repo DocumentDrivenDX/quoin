@@ -20,10 +20,13 @@ ddx:
 
 # Deployment checklist: the first deployment to a Databricks workspace
 
-**Status**: Draft, 2026-12-16. Nothing in batten or UMF blocks the first deployment any more: the batten
-commit that `pyproject.toml` names has every part that engagement-qa needs. What remains is the
+**Status**: Draft, 2026-12-24. One thing in batten blocks the first deployment: with the start check of
+ADR-024, `tables-prepare` and `tables-migrate` cannot run anywhere, because the `databricks-apps` lock holds
+neither UMF's authoring packages nor `umf-migration-runtime` and the declared application wheel is one file
+([step 5 of the runbook](runbook.md#5-install-the-tables)). Steps 1 to 4 and 7 of the runbook ran again on
+2026-12-24; steps 5 and 8 did not. What remains after that is the
 [second sign-in](#what-the-second-test-person-does) and the recorded run with both people.
-[A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace.
+[A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before that check.
 
 ## Release
 
@@ -99,6 +102,7 @@ list the Apps, Lakebase projects and secret scopes with that prefix. On 2026-12-
 | The Lakebase project, with every schema, approval and audit record in it | `databricks postgres delete-project "projects/$NAME" --purge`. Without `--purge` it can still be restored |
 | The App, its service principal, and the bundle's own state folder `.bundle/quoin` in the operator's workspace home | `databricks bundle destroy --var name="$NAME" --var source="$SRC"` |
 | The schema and volume that carry files to the database jobs, named after `$NAME` | `databricks volumes delete <catalog>.<schema>.<volume>`, then `databricks schemas delete <catalog>.<schema>` |
+| The workspace folder of the database steps' script, `$NAME-steps` | `databricks workspace delete "/Workspace/Users/<you>/$NAME-steps" --recursive` |
 | The runs of the database jobs | `databricks jobs delete-run <run id>` for each |
 | The secret scope, with two generated values | `databricks secrets delete-scope "$NAME"` |
 | The App's source folder in the operator's workspace home | `databricks workspace delete "/Workspace/Users/<you>/$NAME" --recursive` |
@@ -190,8 +194,8 @@ watch. "In the pin" means that the batten release in `pyproject.toml` has it.
 
 | What Quoin needs | State | Needed by |
 |---|---|---|
-| `umf-core`, `umf-access`, `umf-codegen` 0.10.21 | On PyPI; in the pin | QA |
-| `umf-migration-runtime` 0.10.21 | Attached to UMF's GitHub release `umf-v0.10.21`, not on PyPI. The operator downloads it | QA |
+| `umf-core`, `umf-access`, `umf-codegen` 0.10.24 | On PyPI; in the pin | QA |
+| `umf-migration-runtime` 0.10.24 | Attached to UMF's GitHub release `umf-v0.10.24` (`umf-v0.10.21` is gone), not on PyPI. The operator downloads it. **Batten's start check refuses it** where `tables-migrate` runs ([step 5](runbook.md#5-install-the-tables)) | QA |
 | Shared roles: roles own the tables, and a person is known by a signed identity | Paused by the owner on 2026-12-18 (batten SD-022). Nothing waits for it: batten row 12 adds people one at a time | Nothing now |
 | `novirhiza-tether` 0.4.2 | On PyPI; in the pin | QA |
 | Tether accepts a tool call whose arguments are an empty string | Since Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
