@@ -332,9 +332,10 @@ journal without duplicate text (plan B.2, M3, M5, M6).
   batten CONTRACT-035 before invoke, and the `related` row rule as backstop (ADR-006). Tool
   results pass Tether's `ResultGuard` with Quoin's injection-scan rules. Plug-ins ship as
   reviewed releases; nothing is admitted at run time.
-- **Audit (OR-6).** Every model and tool call yields a frame or span with Quoin attributes
-  declared into BFR-04 slots; the OTel trace joined by `traceparent` is the record
-  (ADR-010). Audit carries no document text.
+- **Audit (OR-6).** Every model and tool call yields a frame with Quoin attributes; the
+  record is the batten host's append-only table, written in the same call, and a failed
+  start row refuses the call (ADR-010). The gateway's records join it by session id when
+  needed; an exported trace is a copy. Audit carries no document text.
 - **Data (OR-5).** Fabricated fixtures only. Domain state is UMF records; turn coordination is
   Tether's store (ADR-008). Engagement close, retention and hold are Quoin's.
 - **Whose identity a call uses.** In production, an interactive operation calls models, governed
@@ -371,7 +372,7 @@ journal without duplicate text (plan B.2, M3, M5, M6).
 | ADR-007 retire praxis plug-in platform | Proposed | One platform per concern | Stage 4 |
 | ADR-008 UMF records and Tether journal | Proposed | One migration path, row rules cover state | message ownership question |
 | ADR-009 personas | Proposed | Kinds are organization content | role-narrowing request |
-| ADR-010 audit semantics | Proposed | Joined trace is the record | OTLP sink |
+| ADR-010 audit semantics | Proposed (amended 2026-12-25) | The host's table is the record | retention and readers before real client records |
 | ADR-011 scheduled work | Accepted | Platform scheduler; no job acts as a person | BFR-03 deferred |
 
 ## Risks

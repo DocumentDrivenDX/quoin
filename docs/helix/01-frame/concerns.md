@@ -32,7 +32,7 @@ fillers below record their source here.
 | verification | shipped-default | all | Buildable product with runtime boundaries (host, model, database, browser). | Evidence at the justified layer; changed runtime boundaries need real-path proof on the local host; live-model checks are manual and recorded. |
 | modularity-and-encapsulation | shipped-default (baseline) | all | Handwritten source; the ADR-003 ownership boundary must be enforceable. | Depend on batten and Tether public surfaces only; import allowlists; no private batten or Tether imports; boundary map in the architecture. |
 | code-shape-ceilings | shipped-default | all | Greenfield source. | Strict default ceilings; ceilings only go down; no source exceptions without the exception contract. |
-| o11y-otel | shipped-default; operator-override (OR-6) | all | Running service with agent runs and GenAI operations; the joined trace is the audit record (ADR-010). | Service signals, agent run diagnostics and GenAI operation spans; `traceparent` to gateway and tool servers; audit attributes declared into batten audit slots (BFR-04); no content in spans. |
+| o11y-otel | shipped-default; operator-override (OR-6) | all | Running service with agent runs and GenAI operations; the host's audit table is the audit record, and traces are telemetry (ADR-010). | Service signals, agent run diagnostics and GenAI operation spans; `traceparent` to gateway and tool servers; audit attributes declared into batten audit slots (BFR-04); no content in spans. |
 | a11y-wcag-aa | shipped-default | ui | Interactive web UI for analysts and operators. | WCAG 2.1 AA on core flows; axe in Playwright runs; keyboard paths for approvals and the session list. |
 | e2e-playwright | shipped-default (slots.yml); slot `e2e-framework` | ui | UI web app; prototype M6 and M8 acceptance are Playwright flows. | At least one core flow (streamed turn) runs green against the running app on the local host. |
 | relational-data-modeling | shipped-default | data | PostgreSQL 18 locally, Lakebase in production; UMF records. | Keys and relationships declared in UMF; materialized access table for exclusions; migrations reviewed; no raw-SQL state outside the declared interim. |
@@ -56,7 +56,7 @@ servers and exposes none.
 | Concern | Practice | Override | Authority |
 |---------|----------|----------|-----------|
 | modularity-and-encapsulation | Project owns its mechanism | Agent loop, journal and approvals are Tether's; host mechanism is batten's; Quoin may not reimplement them | ADR-002, ADR-003 |
-| o11y-otel | Audit store separate from telemetry | The joined OpenTelemetry trace is the audit record; Quoin declares audit attributes, batten exports | ADR-010 |
+| o11y-otel | Audit store separate from telemetry | Kept: the batten host's append-only table is the audit record; Quoin declares audit attributes; an exported trace is a copy for analysis | ADR-010 |
 | testing | Live integration tests | No live model in CI; deterministic doubles and cassettes only; `needs_model` cases run manually | PRD FR-31, FR-91 |
 
 ## Area Labels

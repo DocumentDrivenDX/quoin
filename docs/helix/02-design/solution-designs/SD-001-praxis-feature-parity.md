@@ -301,7 +301,7 @@ means after Stage 4, or when the workflow is scheduled.
 | CAP | Capability | Quoin FEAT | Owner | Depends on | Direction | Parity stage | Notes |
 |---|---|---|---|---|---|---|---|
 | CAP-066 | Audit record: one entry per step and per gate decision, as OpenTelemetry spans | FEAT-004 | Quoin | batten feature request BFR-04 app attributes and denial capture | keep | prototype M3 | Which events and attributes are Quoin's (Quoin ADR-010); the slots are batten's. |
-| CAP-067 | Trace export joined with the model gateway collector by `traceparent` | FEAT-004 | batten | batten feature request BFR-04 OTLP and propagation | →B | Stage 3 |  |
+| CAP-067 | Trace export joined with the model gateway collector by `traceparent` | FEAT-004 | batten | batten feature request BFR-04 OTLP and propagation | →B | Stage 3 | A copy for analysis; the record is the host's table (Quoin ADR-010). |
 | CAP-068 | Browser spans reach the collector through the app | FEAT-004 | batten | batten feature request BFR-04 browser relay | →B | Stage 3 |  |
 | CAP-069 | Audit spans name the client through the engagement | FEAT-004 | Quoin | batten feature request BFR-04 | keep | prototype M3 |  |
 | CAP-070 | Session record the owner reads: model and tool calls with time, tokens, cost and the gateway row | FEAT-004 | Quoin | Tether CONTRACT-003 (journal); batten feature request BFR-04 | keep | Stage 3 |  |
