@@ -270,3 +270,11 @@ def test_approving_is_exactly_the_subcommands_that_require_as_at_the_pin() -> No
     if "approve-release" not in {c for c in required_as()}:
         pytest.skip("the installed batten is older than the pin (approve-release)")
     assert required_as() == {item[0] for item in step.APPROVING}
+
+
+def test_the_output_keeps_the_first_line_of_a_full_release_approval():
+    # 21 request lines of about 330 characters, then a summary: the first line names a refusal.
+    lines = ["refused-first " + "x" * 320] + ["request " + "y" * 320] * 20 + ["summary"]
+    output = "\n".join(lines)
+    assert len(output) > 6000
+    assert step.kept(output).startswith("refused-first")

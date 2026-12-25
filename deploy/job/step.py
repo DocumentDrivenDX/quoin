@@ -194,6 +194,15 @@ def secrets_for(client: Any, settings: dict[str, Any]) -> dict[str, str]:
     return extra
 
 
+# Batten's release approval prints a line for each of ~20 requests (~330 characters each) and
+# the first line is the one that names a refusal, so keep far more than a screen.
+OUTPUT_KEPT = 100_000
+
+
+def kept(output: str) -> str:
+    return output[-OUTPUT_KEPT:]
+
+
 def main() -> None:
     machine = platform.machine()
     print("machine", machine, flush=True)
@@ -234,7 +243,7 @@ def main() -> None:
     output = done.stdout + "\n" + done.stderr
     for value in hidden:
         output = output.replace(value, "<hidden>")
-    print(output[-6000:])
+    print(kept(output))
     print("exit", done.returncode)
     if done.returncode == 0 and password:
         client.secrets.put_secret(
