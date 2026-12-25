@@ -20,8 +20,9 @@ was written from the code and the [first-deployment runbook](runbook.md); sectio
 read from batten's code and run on the local host against batten's permission ledger, with a clock moved forward;
 it was not run on the workspace. With one person, every check that needs a
 second person is **not run on the workspace**: the owner has said "Skip the two-person checks for now" for the
-deployment itself. The same checks were **run on the local host** with two fabricated people (the refused document,
-a document that is read, an unknown document), with a stand-in token verifier and made-up groups. Each step carries
+deployment itself. The document checks were **run on the local host** with two fabricated people (the refused document,
+a document that is read, an unknown document), with a stand-in token verifier and made-up groups; the check that
+one person cannot see the other's sessions was **not run** anywhere. Each step carries
 one of these marks:
 
 - **[run on the dev workspace, 2026-12-25]**: done on the development workspace, as the line says. Where the line says
@@ -173,9 +174,10 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
     release is done when the smoke test ends with status 0. Its agent turn is one model question, which the
     workspace's daily budget shares with everyone. With one person's token it gave 9 passed and 2 not run after each
     update **[run on the dev workspace, 2026-12-25]**. The two-person checks (the refused document and the other person's
-    sessions) are **not run on the workspace**, as the owner said to skip them for now; they were **[run on the local
-    host]** with two fabricated people, identical after the code-only update, after each workflow added, after the
-    nullable column and after the physical restore. After the code-only update the
+    sessions) are **not run on the workspace**, as the owner said to skip them for now. The refused-document check
+    was **[run on the local host]** with two fabricated people, identical after the code-only update, after each
+    workflow added, after the nullable column and after the physical restore; the other person's sessions check
+    was **not run** anywhere. After the code-only update the
     records, the audit rows and the permission events were all still there, and one engagement-qa question was
     answered on the hosted path **[run on the dev workspace, 2026-12-25]**.
 12. If it fails, go back: [Rollback](runbook.md#rollback-and-recovery) says deploy the previous release's `$SRC` when
@@ -322,8 +324,9 @@ then, and still after, the order is the protection: stop the App first, and run 
    not the proof: see the smoke test below.
 2. The new head is the one the command printed and is recorded.
 3. The **smoke test** passes (not readiness alone; with one person it gave 9 passed and 2 not run).
-   The two-person checks: **[run on the local host]** with two fabricated people (stand-in token verifier, made-up
-   groups), and **not run on the workspace** (skipped for now at the owner's word). Each of them still reads what
+   The refused-document check: **[run on the local host]** with two fabricated people (stand-in token verifier,
+   made-up groups), and **not run on the workspace** (skipped for now at the owner's word). The other person's
+   sessions check was **not run** anywhere. Each of them still reads what
    they read before and the second is still refused the document they were refused. A person's rows that vanished means stop **[read]**: smoke test.
 4. Row counts of the tables that held data are not smaller than before:
 

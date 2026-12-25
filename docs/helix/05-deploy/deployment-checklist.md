@@ -79,8 +79,9 @@ workspace.
 
 **Skipped for now.** The owner has said "Skip the two-person checks for now": the first deployment is done and
 checked with one person, and nothing in it waits for a second sign-in. The two checks that need a second person
-(the refused document and the other person's sessions) are not run on the workspace. They were run on the local
-host with two fabricated people, a stand-in token verifier and made-up groups. What follows is what to do when the
+(the refused document and the other person's sessions) are not run on the workspace. The refused-document check
+was run on the local host with two fabricated people, a stand-in token verifier and made-up groups; the other
+person's sessions check has not been run anywhere. What follows is what to do when the
 owner lifts that.
 
 The second person, named by the owner, signs in themselves, at a time the owner arranges. The operator

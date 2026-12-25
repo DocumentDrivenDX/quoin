@@ -737,8 +737,9 @@ shared person role".
 ### B. Check it with two people
 
 **Skipped for now:** the owner has said "Skip the two-person checks for now", so a first deployment does not wait
-for this section. The same checks were run on the local host with two fabricated people (stand-in token verifier,
-made-up groups); on a workspace they are not run.
+for this section. The refused-document check was run on the local host with two fabricated people (stand-in token
+verifier, made-up groups); on a workspace it is not run, and the other person's sessions check has not been run
+anywhere.
 
 Each test person opens the App once in a browser and consents. Then:
 
