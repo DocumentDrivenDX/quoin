@@ -1,0 +1,210 @@
+"""Argument handling and dry-run output of `scripts/person.py` and `scripts/check_ready.py`.
+
+Nothing here calls a workspace: a runner that records commands stands in for the shell.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import subprocess
+from pathlib import Path
+from typing import cast
+
+import check_ready
+import person
+import pytest
+from smoke_workspace import Answer, App
+
+ROSTER = {
+    "identityBindings": [
+        {"principal": "user:robin@example.org", "subject": "1001@1234", "key": "robin"},
+        {"principal": "user:sam@example.org", "subject": "1002@1234", "key": "sam"},
+    ],
+    "roles": [
+        {"role": "member", "principals": ["user:robin@example.org", "user:sam@example.org"]},
+        {"role": "loader", "principals": ["user:robin@example.org"]},
+    ],
+}
+SECRET = "s3cret-value-123"
+SHA = "a" * 64
+ADD = [
+    "add", "--email", "KIM@example.org", "--user-id", "1003", "--group", "quoin_analyst",
+    "--app-role", "0000", "--volume", "/Volumes/c/s/v", "--steps-path", "/Workspace/x/step.py",
+]
+
+
+@pytest.fixture
+def env(tmp_path: Path) -> dict[str, str]:
+    (tmp_path / "rel").mkdir()
+    (tmp_path / "src").mkdir()
+    (tmp_path / "rel/identities.json").write_text(json.dumps(ROSTER))
+    (tmp_path / "src/app.yaml").write_text(
+        'env:\n  - {name: BATTEN_ENVIRONMENT_SHA256, value: "fill in"}\n'
+    )
+    return {
+        "NAME": "quoin-test-1", "SRC": str(tmp_path / "src"), "REL": str(tmp_path / "rel"),
+        "BATTEN": str(tmp_path / "batten"), "QUOIN_MODEL_ENDPOINT": "an-endpoint",
+        "WORKSPACE_PATH": "/Workspace/x/quoin", "DATABRICKS_TOKEN": SECRET,
+    }
+
+
+def run(argv: list[str], env: dict[str, str], runner=None) -> tuple[int, str]:
+    out = io.StringIO()
+    try:
+        who, dry, first = person.settings(argv, env)
+    except person.Usage as error:
+        return 2, str(error)
+    code = person.execute(who, dry, first, out, env, runner or person._run)
+    return code, out.getvalue()
+
+
+def test_dry_run_prints_every_command_and_changes_nothing(env: dict[str, str]) -> None:
+    def forbidden(argv: object) -> None:
+        raise AssertionError(f"a dry run ran {argv}")
+
+    before = {p: p.read_bytes() for p in Path(env["REL"]).parent.rglob("*") if p.is_file()}
+    code, text = run([*ADD, "--dry-run"], env, forbidden)
+    assert code == 0
+    assert before == {p: p.read_bytes() for p in Path(env["REL"]).parent.rglob("*") if p.is_file()}
+    for wanted in (
+        "$ databricks serving-endpoints get an-endpoint",
+        "CAN_QUERY", "add user:kim@example.org as 1003@1234 with roles member",
+        "prepare_databricks_app.py", "BATTEN_ENVIRONMENT_SHA256 becomes",
+        "databricks jobs submit", "databricks apps deploy quoin-test-1",
+        "--add-person", "--user-id", "1003", "--group", "quoin_analyst", "nothing was run",
+    ):
+        assert wanted in text, wanted
+    assert SECRET not in text
+
+
+def test_remove_has_fewer_steps_and_needs_less(env: dict[str, str]) -> None:
+    code, text = run(["remove", "--email", "sam@example.org", "--dry-run"], env)
+    assert code == 0
+    assert "remove user:sam@example.org (roles held: member)" in text
+    assert "--add-person" not in text and "serving-endpoints" not in text
+    assert "[4/5]" in text
+
+
+@pytest.mark.parametrize(
+    "argv, complaint",
+    [
+        (ADD[:3], "--user-id"),
+        (["add", "--email", "not-an-address", *ADD[3:]], "--email is not an address"),
+        ([*ADD[:4], "x", *ADD[5:]], "--user-id is not a number"),
+        ([*ADD, "--group", "a b"], "--group holds a character"),
+        ([*ADD, "--digest", "xyz"], "--digest is not a SHA-256"),
+        ([*ADD, "--from-step", "0"], "--from-step starts at 1"),
+        ([*ADD[:-2], "--steps-path", "relative/step.py"], "--steps-path must be an absolute path"),
+    ],
+)
+def test_arguments_are_refused_before_anything_runs(
+    env: dict[str, str], argv: list[str], complaint: str
+) -> None:
+    code, text = run(argv, env)
+    assert code == 2 and complaint in text
+
+
+def test_missing_environment_and_arguments_are_all_named(env: dict[str, str]) -> None:
+    code, text = run(ADD[:5] + ["--dry-run"], {})
+    assert code == 2
+    for name in ("NAME", "SRC", "REL", "BATTEN", "QUOIN_MODEL_ENDPOINT", "--app-role", "--volume", "--workspace-path"):
+        assert name in text
+
+
+def test_first_failure_stops_and_says_where_to_continue(env: dict[str, str]) -> None:
+    seen: list[list[str]] = []
+
+    def runner(argv):
+        seen.append(list(argv))
+        if argv[1] == "serving-endpoints":
+            return subprocess.CompletedProcess(argv, 0, '{"id": "e1"}', "")
+        if "permissions" in argv:
+            return subprocess.CompletedProcess(argv, 1, "", f"denied {SECRET}")
+        raise AssertionError(f"ran past the failure: {argv}")
+
+    code, text = run(ADD, env, runner)
+    assert code == 1
+    assert "FAILED at step 1" in text and "--from-step 1" in text
+    assert len(seen) == 2
+    assert SECRET not in text and "denied ***" in text
+    assert json.loads((Path(env["REL"]) / "identities.json").read_text()) == ROSTER
+
+
+def test_a_real_run_edits_the_roster_and_the_digest(env: dict[str, str]) -> None:
+    def runner(argv):
+        if argv[1] == "serving-endpoints":
+            return subprocess.CompletedProcess(argv, 0, '{"id": "e1"}', "")
+        if "prepare_databricks_app.py" in argv[1]:
+            return subprocess.CompletedProcess(argv, 0, f"environment SHA-256: {SHA}\nother {'b' * 64}\n", "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    code, text = run([*ADD, "--role", "member", "--role", "loader"], env, runner)
+    assert code == 0 and text.rstrip().endswith("done")
+    roster = json.loads((Path(env["REL"]) / "identities.json").read_text())
+    assert roster["identityBindings"][-1] == {"principal": "user:kim@example.org", "subject": "1003@1234", "key": "kim"}
+    assert [r["principals"][-1] for r in roster["roles"]] == ["user:kim@example.org"] * 2
+    assert f'value: "{SHA}"' in (Path(env["SRC"]) / "app.yaml").read_text()
+
+
+@pytest.mark.parametrize(
+    "roster_change, argv_change, complaint",
+    [
+        (lambda r: None, ["--role", "nonesuch"], "no role nonesuch"),
+        (lambda r: r["identityBindings"].append({"principal": "user:other@example.org", "subject": "1003@1234", "key": "o"}), [], "already bound"),
+    ],
+)
+def test_the_roster_refuses_what_it_cannot_hold(
+    env: dict[str, str], roster_change, argv_change: list[str], complaint: str
+) -> None:
+    roster = json.loads(json.dumps(ROSTER))
+    roster_change(roster)
+    path = Path(env["REL"]) / "identities.json"
+    path.write_text(json.dumps(roster))
+    code, text = run([*ADD, *argv_change], env, lambda argv: subprocess.CompletedProcess(argv, 0, '{"id": "e"}', ""))
+    assert code == 1 and complaint in text
+    assert json.loads(path.read_text()) == roster
+
+
+def test_removing_someone_not_there_fails(env: dict[str, str]) -> None:
+    code, text = run(["remove", "--email", "nobody@example.org"], env, lambda argv: pytest.fail("ran"))
+    assert code == 1 and "is not in the roster" in text
+
+
+def ready_app(answer: Answer | None) -> object:
+    class Fake:
+        def ask(self, method: str, path: str, body: object = None) -> Answer:
+            assert (method, path) == ("GET", "readiness")
+            if answer is None:
+                raise check_ready.Failed("no answer: URLError")
+            return answer
+
+    return Fake()
+
+
+READY = {"ready": True, "host": "running", "audit": "ready", "agent_store": "open", "identity": "token"}
+
+
+@pytest.mark.parametrize(
+    "answer, good",
+    [
+        (Answer(200, READY), True),
+        (Answer(503, {**READY, "ready": False, "audit": "down"}), False),
+        (Answer(200, {**READY, "identity": "none"}), False),
+        (Answer(302, None), False),
+        (None, False),
+    ],
+)
+def test_the_readiness_line(answer: Answer | None, good: bool) -> None:
+    ok, line = check_ready.check(cast(App, ready_app(answer)))
+    assert ok is good and line.startswith("ready" if good else "NOT READY")
+
+
+def test_the_readiness_check_asks_for_a_token_and_never_prints_it(capsys: pytest.CaptureFixture[str]) -> None:
+    assert check_ready.main(["https://app.example"], {}) == 2
+    assert check_ready.main(["http://app.example"], {"QUOIN_TOKEN": SECRET}) == 2
+    assert check_ready.token({}, "p", lambda name: f"from-{name}") == "from-p"
+    assert check_ready.token({"DATABRICKS_CONFIG_PROFILE": "q"}, None, lambda name: name) == "q"
+    assert check_ready.token({"QUOIN_TOKEN": "t", "DATABRICKS_CONFIG_PROFILE": "q"}, None, lambda n: n) == "t"
+    seen = capsys.readouterr()
+    assert SECRET not in seen.out + seen.err
