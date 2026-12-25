@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlsplit
 
 from batten.network.egress import RawResponse
+from batten.network.egress.address import PUBLIC_ONLY
 
 from .public_web import HOST
 
@@ -98,7 +99,10 @@ def _words(text: str) -> set[str]:
 
 
 class RecordedWeb:
-    """`batten.network.egress.Transport`, which keeps what it was sent."""
+    """`batten.network.egress.Transport`, which keeps what it was sent. It reaches no network,
+    so it says it applies the public-address policy that batten's Databricks host demands."""
+
+    address_policy = PUBLIC_ONLY
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []  # host and target
