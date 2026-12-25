@@ -27,7 +27,7 @@ which research provider and mail channel, and whether a scheduled run may ask if
 Nothing below depends on them.
 
 Every command uses the variables of the [first deployment](runbook.md#first-deployment): `NAME`, `SRC`, `REL`,
-`BATTEN`, `DATABRICKS_CONFIG_PROFILE`. Keep one dated copy of each release's `$SRC` and `$REL` outside the Git
+`BATTEN`, `BATTEN_COMMIT`, `DATABRICKS_CONFIG_PROFILE`. Keep one dated copy of each release's `$SRC` and `$REL` outside the Git
 checkout (`~/quoin-releases/<date>-<commit>/`): going back to a release needs its own folder, with its own
 digest. Nothing about a real workspace is written in this repository; keep addresses, ids and tokens in the
 operator's own notes.
@@ -36,7 +36,7 @@ operator's own notes.
 
 | Role | Who | Must be able to | Must not |
 |---|---|---|---|
-| Operator | One named person | Run `databricks` against the workspace; `CAN MANAGE` on the App **[unverified]**; deploy ([step 6](runbook.md#6-deploy-the-app-waits)); submit the database jobs as the provisioning identity ([steps 4 and 5](runbook.md#4-provision-the-stores)); create the Lakebase branch of [section 3](#3-upgrading-the-tables) **[unverified]**; hold the release folders | Approve a request of a release they wrote |
+| Operator | One named person | Run `databricks` against the workspace; `CAN MANAGE` on the App **[unverified]**; deploy ([step 6](runbook.md#6-deploy-the-app)); submit the database jobs as the provisioning identity ([steps 4 and 5](runbook.md#4-provision-the-stores)); create the Lakebase branch of [section 3](#3-upgrading-the-tables) **[unverified]**; hold the release folders | Approve a request of a release they wrote |
 | Approver | One named person who is **not** an author of the release | Run `permissions list`, `approve` and `revoke` ([step 7](runbook.md#7-approve-the-permissions)): a database role that step 4 gave a `--login` **[read]**: runbook step 4, and the ledger key, which is `READ` on the secret scope **[unverified]** | Be listed in `BATTEN_MANIFEST_AUTHORS` |
 | Second approver | Another person, also not an author | The same as the approver | |
 | On call | One named person; no rotation | Read the App's log (`databricks apps logs`), restart the App, and reach the operator | |
@@ -131,8 +131,10 @@ version, and the owner's word that this release is the one to deploy. Everything
 
 1. Move every `==` pin of batten together in `pyproject.toml` and `uv.lock`, and in the constraints the
    preparation uses. Never one alone **[read]**: AGENTS.md. This is a change to the repository with its own review.
-2. Rebuild batten's four wheels, or download them when the release has them on PyPI. They change, so
-   `operator-requirements.txt` changes too.
+2. Name the new batten commit in `BATTEN_COMMIT` and check it out in `$BATTEN` (the variables of the runbook's first
+   deployment), then rebuild batten's four wheels from it as runbook step 2 does; from a release on PyPI, download them
+   instead. They change, so `operator-requirements.txt` changes too. Never build them from any other commit than the
+   one named, and write the commit in the release folder's notes.
 3. Rebuild **both** venvs of runbook step 3 (preparation and operator), and copy the new `operator-requirements.txt`,
    `wheels/` and the runtime wheel to the step's volume again (runbook, "Running a database step inside the
    workspace"). The step job installs exactly the operator file.
@@ -282,22 +284,20 @@ endpoint's permissions, `--role loader` or `--role access_admin` (repeat; the de
 | 7 | Sync, compare with `$SRC`, deploy, print the log | the operator | as [2.1](#21-only-quoin-changed) |
 | 8 | Print what is left by hand | | |
 
-**The step script.** Step 6 needs the workspace file of [Running a database step inside the workspace](runbook.md#running-a-database-step-inside-the-workspace).
-**It is not in this repository**; build it from the runbook's text and the contract below. `person.py` writes the settings file
-(`add-person.json`, on the volume) and submits the job with its path as the only parameter. The dry run prints both.
-The file holds no secret.
+**The step script and its settings.** Step 6 runs `deploy/job/step.py`, set up as in
+[Running a database step inside the workspace](runbook.md#running-a-database-step-inside-the-workspace). Its settings
+are the one form of Quoin's in-workspace steps, documented key by key in the runbook's
+[The settings of a step](runbook.md#the-settings-of-a-step). `person.py` writes that form and no other
+(`add-person.json`, in the volume's folder) and submits the job with its path as the only parameter; the dry run prints
+both. It takes `endpoint`, `host` and, when set, `database` from `settings` of `$REL/data-binding.json`, which is the
+per-person binding, and writes `args` for `tables-migrate --add-person`, with `BATTEN_ENVIRONMENT_SHA256` and
+`BATTEN_POSTGRES_RESOURCE` in `env`. The step script's default credential variable
+(`BATTEN_PROVISION_DATABASE_URL`) is the one this step uses. The volume's folder must hold what the runbook lists,
+and `person.py` refreshes only `deployment/` in it. The file holds no secret.
 
-| Key | Holds | The script does |
-|---|---|---|
-| `files` | Names in the volume's folder: `operator-requirements.txt`, `wheels` (the five wheels), `runtime` (the folder with the `umf_migration_runtime` wheel), `quoin.bab`, `deployment` | Copy each to local disk, keeping the names; make the venv and install `operator-requirements.txt` from the folder that holds `wheels/`, with `--find-links` on the folder that holds `runtime/` |
-| `lakebase_endpoint` | The Lakebase endpoint of `data-binding.json`, the value of `ENDPOINT_NAME` | Ask `POST /api/2.0/postgres/credentials` with `{"endpoint": <it>}` and build the operator's own connection string, ending `?sslmode=verify-full&sslrootcert=system` |
-| `connection` | `provision` or `own` | `provision`: put the string in `BATTEN_PROVISION_DATABASE_URL` (the steps that provision and install, including `--add-person`), and do not set `BATTEN_PROVISION_USER`. `own`: put it in `BATTEN_DATABASE_URL` (the `permissions` commands). `person.py` writes `provision` **[unverified]** for `--add-person` |
-| `env` | Names and values for the child process: `BATTEN_ENVIRONMENT_SHA256`, `BATTEN_POSTGRES_RESOURCE` | Set them in the child's environment, with the connection variable above |
-| `args` | The arguments after `python -P -m batten.hosting.databricks` | Run `/tmp/v/bin/python -P -m batten.hosting.databricks <args>` in the folder that holds the copied files, print its output, never the connection string, and exit with its status |
-
-Which variable `--add-person` reads is **[unverified]**: the runbook gives `BATTEN_PROVISION_DATABASE_URL` for steps 4 and 5 only. The runbook's list
-of what to copy to the volume does not name the `runtime` folder; it is the folder this page and `person.py` mean by it. The step also
-gets the ledger key only for `own` connections, and `person.py` needs none.
+Step 6 submits the job with `--no-wait`, and the script then **pauses on purpose** and exits 0: the first attempt may land on
+the wrong architecture and be repeated, so the operator reads the last task's output (`databricks jobs get-run-output`),
+and when `tables-migrate` printed `added`, continues with `--from-step 7`.
 
 After a failure the script stops, prints which steps are done, and says which `--from-step` to use. Steps 2 and 4
 can be repeated; the script then skips a roster entry that is already there. Do not repeat step 6 without reading the log of

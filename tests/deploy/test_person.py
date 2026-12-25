@@ -5,6 +5,7 @@ Nothing here calls a workspace: a runner that records commands stands in for the
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import json
 import subprocess
@@ -28,6 +29,12 @@ ROSTER = {
         },
         {"role": "loader", "principals": ["user:robin@example.org"]},
     ],
+}
+BINDING = {
+    "settings": {
+        "endpoint": "projects/x/branches/production/endpoints/primary",
+        "host": "ep.example.invalid",
+    }
 }
 SECRET = "s3cret-value-123"
 SHA = "a" * 64
@@ -53,6 +60,7 @@ def env(tmp_path: Path) -> dict[str, str]:
     (tmp_path / "rel").mkdir()
     (tmp_path / "src").mkdir()
     (tmp_path / "rel/identities.json").write_text(json.dumps(ROSTER))
+    (tmp_path / "rel/data-binding.json").write_text(json.dumps(BINDING))
     (tmp_path / "src/app.yaml").write_text(
         'env:\n  - {name: BATTEN_ENVIRONMENT_SHA256, value: "fill in"}\n'
     )
@@ -63,7 +71,6 @@ def env(tmp_path: Path) -> dict[str, str]:
         "BATTEN": str(tmp_path / "batten"),
         "QUOIN_MODEL_ENDPOINT": "an-endpoint",
         "WORKSPACE_PATH": "/Workspace/x/quoin",
-        "ENDPOINT_NAME": "a-lakebase-endpoint",
         "DATABRICKS_TOKEN": SECRET,
     }
 
@@ -148,7 +155,6 @@ def test_missing_environment_and_arguments_are_all_named(env: dict[str, str]) ->
         "REL",
         "BATTEN",
         "QUOIN_MODEL_ENDPOINT",
-        "--lakebase-endpoint",
         "--app-role",
         "--volume",
         "--workspace-path",
@@ -186,7 +192,7 @@ def test_a_real_run_edits_the_roster_and_the_digest(env: dict[str, str]) -> None
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     code, text = run([*ADD, "--role", "member", "--role", "loader"], env, runner)
-    assert code == 0 and text.rstrip().endswith("done")
+    assert code == 0 and "PAUSED after step 6" in text and "--from-step 7" in text
     roster = json.loads((Path(env["REL"]) / "identities.json").read_text())
     assert roster["identityBindings"][-1] == {
         "principal": "user:kim@example.org",
@@ -328,3 +334,63 @@ def test_the_default_key_is_checked_against_the_roster(env: dict[str, str]) -> N
     assert (
         code == 1
     )  # it goes on to the preparation, which finds no digest in this fake's output
+
+
+def test_the_settings_file_is_the_form_the_step_script_reads(
+    env: dict[str, str],
+) -> None:
+    """Checked with the step script's own code, not a copy of its keys."""
+    source = Path(__file__).resolve().parents[2] / "deploy/job/step.py"
+    spec = importlib.util.spec_from_file_location("job_step", source)
+    assert spec is not None and spec.loader is not None
+    step = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(step)
+    written: list[dict] = []
+
+    def runner(argv):
+        if argv[1] == "serving-endpoints":
+            return subprocess.CompletedProcess(argv, 0, '{"id": "e1"}', "")
+        if "prepare_databricks_app.py" in argv[1]:
+            return subprocess.CompletedProcess(
+                argv, 0, f"environment SHA-256: {SHA}\n", ""
+            )
+        if argv[:3] == ["databricks", "fs", "cp"] and argv[-1].endswith(
+            "/add-person.json"
+        ):
+            written.append(json.loads(Path(argv[-2]).read_text()))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    code, _ = run(ADD, env, runner)
+    assert code == 0 and len(written) == 1
+    found = written[0]
+    step.refuse_unusable(found)  # no key it does not read, no reserved name in env
+    assert {"volume", "endpoint", "host"} <= set(found) and ("args" in found) != (
+        "script" in found
+    )
+    assert found["volume"] == "/Volumes/c/s/v"
+    environment = step.child_environment(found, step.connection(found, "me", "t"), {})
+    assert environment["BATTEN_PROVISION_DATABASE_URL"].startswith("postgresql://me:t")
+    assert environment["BATTEN_ENVIRONMENT_SHA256"] == SHA
+    assert found["args"][-6:] == [
+        "--add-person",
+        "kim@example.org",
+        "--user-id",
+        "1003",
+        "--group",
+        "harbor_team",
+    ]
+
+
+def test_a_binding_without_an_endpoint_stops_the_run(env: dict[str, str]) -> None:
+    (Path(env["REL"]) / "data-binding.json").write_text("{}")
+
+    def runner(argv):
+        out = (
+            f"environment SHA-256: {SHA}"
+            if "prepare_databricks_app.py" in argv[1]
+            else '{"id": "e"}'
+        )
+        return subprocess.CompletedProcess(argv, 0, out, "")
+
+    code, text = run(ADD, env, runner)
+    assert code == 1 and "no settings.endpoint" in text

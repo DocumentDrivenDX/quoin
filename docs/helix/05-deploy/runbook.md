@@ -513,11 +513,29 @@ Run the steps of [First deployment](#first-deployment) as written, except as lis
 As the provisioning identity, in a job, in the operator venv ([how](#running-a-database-step-inside-the-workspace)). The job does the whole of this and
 prints none of it.
 
-0. **Before anything else, check that `pg_stat_statements` is not installed**, in a job with the script
-   `extension_check.py` (the same settings as the login job, without `host_login`). It exits with an error if the
-   extension is there. Then **stop**: do not run the login job and do not rotate anything, because the statement that
-   sets a password would be kept in the extension's tables, in plain text. Take it to the owner. `login.py` makes the
-   same check first and sets no password if it finds the extension, but the check before is the one to run.
+0. **Before anything else, check whether Lakebase records statements.** Verified on a throwaway Lakebase project
+   (PostgreSQL 18.7) on 2026-12-25:
+
+   - Lakebase preloads `pg_stat_statements`, and it records `ALTER ROLE ... PASSWORD` **with the password readable**
+     whether or not the extension has been created in the database. So looking for the extension in `pg_extension`
+     finds nothing while the statement is being recorded: that test is wrong and is not used.
+   - No role an operator has can turn the tracking off, not even with `SET LOCAL`. The project owner can remove the
+     record only by creating the extension and calling `pg_stat_statements_reset()`, which wipes every statistic of
+     the project.
+   - The server log does not get the statement (`log_statement` is `none`). Where `pgaudit.log` is not `none`
+     (documented for workspaces with the compliance profile) the text goes to an audit table for good.
+
+   The check is `extension_check.py` (the same settings as the login job, without `host_login`): it counts
+   `pg_settings` rows named `pg_stat_statements.%`, which any role can read, and exits with an error when the module
+   is loaded. `login.py` makes the same test first, and sets no password when it finds the module loaded; and it
+   refuses **in every case** when `pgaudit.log` is anything but `none`: nothing acknowledges that.
+
+   **A lasting installation stops here until the owner has decided** (a stored password, or the App signing in as
+   itself). The check is not a protection: the statement is recorded anyway on Lakebase today, and the refusal only
+   keeps the job from making a password that would be readable. The one exception is a **throwaway installation whose
+   database project is deleted at the end of the run**: its settings file may carry, in `env`,
+   `"QUOIN_THROWAWAY_INSTALLATION": "database-project-deleted-at-the-end"`, which is the only value accepted. Never
+   set it for a deployment that stays up.
 1. Create the login with nothing but `LOGIN`, and give it a long random password. `deploy/job/login.py` does
    this, and `deploy/job/step.py` (settings `"host_login": "<login>"`, `"script": "login.py"`) makes the password
    and writes the secret:
@@ -689,9 +707,9 @@ or read by the script at run time, from the keys below, and are never put in the
 | `host` | yes | The endpoint's host: the `host` of `data-binding.json`, or the one `list-endpoints` shows |
 | `port` | no | Default `5432`: the platform's, the same for every project |
 | `database` | no | Default `databricks_postgres`: the platform's default database; set it if the project's differs |
-| `args` | one of the two | The arguments of `python -P -m batten.hosting.databricks`, e.g. `["stores-migrate", "release.bab", "deployment", "--login", "<login>"]` |
-| `script` | one of the two | A Python file of the volume, run in the venv instead (`login.py`, `roles.py`) |
-| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5 |
+| `args` | exactly one of the two | The arguments of `python -P -m batten.hosting.databricks`, e.g. `["stores-migrate", "release.bab", "deployment", "--login", "<login>"]` |
+| `script` | exactly one of the two | A Python file of the volume, run in the venv instead (`login.py`, `roles.py`). Giving both, or neither, stops the script before anything runs |
+| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5. `QUOIN_THROWAWAY_INSTALLATION` with the value `database-project-deleted-at-the-end` is read by `login.py` only, for a throwaway installation (see [A](#a-the-host-login)) |
 | `credential` | no | The variable that gets the database connection string. Default `BATTEN_PROVISION_DATABASE_URL`; `BATTEN_DATABASE_URL` for step 7 |
 | `scope` | with `ledger`, `host_dsn` or `host_login` | The secret scope of the deployment |
 | `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7) |

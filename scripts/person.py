@@ -3,7 +3,7 @@
 
     NAME=... SRC=... REL=... BATTEN=... QUOIN_MODEL_ENDPOINT=... DATABRICKS_CONFIG_PROFILE=... \\
       python3 scripts/person.py add --email robin@example.org --user-id 1001 --group harbor_team \\
-        --app-role <application id> --lakebase-endpoint <endpoint> --volume /Volumes/<catalog>/<schema>/<volume>/<name> \\
+        --app-role <application id> --volume /Volumes/<catalog>/<schema>/<volume>/<name> \\
         --workspace-path /Workspace/Users/<you>/<name> --steps-path /Workspace/Users/<you>/<name>-steps/step.py \\
         --dry-run
 
@@ -40,13 +40,14 @@ DIGEST = re.compile(r"\b[0-9a-f]{64}\b")
 SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSPHRASE|KEY|CREDENTIAL", re.I)
 SECRET_VALUE = re.compile(r"\b(dapi[0-9a-f]{32}|gh[pousr]_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{20,})\b|(?i:bearer)\s+\S+")
 DIGEST_SETTING = re.compile(r"(\{name: BATTEN_ENVIRONMENT_SHA256, value: \")([^\"]*)(\"\})")
-# What the in-workspace step copies from the volume (runbook, "Running a database step inside the
-# workspace"). The folder of the volume holds these names.
-VOLUME_FILES = ["operator-requirements.txt", "wheels", "runtime", "quoin.bab", "deployment"]
 
 
 class Failed(Exception):
     """A step did not complete. The text holds codes and names only."""
+
+
+class Pause(Exception):
+    """The run stops here on purpose and carries on with --from-step. The text says why."""
 
 
 class Usage(Exception):
@@ -68,7 +69,6 @@ class Settings:
     rel: Path
     batten: Path
     endpoint: str | None
-    lakebase_endpoint: str | None
     resource: str
     volume: str | None
     workspace_path: str
@@ -94,7 +94,6 @@ def settings(argv: Sequence[str], env: Mapping[str, str]) -> tuple[Settings, boo
     parser.add_argument("--role", action="append", help="a role of identities.json; default: member. Repeat for more")
     parser.add_argument("--key", help="the binding's key; default: the part of the address before @")
     parser.add_argument("--workspace-id", help="default: the one the existing bindings share")
-    parser.add_argument("--lakebase-endpoint", default=env.get("ENDPOINT_NAME"), help="the Lakebase endpoint of data-binding.json; or ENDPOINT_NAME (add)")
     parser.add_argument("--app-role", help="the App's application id, its database role (add)")
     parser.add_argument("--volume", help="the folder of the step's volume, /Volumes/... (add)")
     parser.add_argument("--workspace-path", default=env.get("WORKSPACE_PATH"), help="the App's folder in the workspace; or WORKSPACE_PATH")
@@ -119,7 +118,6 @@ def settings(argv: Sequence[str], env: Mapping[str, str]) -> tuple[Settings, boo
     if add:
         needs |= {
             "--user-id": found.user_id, "--group": found.group, "--app-role": found.app_role,
-            "--lakebase-endpoint": found.lakebase_endpoint,
             "--volume": found.volume, "--steps-path": found.steps_path,
         }
     missing += [flag for flag, value in needs.items() if not value]
@@ -156,7 +154,6 @@ def settings(argv: Sequence[str], env: Mapping[str, str]) -> tuple[Settings, boo
             workspace_id=found.workspace_id, app_role=found.app_role, name=env["NAME"],
             src=Path(env["SRC"]), rel=Path(env["REL"]), batten=Path(env["BATTEN"]),
             endpoint=env.get("QUOIN_MODEL_ENDPOINT"),
-            lakebase_endpoint=found.lakebase_endpoint,
             resource=env.get("BATTEN_POSTGRES_RESOURCE", "postgres:quoin"),
             volume=found.volume, workspace_path=found.workspace_path, steps_path=found.steps_path,
             admin_profile=found.admin_profile, with_jobs=found.jobs, digest=found.digest,
@@ -357,13 +354,29 @@ def refresh_volume(ctx: Context) -> None:
     ctx.run(["databricks", "fs", "cp", "-r", "--overwrite", str(who.src / "deployment"), f"dbfs:{who.volume}/deployment"])
 
 
+def lakebase(ctx: Context) -> tuple[str, str, str | None]:
+    """The endpoint, host and database of the release's data-binding.json (the per-person binding),
+    which are what the step script needs to reach the database."""
+    path = ctx.config.rel / "data-binding.json"
+    if ctx.dry and not path.exists():
+        return "<endpoint of data-binding.json>", "<host of data-binding.json>", None
+    try:
+        found = json.loads(path.read_text())["settings"]
+        return str(found["endpoint"]), str(found["host"]), found.get("database")
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Failed(f"{path} has no settings.endpoint and settings.host to read") from None
+
+
 def add_person_job(ctx: Context) -> None:
     """Submit the one-time job that runs `tables-migrate --add-person` as the provisioning identity."""
     who = ctx.config
-    settings_file = {
-        "files": VOLUME_FILES,
-        "lakebase_endpoint": who.lakebase_endpoint,
-        "connection": "provision",
+    endpoint, host, database = lakebase(ctx)
+    # The one settings form of deploy/job/step.py; the runbook's "The settings of a step" documents each key.
+    settings_file: dict[str, Any] = {
+        "volume": who.volume,
+        "endpoint": endpoint,
+        "host": host,
+        **({"database": database} if database else {}),
         "env": {"BATTEN_ENVIRONMENT_SHA256": ctx.digest or "<the new environment sha-256>",
                 "BATTEN_POSTGRES_RESOURCE": who.resource},
         "args": ["tables-migrate", "quoin.bab", "deployment", "--login", str(who.app_role),
@@ -384,7 +397,14 @@ def add_person_job(ctx: Context) -> None:
         if not ctx.dry:
             (directory / name).write_text(json.dumps(content))
     ctx.run(["databricks", "fs", "cp", "--overwrite", str(directory / "add-person.json"), f"dbfs:{who.volume}/add-person.json"])
-    ctx.run(["databricks", "jobs", "submit", "--json", f"@{directory / 'submit.json'}"])
+    ctx.run(["databricks", "jobs", "submit", "--no-wait", "--json", f"@{directory / 'submit.json'}"])
+    if not ctx.dry:
+        raise Pause(
+            "the job runs on its own and its first attempt may land on the wrong architecture and be repeated "
+            "(runbook, 'Running a database step inside the workspace'). Read the last task's output with "
+            "`databricks jobs get-run-output <task run id>`; when `tables-migrate` printed `added`, continue with "
+            f"--from-step {ctx.number + 1}"
+        )
 
 
 def deploy(ctx: Context) -> None:
@@ -444,6 +464,9 @@ def execute(
             ctx.number = number
             try:
                 step(ctx)
+            except Pause as why:
+                ctx.say(f"PAUSED after step {number}: {why}")
+                return 0
             except Failed as error:
                 ctx.say(f"FAILED at step {number}: {error}")
                 ctx.say(f"steps 1 to {number - 1} are done; after fixing it, continue with --from-step {number}")
