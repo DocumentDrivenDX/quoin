@@ -483,7 +483,7 @@ release refuses group rules and `currentPrincipal`, so `tables-migrate --install
 **Quoin's own model uses `currentPrincipal`**, so Quoin's release installs [per person](#first-deployment), until
 UMF builds group rules for the shared role (batten SD-035 slice 7). Nothing converts one installation into the
 other. This section is for a release that passes, and the stores binding it declares must list `audit` and
-`identity`.
+`identity`. For a release other than Quoin's, batten's `examples/shared-notes` is one, with its own README.
 
 Run the steps of [First deployment](#first-deployment) as written, except as listed here. The files are in
 `deploy/shared/`.
@@ -506,7 +506,8 @@ As the provisioning identity, in a job, in the operator venv ([how](#running-a-d
 prints none of it.
 
 1. Create the login with nothing but `LOGIN`, and give it a long random password. `deploy/job/login.py` does
-   this and `deploy/job/step.py` (settings `"host_login": "<login>"`, `"script": "login.py"`) writes the secret:
+   this, and `deploy/job/step.py` (settings `"host_login": "<login>"`, `"script": "login.py"`) makes the password
+   and writes the secret:
 
    ```python
    db.execute(sql.SQL("CREATE ROLE {} LOGIN NOREPLICATION NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS")
@@ -515,12 +516,22 @@ prints none of it.
    ```
 
    **Lakebase accepts only a plaintext password here.** A SCRAM verifier made on the client is refused
-   (`Neon only supports being given plaintext passwords`; found 2026-12-25). So the password is in the statement
-   that a server log or `pg_stat_statements` may keep: do not turn them on for this project, and rotate the password
-   if they were.
+   (`Neon only supports being given plaintext passwords`; found 2026-12-25). So the platform receives the password in
+   plain text, and what its own logs keep cannot be ruled out from our side. Hence:
+
+   - **Never set it by hand.** Not in the SQL editor, a notebook, a shell or `psql`: their histories keep the
+     text. Only this job sets it, and the password is never a job parameter and never printed.
+   - **A failed `ALTER ROLE` can be logged with its full text** (by default PostgreSQL logs a statement that fails,
+     `log_min_error_statement = error`). After any failure of that step, rotate the password by running the job again.
+   - **Check whether `pg_stat_statements` is on**: `SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements'`.
+     If it returns a row, rotate the password and tell the owner; the statement's text may be kept there.
+   - If the secret write fails after `ALTER ROLE` succeeded, the App's secret is stale and its calls fail: run the
+     job again, which sets a new password and writes the secret.
 2. Write the whole connection string to the `database-url` secret: `host`, `port`, `dbname`, `user`, `password`,
    `sslmode=verify-full` and `sslrootcert=/etc/ssl/certs/ca-certificates.crt`, with
-   `WorkspaceClient().secrets.put_secret`. Never print it.
+   `WorkspaceClient().secrets.put_secret`. Never print it. The file path stays after batten pull request 318: 318 changes
+   only the connection batten builds for the Lakebase pin, and a connection string that names its own
+   `sslrootcert` is left as it is.
 
 Rotating the password is a short outage: calls answer `503` from `ALTER ROLE ... PASSWORD` until a new
 deployment (about 27 seconds on the development workspace), because UMF names exactly one host login.
@@ -529,8 +540,10 @@ deployment (about 27 seconds on the development workspace), because UMF names ex
 
 `--identity-key-secret` writes the secret with `WorkspaceClient()`, in the command's child process, which
 cannot sign in by itself (see [the job's script](#running-a-database-step-inside-the-workspace)). Give the
-child `DATABRICKS_HOST` and `DATABRICKS_TOKEN` from the job's own client for the install only (the setting
-`"workspace_auth": true` of `deploy/job/step.py`). **Run 2026-12-25:** without them the install stopped with
+child `DATABRICKS_HOST` and `DATABRICKS_TOKEN` for that command (the setting `"workspace_auth": true` of
+`deploy/job/step.py`). `--add-key` with a secret writes it too, so it needs `workspace_auth` as well. The token is
+the job identity's full token for as long as it lasts, not a narrower one; it is in the child's environment only,
+and is masked in the job's output. **Run 2026-12-25:** without them the install stopped with
 `identity_key_store_failed` and installed nothing; with them it passed, and the secret then held the key.
 
 A key change is two commands as the provisioning identity (`--add-key`, then `--remove-key OLD_ID` after every
@@ -558,8 +571,8 @@ Each test person opens the App once in a browser and consents. Then:
    and none stops it with `BATTEN_IDENTITY_KEY required`. Neither the key nor the password appears in the App's
    log, the audit record, `app.yaml` or any answer.
 
-**Run 2026-12-25** on the development workspace with one person, by the steps above, for the release of batten's
-`examples/shared-notes` (see below): 1 passed (a person never installed anywhere listed and added their own notes at
+**Run 2026-12-25** on the development workspace with one person, by the steps above, with batten `main` at `e41cd13d`
+(wheels built from it) and UMF 0.10.24, for the release of batten's `examples/shared-notes`: 1 passed (a person never installed anywhere listed and added their own notes at
 their first call, no `--add-person`, no restart, no change of the database; `people_seen` held one row and the audit
 record one `identity:first_admission`, and neither a second call, a restart nor a redeploy wrote another); 3 passed
 as a redeploy (a roster without the person was refused at its first call with `denied`, and the same roster with them
@@ -568,28 +581,6 @@ installation's`, as the last line of a traceback). **Not run:** a second person,
 rows is unproven on a workspace (native tests only); a refusal for `expired` (clock skew); no key at all; a group
 admitting people; invitations; batch work and jobs (`--grant-batch` was not needed for a release with none, and
 that is not shown for one with some).
-
-### A release that is not Quoin's
-
-The steps above write Quoin's release (`novirhyza_quoin.release`), build its wheel and start it embedded. A release
-with owner rules only, such as batten's `examples/shared-notes`, differs in these places (run 2026-12-25):
-
-- **Step 2:** no application wheel: build batten's four and nothing else, and the preparation takes `--wheels` of
-  four. Build `notes.bab` from the model as batten's `examples/time-tracker` README does, with `authorization` for
-  both operations. Quoin's page and capabilities are not used.
-- **Step 3:** no `--embedded`: the standalone host pins two page files, `app.js` and `app.css`, in `deployment/`
-  (batten's `examples/shared-notes/page`), or the preparation stops with `No such file ... app.js`. `capabilities.json` is
-  the stores binding of that example. The roster `identities.json` has one `member` and no `loader`.
-- **Step 4:** `stores-migrate ... --login "$LOGIN"`, with no `--platform-extension` (no document search).
-- **Step 5:** `table-configuration.json` of the example with the reader role from the query of step 5, and no
-  `toleratedExtensions`. `tables-prepare` runs on the Mac in the operator venv.
-- **Step 6:** `app.yaml` of the example: the command is `python -P -m batten.hosting.databricks notes.bab deployment`.
-  Add `BATTEN_LAKEBASE_CA_FILE=/etc/ssl/certs/ca-certificates.crt` until batten defaults the root certificate (with
-  psycopg 3.3.10 the first store connection otherwise fails with `database_unavailable`). It has no permission
-  requests, so step 7 is empty, and the App needs no `ledger-key`.
-- **Calls:** `POST $APP/api/operations/add_note` takes typed values (`{"note_id": {"string": "n1"}, ...}`; plain
-  strings answer `invalid`) and a lowercase key (a UUID with or without hyphens; upper case answers `invalid_key`).
-  `note_owner` is the caller's `workspace-user:<workspace user id>`; any other owner answers `denied`.
 
 ## Running a database step inside the workspace
 
@@ -613,9 +604,9 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
    files of `deploy/job/` and the settings files of the steps: the volume is what the job copies.
 2. Put the script `deploy/job/step.py` (it is the script described here, run on 2026-12-25) in a workspace folder **of its own** (`/Workspace/Users/<you>/$NAME-steps`, not
    the App's source folder) with `databricks workspace import <path> --file step.py --format RAW`. The job
-   runs it with the path of a JSON file on the volume that holds the step's settings: which files to copy,
-   the environment variables, the arguments. The script, in the job's own process:
-   1. copies those files to local disk, makes a venv without pip (`python -m venv --without-pip /tmp/v`;
+   runs it with the path of a JSON file on the volume that holds the step's settings ([the keys](#the-settings-of-a-step)).
+   The script, in the job's own process:
+   1. copies the whole `volume` folder to local disk, makes a venv without pip (`python -m venv --without-pip /tmp/v`;
       `ensurepip` fails on serverless) and installs `operator-requirements.txt` into it with the job's pip
       (`python -m pip --python /tmp/v/bin/python install --no-cache-dir --find-links <the copied folder> -r
       operator-requirements.txt`, run in the folder that holds `wheels/`);
@@ -629,7 +620,7 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
    4. runs the command in a child process of the venv, `/tmp/v/bin/python -P -m
       batten.hosting.databricks <command> ...`, with the connection string in `BATTEN_PROVISION_DATABASE_URL`
       (steps 4 and 5; do not also set `BATTEN_PROVISION_USER`, which batten then refuses) or in
-      `BATTEN_DATABASE_URL` (step 7), and `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for
+      `BATTEN_DATABASE_URL` (step 7; the setting `credential`), and `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for
       steps 4 and 5. A child process cannot sign in to the workspace by itself, which is why the job
       passes it the connection string and no more. **Give the child an environment of its own** (`PATH`, `HOME`
       and these variables): the job's own `PYTHONPATH` makes the start check refuse it with `dependency_unapproved:
@@ -660,13 +651,51 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
    tasks: read the last one. On 2026-12-25 the first attempt of every job landed on aarch64 compute and stopped
    at pip (`THESE PACKAGES DO NOT MATCH THE HASHES`, a `manylinux2014_aarch64` wheel); the second ran on x86_64 and
    passed. That is expected, and `jobs submit` without `--no-wait` reports it as `INTERNAL_ERROR` before the second
-   task is read: use `--no-wait` and poll. On 2026-12-16 the first attempt of step 4 aborted (`SIGABRT`) and the second
-   passed; on 2026-12-24 step 4 passed at the first attempt. If an attempt of `--install` ends like that, find out whether it
-   installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
+   task is read: use `--no-wait` and poll. The script itself checks the architecture first and stops an attempt on anything but x86_64
+   with its own message and exit 3, before pip: nothing was installed or run. On 2026-12-16 the first attempt of
+   step 4 aborted with `SIGABRT` and the second passed; on 2026-12-24 step 4 passed at the first attempt. If an
+   attempt of `--install` aborts with `SIGABRT` (not the architecture stop, which comes before any database work),
+   find out whether it installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
    `databricks jobs delete-run <run id>`.
 
 The same job answers the queries of step 5 (the platform's role names and the database's number) when the
-script runs a short `psycopg` query in the venv in place of the batten command.
+script runs a short `psycopg` query in the venv in place of the batten command (`script`: `roles.py`).
+
+### The settings of a step
+
+`deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. Keys not named here
+are ignored.
+
+| Key | Required | What it does |
+|---|---|---|
+| `volume` | yes | A volume folder, copied whole to local disk. It must hold `operator-requirements.txt`, `runtime/` (the `umf_migration_runtime` wheel), `wheels/`, the release's `.bab`, `deployment/`, and every file the step names in `args` or `script` (`migration.json`, `binding.json`, `people.json` or `roles.json`, `login.py`, `roles.py`) |
+| `endpoint` | yes | The Lakebase endpoint, `projects/<name>/branches/production/endpoints/primary`: the `endpoint` of the release's `data-binding.json` where the binding pins it (per person); on the shared person role, from `databricks postgres list-endpoints` |
+| `host` | yes | The endpoint's host: the `host` of `data-binding.json`, or the one `list-endpoints` shows |
+| `port` | no | Default `5432`: the platform's, the same for every project |
+| `database` | no | Default `databricks_postgres`: the platform's default database; set it if the project's differs |
+| `args` | one of the two | The arguments of `python -P -m batten.hosting.databricks`, e.g. `["stores-migrate", "release.bab", "deployment", "--login", "<login>"]` |
+| `script` | one of the two | A Python file of the volume, run in the venv instead (`login.py`, `roles.py`) |
+| `env` | no | More variables for the child, e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5 |
+| `credential` | no | The variable that gets the database connection string. Default `BATTEN_PROVISION_DATABASE_URL`; `BATTEN_DATABASE_URL` for step 7 |
+| `scope` | with `ledger`, `host_dsn` or `host_login` | The secret scope of the deployment |
+| `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7) |
+| `workspace_auth` | no | `true` gives the child `DATABRICKS_HOST` and `DATABRICKS_TOKEN`, the job identity's full token, masked in the output: needed for `--identity-key-secret` and `--add-key` with a secret |
+| `host_dsn` | no | `true` puts `<scope>/database-url` in `HOST_DSN`, for a check script |
+| `host_login` | no | A login name: the child gets `HOST_LOGIN` and a new `NEW_PASSWORD`, and on success the script writes `<scope>/database-url` with the login's connection string |
+
+```json
+{
+  "volume": "/Volumes/<catalog>/<schema>/<volume>",
+  "endpoint": "projects/<name>/branches/production/endpoints/primary",
+  "host": "<endpoint host>",
+  "scope": "<name>",
+  "args": ["tables-migrate", "<release>.bab", "deployment", "--login", "<login>", "--grant-batch"],
+  "env": {"BATTEN_ENVIRONMENT_SHA256": "<digest>", "BATTEN_POSTGRES_RESOURCE": "postgres:<name>"}
+}
+```
+
+**Step 7** is supported (`credential`, `ledger`) and its environment is unit-tested, but it has **not been run
+through the step script on a workspace**.
 
 ## Settings
 

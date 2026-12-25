@@ -27,8 +27,8 @@ jobs:
         run: uv sync --frozen --python 3.11
       - name: Lint and type-check
         run: |
-          uv run ruff check src tests
-          uv run ruff format --check src tests
+          uv run ruff check src tests deploy/job
+          uv run ruff format --check src tests deploy/job
           uv run ty check
       - name: Runtime dependencies alone import the app and batten's hosted tables
         run: |
