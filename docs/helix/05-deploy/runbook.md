@@ -544,11 +544,6 @@ prints none of it.
 Rotating the password is a short outage: calls answer `503` from `ALTER ROLE ... PASSWORD` until a new
 deployment (about 27 seconds on the development workspace), because UMF names exactly one host login.
 
-**What was checked.** The password verifier made on the client (`encrypt_password` with `scram-sha-256`) was
-checked on a local PostgreSQL only. The development workspace has not shown that Lakebase accepts such a verifier
-in `ALTER ROLE ... PASSWORD` and then admits a login that uses it; the first run of this section on a workspace
-has to show that.
-
 ### The key and the job's sign-in
 
 `--identity-key-secret` writes the secret with `WorkspaceClient()`, in the command's child process, which
