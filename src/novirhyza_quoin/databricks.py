@@ -58,8 +58,9 @@ from .limits import (
 )
 
 NO_PROVIDER = (
-    "this release declares company research, which needs a research provider, and none is"
-    " configured: bind its transport in main(), or build the release without company-research"
+    "this release declares the public-web connection (company-research or topic-watch), which"
+    " needs a research provider's host and transport, and none is configured: bind the"
+    " transport in main(), or build the release without those workflows"
 )
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
 TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
