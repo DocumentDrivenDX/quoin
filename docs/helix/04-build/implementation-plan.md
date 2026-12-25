@@ -346,13 +346,13 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    the local host. PR 131 lets `authorize` and `attributes` read as the
    session's person. PR 133 runs jobs on such a release, and its preparation script accepts
    Quoin's documents for all three workflows.
-   `databricks.py` is the App's entry point for engagement-qa.
+   `databricks.py` is the App's entry point for engagement-qa and company-research.
 14. **The size of a turn on Databricks.** Tether reads a turn's entries at once. The local host
    allows 5,000, because a company research turn of fifteen steps made about 1,000. Batten's
    Databricks host opens the agent store itself. It allowed 1,000 when `limits.py` was written, so that
    is what Quoin asks for. That is enough
    for engagement-qa, which takes at most eight steps. Company research needs more. Since batten PR 142
-   the host allows 2,000 and the operator can set it; Quoin does not ask for that yet.
+   the host allows 2,000 and the operator can set it; `databricks.py` asks for 2,000 for a release with company-research (`limits.RESEARCH_TURN_ENTRIES`).
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.
