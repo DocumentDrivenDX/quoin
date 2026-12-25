@@ -149,10 +149,6 @@ async def opened(
     if models is None:
         raise ValueError("the agent needs a model binding")
     local = LocalRuntime(application, settings)
-    # A person the host no longer knows or lets confirm a watch owns no running one.
-    application.collecting.active = lambda person: local.identities.can(
-        person, "confirm_watch"
-    )
     application.access.teams = application.memberships
     await local.open()
     try:

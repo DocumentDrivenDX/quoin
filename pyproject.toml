@@ -20,6 +20,10 @@ dependencies = [
   "umf-access==0.10.24",
 ]
 
+[project.scripts]
+# The entry point of the Databricks jobs (jobs.py); batten's `job-definitions --entry-point` names it.
+novirhyza-quoin-job = "novirhyza_quoin.jobs:main"
+
 [project.optional-dependencies]
 databricks = ["novirhyza-batten-local[lakebase,serving]==0.1.0a5"]
 

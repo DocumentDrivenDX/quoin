@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from batten.asgi import AppListing
-from batten.capabilities import ModelBindingConfig, VectorBindingConfig
+from batten.capabilities import Hook, ModelBindingConfig, VectorBindingConfig
 from batten.contracts import ArtifactRef, Operation, OperationCall, OperationOutcome
 from batten.hosting.local import LocalApplication
 from batten.network.egress import Transport
@@ -69,6 +69,35 @@ class QuoinOperations:
         return await self._owners[call.operation].invoke(call)
 
 
+class Hooks:
+    """The hooks of Quoin's operations and the execution that gives them their tables: one
+    definition for the local host, the App and the jobs. `asks_admission` says whether a
+    scheduled run may ask the host if its owner is still admitted (decision D8)."""
+
+    def __init__(self, asks_admission: bool = False) -> None:
+        self.web, self.watch = WebHooks(), WatchHooks()
+        self.collecting, self.access = CollectHooks(asks_admission), AccessHooks()
+
+    def execution(
+        self, tables: TablePort, people: Mapping[str, str]
+    ) -> QuoinOperations:
+        found = QuoinOperations(tables)
+        self.access.people = people
+        self.collecting.admission.people = people
+        # A hook gets no table port from batten, and these read the withheld terms first.
+        self.web.records = self.watch.records = found.records
+        return found
+
+    def hooks(self) -> dict[str, Hook]:
+        return {
+            **search.HOOKS,
+            **self.web.hooks(),
+            **self.watch.hooks(),
+            **self.collecting.hooks(),
+            **self.access.hooks(),
+        }
+
+
 def _digest(assets: Path) -> str:
     """What runs: the package's own files and the page's."""
     digest = hashlib.sha256()
@@ -98,16 +127,9 @@ def application(
     vectors: VectorBindingConfig,
     web: Transport,
     mail: Backend,
+    owner_check: bool = True,
 ) -> QuoinApplication:
-    web_hooks, watch_hooks, collecting = WebHooks(), WatchHooks(), CollectHooks()
-    access_hooks = AccessHooks()
-
-    def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
-        found = QuoinOperations(tables)
-        access_hooks.people = people
-        # A hook gets no table port from batten, and these read the withheld terms first.
-        web_hooks.records = watch_hooks.records = found.records
-        return found
+    parts = Hooks(owner_check)
 
     granted = _granted(OPERATIONS, TABLE_COMMANDS)
     return QuoinApplication(
@@ -139,7 +161,7 @@ def application(
         NATIVE_PEOPLE,
         GROUPS,
         DATABASE,
-        execution,
+        parts.execution,
         entitlements=operations.ENTITLEMENTS,
         capability_settings={
             "model": MODEL_SETTINGS,
@@ -149,20 +171,15 @@ def application(
             "jobs": collect.JOBS,
             "schedules": collect.SCHEDULES,
             "channels": alerts.SETTINGS,
+            "people": collect.PEOPLE,
             "batch_tables": merged(access.BATCH_TABLES, collect.BATCH_TABLES),
         },
         models=models,
         vectors=vectors,
         egress=public_web.binding(web),
         notify=alerts.binding(mail),
-        hooks={
-            **search.HOOKS,
-            **web_hooks.hooks(),
-            **watch_hooks.hooks(),
-            **collecting.hooks(),
-            **access_hooks.hooks(),
-        },
+        hooks=parts.hooks(),
         job_subject=SERVICE,
-        collecting=collecting,
-        access=access_hooks,
+        collecting=parts.collecting,
+        access=parts.access,
     )

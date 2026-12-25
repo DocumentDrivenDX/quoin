@@ -336,9 +336,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    in hooks, because only a hook gets the egress, model, jobs and notification clients. The
    coordinator reports that `batten-databricks job` takes no operator bindings and therefore
    refuses a release that declares hooks. Closed: batten PR 126 lets the application start its jobs
-   from an entry point with its own bindings. Quoin's entry point for them is not written: it needs
-   the research provider (D3) and the mail channel (D4). Scheduled watches run on the local host
-   only. Quoin has not tried either command.
+   from an entry point with its own bindings. Quoin's entry point for them, `jobs.py`, is written and tested on the local host; it
+   still needs the research provider (D3) and the mail channel (D4) to run on a workspace. Quoin has not tried either command.
 13. **An application's own operations on Databricks.** Closed. Both Databricks hosts took their operations
    from the release alone, so none of Quoin's 33 operations could be deployed: preparing Quoin's
    model refused a hook, a grant or a job that names an operation of Quoin. With batten PR 130 (SD-012)

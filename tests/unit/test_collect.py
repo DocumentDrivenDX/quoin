@@ -45,7 +45,7 @@ async def test_a_retried_firing_asks_for_the_same_runs(
             return SimpleNamespace(rows=rows, more=False)
 
     monkeypatch.setattr(collect, "job", Job)
-    firing = collect._Firing(cast(Any, Records()), lambda _person: True)
+    firing = collect._Firing(cast(Any, Records()), collect.Admission(True))
 
     async def fire(key: str) -> list[tuple[str, str, str]]:
         asked.clear()

@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 from batten.capabilities import Context, NotifyBindingConfig
 from batten.contracts import OperationCall
@@ -33,7 +34,12 @@ TEMPLATE = "new-finding"
 SETTINGS: list[dict[str, object]] = [
     {"id": CHANNEL, "kind": "email", "templates": [TEMPLATE]}
 ]
-STATES = ("waiting", "sent", "refused", "unsure")
+NO_CHANNEL = "no_channel"
+# An alert that has waited this long is expired and never sent. Fourteen days is two cycles of
+# a weekly watch: long enough for a mail channel to be configured, short enough that adding one
+# does not send a backlog of stale news.
+EXPIRES_AFTER = timedelta(days=14)
+STATES = ("waiting", "sent", "refused", "unsure", "expired")
 MAX_EVIDENCE = 1_000  # characters; batten takes 1,024 of one value
 WRITES = ("add_alert", "adopt_alert", "claim_alert", "settle_alert")
 READS = ("get_alert", "list_waiting_alerts", "list_alerts")
@@ -91,31 +97,82 @@ async def send(
     call: OperationCall,
     context: Context,
     watch: Mapping[str, str],
-    active: Callable[[str], bool],
-) -> None:
-    """Send what waits for this watch, to the recipients it has now and who are still here."""
+    active: Callable[[Context, str], Awaitable[bool]],
+) -> int:
+    """Send what waits for this watch, to the recipients it has now and who are still here.
+    An alert that has waited longer than `EXPIRES_AFTER` is marked `expired` and never sent.
+    Returns how many were kept waiting because the deployment has no mail channel: they are
+    recorded, nothing was tried, and a run after a channel is configured sends them."""
+    unsent = 0
     waiting = await records.every(call, "list_waiting_alerts", al_watch=watch["wat_id"])
     recipients = watch["wat_recipients"].splitlines()
+    configured = _configured(context)
     for row in waiting.rows:
-        if row["al_recipient"] not in recipients or not active(row["al_recipient"]):
-            continue
         alert = row["al_id"]
-        try:
-            await records.change(
-                _keyed(call, alert, "claim"), "claim_alert", al_id=alert
-            )
-        except Refused as error:
-            if error.code in {"conflict", "not_found"}:  # another run has it
-                continue
-            raise
+        if await _old(records, call, row):
+            await _close(records, call, alert, "expired")
+            continue
+        if row["al_recipient"] not in recipients or not await active(
+            context, row["al_recipient"]
+        ):
+            continue
+        if not configured:  # no attempt: nothing to send through
+            unsent += 1
+            continue
+        if not await _close(records, call, alert, None):
+            continue  # another run has it
         state = await _deliver(records, call, context, row)
+        if state == NO_CHANNEL:
+            unsent += 1
+            state = "waiting"
         if state != "unsure":
-            await records.change(
-                _keyed(call, alert, "settle"),
-                "settle_alert",
-                al_id=alert,
-                al_state=state,
-            )
+            await _settle(records, call, alert, state)
+    return unsent
+
+
+def _configured(context: Context) -> bool:
+    """Whether the deployment has the watch-alerts channel at all."""
+    try:
+        channel(context, CHANNEL)
+    except NotifyError as error:
+        if error.code == "unknown_channel":
+            return False
+    return True
+
+
+async def _old(records: Records, call: OperationCall, row: Mapping[str, str]) -> bool:
+    finding = await records.one(call, "get_finding", fin_id=row["al_finding"])
+    found = datetime.fromisoformat(finding["fin_found_at"].replace("Z", "+00:00"))
+    return datetime.now(UTC) - found > EXPIRES_AFTER
+
+
+async def _claim(records: Records, call: OperationCall, alert: str) -> bool:
+    try:
+        await records.change(_keyed(call, alert, "claim"), "claim_alert", al_id=alert)
+    except Refused as error:
+        if error.code in {"conflict", "not_found"}:
+            return False
+        raise
+    return True
+
+
+async def _settle(
+    records: Records, call: OperationCall, alert: str, state: str
+) -> None:
+    await records.change(
+        _keyed(call, alert, "settle"), "settle_alert", al_id=alert, al_state=state
+    )
+
+
+async def _close(
+    records: Records, call: OperationCall, alert: str, state: str | None
+) -> bool:
+    """Claim an alert; with a state, settle it at once (the only way out of `waiting`)."""
+    if not await _claim(records, call, alert):
+        return False
+    if state is not None:
+        await _settle(records, call, alert, state)
+    return True
 
 
 async def counts(records: Records, call: OperationCall, watch: str) -> dict[str, int]:
@@ -144,7 +201,11 @@ async def _deliver(
     except NotifyError as error:
         if error.code == "backpressure":  # nothing was sent; the next run tries again
             return "waiting"
-        if error.code in {"recipient_refused", "invalid_request", "unknown_channel"}:
+        if (
+            error.code == "unknown_channel"
+        ):  # no mail channel is configured (decision D4)
+            return NO_CHANNEL
+        if error.code in {"recipient_refused", "invalid_request"}:
             return "refused"
         return "unsure"
     return "sent"

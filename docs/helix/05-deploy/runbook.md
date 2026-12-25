@@ -437,11 +437,39 @@ This step needs steps 5 and 6: the page, the records and the smoke test need the
 
 ### 9. Create the scheduled jobs (topic watch only) **(waits)**
 
-Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts from
-an entry point in Quoin's wheel, which calls batten's `job_main`. That entry point is not written: it
-needs a research provider and a mail channel (D3 and D4). A job can ask whether a person is still
-admitted (batten PRs 144 and 160, in the pin), but Quoin's runs do not ask yet: until they do, every
-scheduled run is skipped as `owner_not_active`.
+Quoin's scheduled operations have hooks, so batten's own job command refuses them. Each job starts
+from Quoin's entry point, `novirhyza-quoin:novirhyza-quoin-job` (`jobs.py`), which calls batten's
+`job_main` with the same bindings builder as the App. It is written and tested on the local host, not
+yet on a workspace. It refuses plainly, before any run, when a setting or a secret is missing, or
+while the research provider is not chosen (D3), because a run would be bound to a host that is
+nobody's; the mail channel is D4.
+
+**Whether a run may ask if its owner is still admitted is not decided (D8).** The question batten
+answers (PRs 144 and 160, in the pin) tells a job whether one person is on the roster the deployment
+was prepared with, plus invitations, and which roles they hold. It gives no name or address and cannot
+list people, and it does not read live workspace membership: "admitted" means "on the roster". The
+switch is `owner_check` in the settings file below. Anything but `yes`, or no key, and every scheduled
+run is skipped as `owner_not_active`. With `yes` a run is also skipped, as `owner_role_missing`, when
+the owner is on the roster without the `member` role. The release declares the question as one
+permission request (`people/read/roster`); approving it is the platform's side of the same decision.
+
+**The settings file** is `quoin-settings.json` in the deployment folder, beside the other files the
+job is given, and the operator can read it back. A stopgap, because batten 0.1.0a5 takes job settings
+only for its own fixed names. Whether batten's start check accepts an extra file in that folder has
+**not been checked on a workspace**:
+
+```json
+{"model_endpoint": "<serving endpoint>", "model_tokens": 100000, "owner_check": "no",
+ "secret_scope": "quoin"}
+```
+
+`secret_scope` is optional and defaults to `quoin`. **The secret scope** holds the two real secrets, as
+keys `ledger-key` and `host-material`. A job reads them when the compute has not set
+`BATTEN_LEDGER_KEY` and `BATTEN_HOST_MATERIAL`.
+
+With no mail channel configured, an alert is recorded and kept as `waiting`, and the run says so in its
+code (`alerts_not_sent_no_channel`). An alert that waits 14 days is marked `expired` and is never
+sent, so adding a channel later does not send a backlog; the watch's alert counts show them.
 
 **The jobs run as the App's own service principal**, and no other. The database has one runtime
 login, the App's, and step 5 let that login act as the batch role.
@@ -452,7 +480,7 @@ login, the App's, and step 5 let that login act as the batch role.
    ```sh
    python -P -m batten.hosting.databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
      --task-template task.json --bundle-path <path> --deployment-path <path> \
-     --entry-point novirhyza-quoin:<script>
+     --entry-point novirhyza-quoin:novirhyza-quoin-job
    ```
 
 2. Create each one with `databricks jobs create --json @<file>`. Whoever does it needs
@@ -468,7 +496,7 @@ login, the App's, and step 5 let that login act as the batch role.
 
 4. Give the principal `READ` on the secret scope. On serverless compute the entry point reads two
    secrets from there itself, `ledger-key` and `host-material`, and sets `BATTEN_LEDGER_KEY` and
-   `BATTEN_HOST_MATERIAL` from them. Both must have the App's values. Neither can be a task
+   `BATTEN_HOST_MATERIAL` from them. Put `quoin-settings.json` in `$SRC/deployment` before the jobs run. Both must have the App's values. Neither can be a task
    parameter, because anyone who can see a job can read those, and batten refuses it.
 5. Confirm one daily watch on the page, start the daily job by hand with
    `databricks jobs run-now <job id>`, and check that a `run-watch` run follows and that the page shows
@@ -776,7 +804,7 @@ No alerts are set up. Until they are, these are the symptoms people report.
 | The page stops updating | The Apps proxy closes a stream after about five minutes. The page reconnects by itself, so this is something else | Reload, then readiness | A reload does not help |
 | A page of results is refused as invalid | `BATTEN_HOST_MATERIAL` changed or differs between instances | The App's secret resource | It is the same everywhere |
 | The daily job ends with `some_watches_not_started` | The principal may not start `run-watch`, or that job does not exist | Its permission, step 9 | It has `CAN_MANAGE_RUN` and the job exists |
-| Every scheduled run is skipped | The host cannot say whether the owner is still active (decision D8) | The skip reason | D8 is settled and built |
+| Every scheduled run is skipped | `owner_check` is not `yes` in the settings file (decision D8), or the owner is off the roster or lacks `member` (`owner_role_missing`) | The skip reason in `quoin_app.watch_runs` | The switch is on, and the owner is on the roster |
 
 ## Common Incident Procedures
 
