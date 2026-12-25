@@ -505,17 +505,19 @@ Run the steps of [First deployment](#first-deployment) as written, except as lis
 As the provisioning identity, in a job, in the operator venv ([how](#running-a-database-step-inside-the-workspace)). The job does the whole of this and
 prints none of it.
 
-1. Create the login with nothing but `LOGIN`, and give it a password made on the client:
+1. Create the login with nothing but `LOGIN`, and give it a long random password. `deploy/job/login.py` does
+   this and `deploy/job/step.py` (settings `"host_login": "<login>"`, `"script": "login.py"`) writes the secret:
 
    ```python
    db.execute(sql.SQL("CREATE ROLE {} LOGIN NOREPLICATION NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS")
               .format(sql.Identifier(login)))
-   password = secrets.token_urlsafe(32)
-   verifier = db.pgconn.encrypt_password(password.encode(), login.encode(), b"scram-sha-256").decode()
-   db.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(login), sql.Literal(verifier)))
+   db.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(login), sql.Literal(password)))
    ```
 
-   The server receives a SCRAM verifier, not the password, so no server log or `pg_stat_statements` keeps it.
+   **Lakebase accepts only a plaintext password here.** A SCRAM verifier made on the client is refused
+   (`Neon only supports being given plaintext passwords`; found 2026-12-25). So the password is in the statement
+   that a server log or `pg_stat_statements` may keep: do not turn them on for this project, and rotate the password
+   if they were.
 2. Write the whole connection string to the `database-url` secret: `host`, `port`, `dbname`, `user`, `password`,
    `sslmode=verify-full` and `sslrootcert=/etc/ssl/certs/ca-certificates.crt`, with
    `WorkspaceClient().secrets.put_secret`. Never print it.
@@ -527,9 +529,9 @@ deployment (about 27 seconds on the development workspace), because UMF names ex
 
 `--identity-key-secret` writes the secret with `WorkspaceClient()`, in the command's child process, which
 cannot sign in by itself (see [the job's script](#running-a-database-step-inside-the-workspace)). Give the
-child `DATABRICKS_HOST` and `DATABRICKS_TOKEN` from the job's own client for the install only. **Not yet run
-this way**: the workspace run of SD-035 5.2 did not record how the secret was written. If that fails the
-install stops with `identity_key_store_failed` and nothing is installed.
+child `DATABRICKS_HOST` and `DATABRICKS_TOKEN` from the job's own client for the install only (the setting
+`"workspace_auth": true` of `deploy/job/step.py`). **Run 2026-12-25:** without them the install stopped with
+`identity_key_store_failed` and installed nothing; with them it passed, and the secret then held the key.
 
 A key change is two commands as the provisioning identity (`--add-key`, then `--remove-key OLD_ID` after every
 instance has restarted); a host reads the key only at start. See batten's hosting guide, "Install on the
@@ -556,7 +558,38 @@ Each test person opens the App once in a browser and consents. Then:
    and none stops it with `BATTEN_IDENTITY_KEY required`. Neither the key nor the password appears in the App's
    log, the audit record, `app.yaml` or any answer.
 
-Nothing in 1 to 4 has been run on a workspace with two people; SD-035 5.2 ran one.
+**Run 2026-12-25** on the development workspace with one person, by the steps above, for the release of batten's
+`examples/shared-notes` (see below): 1 passed (a person never installed anywhere listed and added their own notes at
+their first call, no `--add-person`, no restart, no change of the database; `people_seen` held one row and the audit
+record one `identity:first_admission`, and neither a second call, a restart nor a redeploy wrote another); 3 passed
+as a redeploy (a roster without the person was refused at its first call with `denied`, and the same roster with them
+again showed their notes); 4 passed for a different key (the start stopped with `the identity key is not one of the
+installation's`, as the last line of a traceback). **Not run:** a second person, so that two people see only their own
+rows is unproven on a workspace (native tests only); a refusal for `expired` (clock skew); no key at all; a group
+admitting people; invitations; batch work and jobs (`--grant-batch` was not needed for a release with none, and
+that is not shown for one with some).
+
+### A release that is not Quoin's
+
+The steps above write Quoin's release (`novirhyza_quoin.release`), build its wheel and start it embedded. A release
+with owner rules only, such as batten's `examples/shared-notes`, differs in these places (run 2026-12-25):
+
+- **Step 2:** no application wheel: build batten's four and nothing else, and the preparation takes `--wheels` of
+  four. Build `notes.bab` from the model as batten's `examples/time-tracker` README does, with `authorization` for
+  both operations. Quoin's page and capabilities are not used.
+- **Step 3:** no `--embedded`: the standalone host pins two page files, `app.js` and `app.css`, in `deployment/`
+  (batten's `examples/shared-notes/page`), or the preparation stops with `No such file ... app.js`. `capabilities.json` is
+  the stores binding of that example. The roster `identities.json` has one `member` and no `loader`.
+- **Step 4:** `stores-migrate ... --login "$LOGIN"`, with no `--platform-extension` (no document search).
+- **Step 5:** `table-configuration.json` of the example with the reader role from the query of step 5, and no
+  `toleratedExtensions`. `tables-prepare` runs on the Mac in the operator venv.
+- **Step 6:** `app.yaml` of the example: the command is `python -P -m batten.hosting.databricks notes.bab deployment`.
+  Add `BATTEN_LAKEBASE_CA_FILE=/etc/ssl/certs/ca-certificates.crt` until batten defaults the root certificate (with
+  psycopg 3.3.10 the first store connection otherwise fails with `database_unavailable`). It has no permission
+  requests, so step 7 is empty, and the App needs no `ledger-key`.
+- **Calls:** `POST $APP/api/operations/add_note` takes typed values (`{"note_id": {"string": "n1"}, ...}`; plain
+  strings answer `invalid`) and a lowercase key (a UUID with or without hyphens; upper case answers `invalid_key`).
+  `note_owner` is the caller's `workspace-user:<workspace user id>`; any other owner answers `denied`.
 
 ## Running a database step inside the workspace
 
@@ -574,9 +607,11 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
 1. Create a schema and a volume in a catalog you may write to, both named after `$NAME`. They are on the
    [list of what to remove](deployment-checklist.md#what-is-created-and-removed-afterwards). Copy to the
    volume: `operator-requirements.txt`, the `wheels/` folder (the five wheels; the application's is not
-   installed there), the `umf_migration_runtime` wheel, `quoin.bab`, `deployment/`, and for step 5
-   `migration.json`, `binding.json` and `people.json`.
-2. Put a short Python script in a workspace folder **of its own** (`/Workspace/Users/<you>/$NAME-steps`, not
+   installed there), the `umf_migration_runtime` wheel **in a folder of its own, `runtime/`** (copying it to a path ending in
+   `runtime/` made a file of that name; the script finds it with `--find-links`), `quoin.bab`, `deployment/`, and for
+   step 5 `migration.json`, `binding.json` and `people.json` (on the shared person role, `roles.json`). Also the
+   files of `deploy/job/` and the settings files of the steps: the volume is what the job copies.
+2. Put the script `deploy/job/step.py` (it is the script described here, run on 2026-12-25) in a workspace folder **of its own** (`/Workspace/Users/<you>/$NAME-steps`, not
    the App's source folder) with `databricks workspace import <path> --file step.py --format RAW`. The job
    runs it with the path of a JSON file on the volume that holds the step's settings: which files to copy,
    the environment variables, the arguments. The script, in the job's own process:
@@ -586,8 +621,9 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
       operator-requirements.txt`, run in the folder that holds `wheels/`);
    2. asks the workspace for a database credential with `WorkspaceClient().api_client.do("POST",
       "/api/2.0/postgres/credentials", body={"endpoint": <endpoint>})` and builds a connection string of
-      the operator's own role from it, ending `?sslmode=verify-full&sslrootcert=system`. Without
-      `sslrootcert=system` the connection fails with `root certificate file ... does not exist`;
+      the operator's own role from it, ending `?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt`. With
+      `sslrootcert=system` the connection fails (`root certificate file ... does not exist`, or with psycopg 3.3.10
+      `certificate verify failed`);
    3. for step 7, reads the ledger key with `WorkspaceClient().secrets.get_secret(<scope>, "ledger-key")`
       (the value comes back base64-encoded);
    4. runs the command in a child process of the venv, `/tmp/v/bin/python -P -m
@@ -595,7 +631,9 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
       (steps 4 and 5; do not also set `BATTEN_PROVISION_USER`, which batten then refuses) or in
       `BATTEN_DATABASE_URL` (step 7), and `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for
       steps 4 and 5. A child process cannot sign in to the workspace by itself, which is why the job
-      passes it the connection string and no more. `-P` is required by the start check.
+      passes it the connection string and no more. **Give the child an environment of its own** (`PATH`, `HOME`
+      and these variables): the job's own `PYTHONPATH` makes the start check refuse it with `dependency_unapproved:
+      ... sys.path entry ... is not the standard library`. `-P` is required by the start check;
 
    **Never print the credential or the ledger key, and never put one in a job parameter.**
 3. Run it with `databricks jobs submit --no-wait --json @step.json`:
@@ -619,7 +657,10 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
    comes from the venv.
 4. Read the result with `databricks jobs get-run-output <task run id>`; the command's own output is in
    `logs`, after the pip output. The platform repeats a failed attempt by itself, so a run can have two
-   tasks: read the last one. On 2026-12-16 the first attempt of step 4 aborted (`SIGABRT`) and the second
+   tasks: read the last one. On 2026-12-25 the first attempt of every job landed on aarch64 compute and stopped
+   at pip (`THESE PACKAGES DO NOT MATCH THE HASHES`, a `manylinux2014_aarch64` wheel); the second ran on x86_64 and
+   passed. That is expected, and `jobs submit` without `--no-wait` reports it as `INTERNAL_ERROR` before the second
+   task is read: use `--no-wait` and poll. On 2026-12-16 the first attempt of step 4 aborted (`SIGABRT`) and the second
    passed; on 2026-12-24 step 4 passed at the first attempt. If an attempt of `--install` ends like that, find out whether it
    installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
    `databricks jobs delete-run <run id>`.
