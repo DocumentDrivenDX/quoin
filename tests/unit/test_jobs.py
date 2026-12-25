@@ -7,26 +7,37 @@ import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from batten.capabilities import (
+    BatchTablesBindingConfig,
+    HostCapabilities,
+    JobsBindingConfig,
+    ModelBindingConfig,
+    PeopleBindingConfig,
+)
+from batten.model import ModelError
 from batten.network.egress.address import PUBLIC_ONLY
+from batten.notify.memory import Outbox
+from batten.tables.batch import parse_batch_tables
 
-from novirhyza_quoin import databricks, jobs, release
+from novirhyza_quoin import alerts, databricks, jobs, release, search
 from novirhyza_quoin.workflows import ALIAS, SCREENING
 
 WORKFLOWS = ["engagement-qa", "company-research", "topic-watch"]
-ALL = {
-    jobs.ENDPOINT: "an-endpoint",
-    jobs.TOKENS: "1000",
-    jobs.OWNER_CHECK: "yes",
-    "BATTEN_LEDGER_KEY": "ledger-value",
-    "BATTEN_HOST_MATERIAL": "material-value",
+SETTINGS = {
+    "model_endpoint": "an-endpoint",
+    "model_tokens": 1000,
+    "owner_check": "yes",
 }
+SECRETS = {"ledger-key": "ledger-value", "host-material": "material-value"}
 
 
-def made(folder: Path, *, fabricated: bool = False) -> Path:
-    release.write(folder, WORKFLOWS, {"channels": {}}, loads=fabricated, searches=True)
+def made(
+    folder: Path, *, fabricated: bool = False, workflows: list[str] = WORKFLOWS
+) -> Path:
+    release.write(folder, workflows, {"channels": {}}, loads=fabricated, searches=True)
     return folder
 
 
@@ -54,34 +65,63 @@ def test_the_hooks_are_exactly_those_the_release_declares(
     assert set(given(folder).hooks) == set(declared)
 
 
-def test_a_run_is_bound_to_what_it_needs_and_screens_as_the_application(
+class Gate:
+    def scope_active(self, _scope: object) -> bool:
+        return True
+
+
+def composed(folder: Path, model: ModelBindingConfig | None) -> None:
+    """The release's own capabilities against these bindings: batten's admission check."""
+    settings = json.loads((folder / "capabilities.json").read_text())
+    found = given(folder)
+    batch = parse_batch_tables(settings["batch_tables"])
+    port = SimpleNamespace(operations=batch.operations)
+    HostCapabilities(
+        cast(Any, Gate()),
+        cast(Any, SimpleNamespace()),
+        {k: v for k, v in settings.items() if k not in {"hooks", "stores"}},
+        secrets=found.secrets,
+        egress=found.egress,
+        model=model,
+        people=PeopleBindingConfig(cast(Any, SimpleNamespace())),
+        notify=alerts.binding(Outbox()),
+        jobs=JobsBindingConfig(cast(Any, SimpleNamespace())),
+        batch_tables=BatchTablesBindingConfig(cast(Any, port)),
+        vector=search.binding(folder),
+    )
+
+
+@pytest.mark.parametrize("workflows", [WORKFLOWS, ["topic-watch"]])
+def test_the_bindings_compose_with_the_releases_capabilities(
+    tmp_path: Path, workflows: list[str]
+) -> None:
+    folder = made(tmp_path / "release", workflows=workflows)
+    composed(folder, given(folder).model)
+    # The reviewer's case: only the screening alias bound, which batten refuses.
+    model = given(folder).model
+    assert model is not None
+    only = ModelBindingConfig({SCREENING: model.aliases[SCREENING]})
+    with pytest.raises(ModelError, match="capability_unavailable"):
+        composed(folder, only)
+
+
+def test_screening_is_the_applications_and_the_assistant_is_nobodys(
     tmp_path: Path,
 ) -> None:
     folder = made(tmp_path / "release")
-    api = object()
-    found = given(folder, api=api)
-    assert found.jobs_api is api
+    found = given(folder)
     assert found.model is not None
-    # Only the screening alias, and under the application's own identity: no person's token.
-    assert set(found.model.aliases) == {SCREENING}
-    assert ALIAS not in found.model.aliases
+    assert set(found.model.aliases) == {SCREENING, ALIAS}
     assert found.model.aliases[SCREENING].identity == "application"
+    # The assistant runs as the person. A job has no person, so batten refuses every call:
+    # no scheduled code can run it as the application.
+    assert found.model.aliases[ALIAS].identity == "caller"
     assert found.egress is not None
     assert getattr(found.egress.transport, "address_policy") is PUBLIC_ONLY
-    assert found.secrets is not None and found.execution is not None
-    assert found.jobs_task is not None
+    assert found.jobs_api is not None and found.execution is not None
     with pytest.raises(ValueError, match="does not define jobs"):
+        assert found.jobs_task is not None
         found.jobs_task("name", "function")
-
-
-def test_the_owner_check_is_one_switch(tmp_path: Path) -> None:
-    folder = made(tmp_path / "release")
-    for asks in (False, True):
-        given(
-            folder, asks=asks
-        )  # builds either way; the flag reaches the hooks' admission
-    hooks = jobs.Hooks(asks_admission=False)
-    assert hooks.collecting.admission.asks is False
 
 
 class Scope:
@@ -95,74 +135,87 @@ class Scope:
 
     def get_secret(self, scope: str, key: str) -> SimpleNamespace:
         assert scope == jobs.DEFAULT_SCOPE
-        if key not in self.values:
-            raise KeyError(key)
-        return SimpleNamespace(
-            value=base64.b64encode(self.values[key].encode()).decode()
-        )
+        encoded = base64.b64encode(self.values[key].encode()).decode()
+        return SimpleNamespace(value=encoded)
 
 
 def surroundings(
-    monkeypatch: pytest.MonkeyPatch, folder: Path, scope: dict[str, str], **env: str
+    monkeypatch: pytest.MonkeyPatch,
+    folder: Path,
+    secrets: dict[str, str],
+    settings: dict[str, Any] | None,
 ) -> list[str]:
     monkeypatch.setitem(
         sys.modules,
         "databricks.sdk",
-        SimpleNamespace(WorkspaceClient=lambda: Scope(scope)),
+        SimpleNamespace(WorkspaceClient=lambda: Scope(secrets)),
     )
-    for name in (*jobs.KEYS, jobs.SCOPE):
+    for name in jobs.SECRETS:
         monkeypatch.setenv(
             name, "placeholder"
         )  # so that the test restores what was there
         monkeypatch.delenv(name)
-    for name, value in env.items():
-        monkeypatch.setenv(name, value)
-    return [str(folder / "quoin.bab"), str(folder / "deployment")]
+    deployment = folder / "deployment"
+    deployment.mkdir(exist_ok=True)
+    if settings is not None:
+        (deployment / jobs.SETTINGS).write_text(json.dumps(settings))
+    return [str(folder / "quoin.bab"), str(deployment)]
 
 
-def test_the_scope_gives_what_the_compute_cannot(
+def test_secrets_come_from_the_scope_and_settings_from_the_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = made(tmp_path / "release")
-    scope = {jobs.KEYS[name]: value for name, value in ALL.items()}
-    found = jobs.configured(surroundings(monkeypatch, folder, scope))
-    assert found.model is not None
+    argv = surroundings(monkeypatch, folder, SECRETS, SETTINGS)
+    assert jobs.configured(argv).model is not None
     import os
 
     assert os.environ["BATTEN_LEDGER_KEY"] == "ledger-value"
     assert os.environ["BATTEN_HOST_MATERIAL"] == "material-value"
-    monkeypatch.delenv("BATTEN_LEDGER_KEY")
-    monkeypatch.delenv("BATTEN_HOST_MATERIAL")
 
 
 @pytest.mark.parametrize(
-    "missing",
-    [jobs.ENDPOINT, jobs.TOKENS, "BATTEN_LEDGER_KEY", "BATTEN_HOST_MATERIAL"],
+    ("settings", "said"),
+    [
+        (None, "is not there"),
+        ({**SETTINGS, "model_endpoint": ""}, "no `model_endpoint`"),
+        ({**SETTINGS, "model_tokens": "1000"}, "no `model_tokens`"),
+        (
+            {k: v for k, v in SETTINGS.items() if k != "model_tokens"},
+            "no `model_tokens`",
+        ),
+    ],
 )
-def test_the_entry_refuses_plainly_when_a_binding_is_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: str
+def test_the_entry_refuses_plainly_when_a_setting_is_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    settings: dict[str, Any] | None,
+    said: str,
 ) -> None:
     folder = made(tmp_path / "release")
-    scope = {jobs.KEYS[name]: value for name, value in ALL.items() if name != missing}
-    argv = surroundings(monkeypatch, folder, scope)
-    with pytest.raises(jobs.Missing) as refused:
+    argv = surroundings(monkeypatch, folder, SECRETS, settings)
+    with pytest.raises(jobs.Missing, match=said):
+        jobs.configured(argv)  # batten prints a ValueError as `job refused: ...`
+
+
+def test_the_entry_refuses_plainly_when_a_secret_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = made(tmp_path / "release")
+    argv = surroundings(monkeypatch, folder, {"ledger-key": "x"}, SETTINGS)
+    with pytest.raises(jobs.Missing, match="BATTEN_HOST_MATERIAL is not set"):
         jobs.configured(argv)
-    assert str(refused.value).startswith(f"{missing} is not set")
-    assert isinstance(
-        refused.value, ValueError
-    )  # batten prints it as `job refused: ...`
 
 
-def test_the_entry_needs_its_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_entry_needs_its_arguments() -> None:
     with pytest.raises(jobs.Missing, match="bundle and the deployment"):
         jobs.configured(["only-one"])
 
 
-def test_the_owner_check_is_off_unless_it_says_yes(
+def test_the_owner_check_is_on_only_when_the_file_says_yes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = made(tmp_path / "release")
-    scope = {jobs.KEYS[n]: v for n, v in ALL.items() if n != jobs.OWNER_CHECK}
     seen: list[bool] = []
     real = jobs.bindings
     monkeypatch.setattr(
@@ -170,11 +223,11 @@ def test_the_owner_check_is_off_unless_it_says_yes(
         "bindings",
         lambda **kept: (seen.append(kept["owner_check"]), real(**kept))[1],
     )
-    for value in ("", "no", "true", "yes"):
-        argv = surroundings(
-            monkeypatch, folder, scope, **({jobs.OWNER_CHECK: value} if value else {})
-        )
-        jobs.configured(argv)
-        for name in ("BATTEN_LEDGER_KEY", "BATTEN_HOST_MATERIAL"):
+    for value in (None, "no", "true", "yes"):
+        changed = {k: v for k, v in SETTINGS.items() if k != "owner_check"}
+        if value is not None:
+            changed["owner_check"] = value
+        jobs.configured(surroundings(monkeypatch, folder, SECRETS, changed))
+        for name in jobs.SECRETS:
             monkeypatch.delenv(name)
     assert seen == [False, False, False, True]

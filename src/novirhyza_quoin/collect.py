@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
-from batten.capabilities import Context, Hook, PeopleError, Proceed
+from batten.capabilities import Context, Hook, PeopleError, Person, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome
 from batten.jobs import JobsError, job
 from batten.model import ModelError, alias
@@ -25,6 +25,7 @@ from .records import BatchRecords, Records, Refused, fields, ident
 from .withheld import names
 from .workflows import SCREENING
 
+MEMBER = "member"  # the role of every person; a watch needs it (release.py declares it)
 JOB = "run-watch"  # the job, and the operation it runs
 STARTS = {"daily": "start-daily-watches", "weekly": "start-weekly-watches"}
 OPERATIONS = (
@@ -90,8 +91,12 @@ Work = Callable[["_Firing", OperationCall, Context], Awaitable[dict[str, object]
 
 
 class Admission:
-    """The one place a scheduled run asks whether a person is still admitted: batten's question
+    """The one place a scheduled run asks about a person: batten's roster question
     (people:read:roster), put to the host as the run's own batch identity.
+
+    It answers with one person's id and the roles they hold, or nothing; it lists nobody and gives
+    no name or address. It reads the roster the deployment was prepared with (and invitations),
+    not live workspace membership, so "admitted" means "on the roster".
 
     Whether a run may ask is open (decision D8). Until `asks` is set, nobody is admitted and
     every run is skipped as `owner_not_active`. A question that cannot be answered, or that the
@@ -102,18 +107,29 @@ class Admission:
         # The host's own map of database role to person, set when it opens the tables.
         self.people: Mapping[str, str] = {}
 
-    async def person(self, context: Context, person: str) -> bool:
+    async def _roster(self, context: Context, person: str) -> Person | None:
         if not self.asks:
-            return False
+            return None
         try:
-            return await context.person(person) is not None
+            return await context.person(person)
         except PeopleError:
-            return False
+            return None
 
-    async def owner(self, context: Context, role: str) -> bool:
-        """Whether the person behind a watch's owner role is still admitted."""
+    async def person(self, context: Context, person: str) -> bool:
+        """Whether the person is on the roster."""
+        return await self._roster(context, person) is not None
+
+    async def owner(self, context: Context, role: str) -> str:
+        """Why the person behind a watch's owner role may not own it now, or empty. Not on the
+        roster is `owner_not_active`; on it without the role that allows a watch (when the host
+        says the roles it gave are all of them) is `owner_role_missing`."""
         person = self.people.get(role)
-        return person is not None and await self.person(context, person)
+        found = None if person is None else await self._roster(context, person)
+        if found is None:
+            return "owner_not_active"
+        if found.roles_complete and MEMBER not in found.roles:
+            return "owner_role_missing"
+        return ""
 
 
 class CollectHooks:
@@ -234,8 +250,7 @@ class _Firing:
     async def _unfit(self, context: Context, row: Mapping[str, str]) -> str:
         if row["wat_status"] != "running":
             return "watch_not_running"
-        owner = await self.admission.owner(context, row["wat_owner"])
-        return "" if owner else "owner_not_active"
+        return await self.admission.owner(context, row["wat_owner"])
 
     async def _collect(
         self,

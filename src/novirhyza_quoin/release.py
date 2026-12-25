@@ -51,8 +51,8 @@ from .workflows import AGENT as ENGAGEMENT_QA
 from .workflows import MODEL_SETTINGS, SCREENING, WITHOUT_SEARCH
 
 MEMBER = (
-    "member"  # the role of every person; the row rules decide which records they see
-)
+    collect.MEMBER
+)  # the role of every person; the row rules decide which records they see
 # The role of the identity that scheduled runs have. The manifest marks their operations as jobs,
 # and batten still wants that identity to hold one of their roles.
 RUNNERS = "watch_runner"

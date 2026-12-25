@@ -76,6 +76,31 @@ async def test_with_no_mail_channel_the_alert_is_recorded_and_nothing_is_sent(
     assert rows(quoin, STATE, watch) == [("sent",)]
 
 
+async def test_an_alert_that_waited_too_long_is_expired_and_never_sent(
+    quoin: Quoin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ident, watch = await running(quoin, recipients=["lead"])
+    quoin.mail.messages.clear()
+    with monkeypatch.context() as unconfigured:
+        unconfigured.setattr(alerts, "CHANNEL", "not-configured")
+        await run_watches(quoin.host, "daily")
+        assert rows(quoin, STATE, watch) == [("waiting",)]
+        rows(
+            quoin,
+            "UPDATE quoin_app.watch_findings SET fin_found_at = %s WHERE fin_watch = %s",
+            "2020-01-01T00:00:00Z",
+            watch,
+        )
+        await run_watches(quoin.host, "daily")
+    assert rows(quoin, STATE, watch) == [("expired",)]
+    seen = await quoin.call("analyst", "watch_coverage", watch_id=watch)
+    assert cast(Any, seen.result["alerts"])["expired"] == 1  # the owner can see it
+    # A channel arrives: the expired alert is not sent.
+    await run_watches(quoin.host, "daily")
+    assert quoin.mail.messages == []
+    assert rows(quoin, STATE, watch) == [("expired",)]
+
+
 async def test_a_run_for_an_owner_who_is_no_longer_admitted_is_skipped(
     quoin: Quoin,
 ) -> None:
