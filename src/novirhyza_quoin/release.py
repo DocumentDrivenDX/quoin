@@ -80,7 +80,7 @@ class Workflow:
     administered: tuple[Operation, ...] = ()
 
 
-WEB = {"connections": public_web.SETTINGS}
+WEB = {"connections": ()}  # `write` declares them from `public_web.settings()`
 WORKFLOWS = {
     str(part.agent["id"]): part
     for part in (
@@ -249,7 +249,13 @@ def write(
     names = set(chosen)
     if not names or not names <= set(WORKFLOWS):
         raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
-    parts = [part for name, part in WORKFLOWS.items() if name in names]
+    parts = [
+        replace(part, settings={**part.settings, "connections": public_web.settings()})
+        if "connections" in part.settings
+        else part
+        for name, part in WORKFLOWS.items()
+        if name in names
+    ]
     if (
         any("connections" in part.settings for part in parts)
         and public_web.HOST == public_web.PLACEHOLDER_HOST

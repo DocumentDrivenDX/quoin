@@ -20,6 +20,8 @@ from novirhyza_quoin import (
     fabricated,
     public_web,
     release,
+    research,
+    watch,
     workflows,
 )
 from novirhyza_quoin.demo import DemoModel
@@ -149,7 +151,7 @@ def test_no_provider_no_release_with_the_public_web(tmp_path: Path) -> None:
 
 
 def test_the_connection_declares_its_limits() -> None:
-    (declared,) = public_web.SETTINGS
+    (declared,) = public_web.settings()
     assert declared["limits"] == {
         "timeout_ms": public_web.TIMEOUT_MS,
         "response_bytes": public_web.RESPONSE_BYTES,
@@ -159,6 +161,25 @@ def test_the_connection_declares_its_limits() -> None:
         public_web.TIMEOUT_MS,
         public_web.RESPONSE_BYTES,
     )
+
+
+def test_a_release_declares_the_host_its_binding_approves(
+    tmp_path: Path, chosen: None
+) -> None:
+    release.write(tmp_path, EVERY, MAIL)
+    _, declared = read(tmp_path)
+    (found,) = declared["connections"]
+    approved = public_web.binding(RecordedWeb()).caps.approved_hosts
+    assert {found["host"]} == set(approved) == {"provider.example"}
+
+
+@pytest.mark.parametrize("name", EVERY)
+def test_a_workflow_declares_the_connection_with_a_web_hook(name: str) -> None:
+    """`databricks.bindings` binds the egress where a web hook is declared, so the two go
+    together in every workflow."""
+    part = release.WORKFLOWS[name]
+    web_hooks = {*research.WebHooks().hooks(), *watch.WatchHooks().hooks()}
+    assert ("connections" in part.settings) == bool(web_hooks & set(part.hooks))
 
 
 def test_a_release_can_leave_the_document_search_out(tmp_path: Path) -> None:

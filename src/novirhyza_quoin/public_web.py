@@ -26,14 +26,20 @@ PLACEHOLDER_HOST = "public-web.example"  # a name for tests; it is no provider's
 HOST = PLACEHOLDER_HOST  # the provider's host: set it where the provider is bound
 TIMEOUT_MS = 10_000  # one call to the provider
 RESPONSE_BYTES = 1_048_576  # of one answer, which holds a page of MAX_PAGE characters
-SETTINGS: list[dict[str, object]] = [
-    {
-        "id": CONNECTION,
-        "host": HOST,
-        "methods": ["GET"],
-        "limits": {"timeout_ms": TIMEOUT_MS, "response_bytes": RESPONSE_BYTES},
-    }
-]
+
+
+def settings() -> list[dict[str, object]]:
+    """The connection a release declares, for the provider host as it is now."""
+    return [
+        {
+            "id": CONNECTION,
+            "host": HOST,
+            "methods": ["GET"],
+            "limits": {"timeout_ms": TIMEOUT_MS, "response_bytes": RESPONSE_BYTES},
+        }
+    ]
+
+
 MAX_RESULTS = 10
 MAX_ITEMS = 20  # of one source that are read at a time
 MAX_PAGE = 20_000  # characters of a page that are archived

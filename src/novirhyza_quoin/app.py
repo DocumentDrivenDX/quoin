@@ -144,7 +144,7 @@ def application(
         capability_settings={
             "model": MODEL_SETTINGS,
             "agents": AGENTS,
-            "connections": public_web.SETTINGS,
+            "connections": public_web.settings(),
             "vector_search": search.SETTINGS,
             "jobs": collect.JOBS,
             "schedules": collect.SCHEDULES,
