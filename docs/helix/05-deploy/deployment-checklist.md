@@ -25,7 +25,7 @@ batten commit f0aa0984 (the head of batten pull request 296 before its squash me
 files are byte-identical, the run was not repeated on e41cd13d): the App started, readiness and the first page
 answered, and one engagement-qa question was answered. What remains is the [second sign-in](#what-the-second-test-person-does) and the recorded run with
 both people. A run on 2026-12-25 on batten at ffbec22c (pull request 318) started the App with no certificate
-setting and read rows; steps 1 to 6 ran as written, step 7 by a loop script that is not committed, run by the operator who ran the job ([runbook status](runbook.md)). [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
+setting and read rows; steps 1 to 6 ran as written, step 7 by a loop script that is not committed, run by the operator who ran the job. A second run the same day did step 7 with the committed `deploy/job/approve_release.py`, ran the smoke test with one person's token (9 passed, 0 failed, 2 not run, the agent turn with a tool call among the passed), and found the audit rows from before an App restart still there; a second person is still not shown ([runbook status](runbook.md)). [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
 
 ## Release
 

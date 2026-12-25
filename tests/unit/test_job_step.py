@@ -99,9 +99,10 @@ def test_env_may_not_replace_the_credential_variable() -> None:
 
 def test_step_7_approves_only_the_requests_of_the_release(tmp_path, capsys) -> None:
     source = SOURCE.parent / "approve_release.py"
-    spec = importlib.util.spec_from_file_location("approve_release", source)
-    approve = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(approve)
+    found = importlib.util.spec_from_file_location("approve_release", source)
+    assert found is not None and found.loader is not None
+    approve = importlib.util.module_from_spec(found)
+    found.loader.exec_module(approve)
     document = {
         "extensions": {
             "batten.environment": {

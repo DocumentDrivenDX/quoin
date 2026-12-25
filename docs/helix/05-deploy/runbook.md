@@ -32,18 +32,24 @@ people's sessions. The lock files at that commit have the digests of the proof r
 (`databricks-apps.json` `sha256:47d1b991b40b81e46969b4e91cfdffe81d5601f2879ca07cdbc4a1771f3db31f`). Everything
 the rehearsals created was deleted. A step marked **(waits)** cannot be done yet.
 
-A further run on 2026-12-25 used batten `main` at ffbec22c (pull request 318, which has 296 in it; its six lock
-files are byte-identical to those of e41cd13d) for a per-person installation of Quoin's own release, with steps
-1 to 6 as written and the step script of `deploy/job/` (step 7 was done by a loop script that is not committed), and **without any certificate setting** in the App:
-the in-workspace steps passed (the role query, `stores-migrate`, `tables-migrate --install` and `--grant-batch`,
-and, by that uncommitted loop script run as a job by the operator who ran the job, the approval of 21 permission requests); the App reached `RUNNING` and
-`/api/readiness` answered `ready` with `host` running, `audit` ready and `agent_store` open; the first page
-loaded; `load_fabricated_records` (11 records, 3 documents indexed) and `list_engagements` read rows; the deployed
-`app.yaml` has no `BATTEN_LAKEBASE_CA_FILE` or `SSL_CERT_FILE`, and the App's log (386 lines) has no certificate,
-TLS or `database_unavailable` line. The platform does not show an App's running environment, so the first of
-these rests on the deployed file. Not run: an engagement-qa question, the smoke test, a second person, and the
-shared person role (Quoin's release cannot use it, see below). The installation and everything it created were
-deleted.
+A second run on 2026-12-25, from the branch that adds step 7's script, used the same batten (`ffbec22c`) for a
+per-person installation of Quoin's own release, with steps 1 to 8 as written and **step 7 done the committed way**,
+by `deploy/job/approve_release.py` through the step script. It took 24 minutes from the first resource to the start of the
+deletion (the restart included), and the deletion a few minutes more. It ran: the role query, `stores-migrate`, `tables-migrate --install` and
+`--grant-batch`, each as a job (the first attempt of the step 7 job failed and the second ran on x86_64, as
+described below); the first start stopped on `permission_pending`; the step 7 job approved 21
+requests, all of the release, and left none pending or untouched; the App then reached `RUNNING`, `/api/readiness`
+answered with `host` running, `audit` ready and `agent_store` open; the first page loaded; `load_fabricated_records`
+read 11 records and 3 documents indexed. The smoke test, with one person's token, gave 9 passed, 0 failed, 2 not
+run (the two that need a second person); the passed ones include the agent turn, in which the model called a tool
+and answered a question of engagement-qa on the App. The App was then restarted (`apps stop`, `apps start`) and the
+smoke test run again, with the same counts. The audit query of step 8.4, run as a job (`deploy/job/audit.py`),
+counted 216 rows before the restart and 406 after it, with the first row's time unchanged, so the rows from before
+the restart were still there. The deployed `app.yaml` has no `BATTEN_LAKEBASE_CA_FILE` or `SSL_CERT_FILE`, and the
+log of the restarted App has no certificate, TLS or `database_unavailable` line. Not shown: a second person (the
+refused document and the other person's sessions are still `not run`), and the shared person role (Quoin's release
+cannot use it, see below). The installation and everything it created were deleted, the Lakebase project included,
+and a listing found nothing left.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
@@ -460,6 +466,9 @@ This step needs steps 5 and 6: the page, the records and the smoke test need the
    SELECT at, operation, status FROM batten_store.audit_events ORDER BY seq DESC LIMIT 20;
    ```
 
+   In the workspace, `deploy/job/audit.py` runs it as a step (`script`), and first prints the number of rows and the
+   first row's time: the number grows and the time stays when the rows from before the restart are kept.
+
 5. Keep the output out of this repository. It is operational data.
 6. When a test deployment is no longer needed, remove
    [everything it created](deployment-checklist.md#what-is-created-and-removed-afterwards).
@@ -699,7 +708,7 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
    `databricks jobs delete-run <run id>`.
 
 The same job answers the queries of step 5 (the platform's role names and the database's number) when the
-script runs a short `psycopg` query in the venv in place of the batten command (`script`: `roles.py`).
+script runs a short `psycopg` query in the venv in place of the batten command (`script`: `roles.py`); `deploy/job/audit.py` runs the query of step 8.4 that way.
 
 ### The settings of a step
 
