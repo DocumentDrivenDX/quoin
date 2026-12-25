@@ -1,0 +1,18 @@
+# How Databricks Apps starts a release on the shared person role. Copy it to the App's source directory and
+# fill in the values marked "fill in"; see docs/helix/05-deploy/runbook.md, "The shared person role".
+# No secret belongs in this file. The App has no database resource: its connection string and the identity
+# key come from secret resources. Apps installs requirements.txt, which batten's preparation writes (ADR-024).
+command: [python, -P, -m, novirhyza_quoin.databricks]
+env:
+  - {name: BATTEN_APP_ORIGIN, value: "fill in: the App's exact https address"}
+  - {name: BATTEN_ENVIRONMENT_SHA256, value: "fill in: the digest the preparation script printed"}
+  - {name: BATTEN_MANIFEST_AUTHORS, value: "fill in: user:<email> of each author of the release"}
+  - {name: QUOIN_MODEL_ENDPOINT, value: databricks-gpt-5-4-mini}
+  - {name: QUOIN_MODEL_TOKENS, value: "100000"}
+  - {name: BATTEN_POSTGRES_RESOURCE, value: "postgres:quoin"}
+  - {name: BATTEN_IDENTITY_VERIFICATION, value: token}
+  - {name: BATTEN_AUDIT_DIRECTORY, value: /tmp/batten-audit}
+  - {name: BATTEN_LEDGER_KEY, valueFrom: ledger-key}
+  - {name: BATTEN_HOST_MATERIAL, valueFrom: host-material}
+  - {name: BATTEN_IDENTITY_KEY, valueFrom: identity-key}
+  - {name: BATTEN_DATABASE_URL, valueFrom: database-url}
