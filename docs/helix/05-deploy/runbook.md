@@ -194,7 +194,8 @@ that is filled in.
 
 `--operator-install` also writes `$REL/operator-requirements.txt`, the hash-pinned install file of batten's
 `databricks-operator` profile (ADR-025): the App's lock plus `umf-codegen`, `umf-weft` and
-`umf-migration-runtime`, with the same five wheels' hashes. It must be outside `$SRC`.
+`umf-migration-runtime`, with the hashes of Batten's four wheels. Quoin's own wheel is left out: the operator
+check refuses it. It must be outside `$SRC`.
 
 It prints the environment SHA-256 and names every operation that nobody may call. Read the documents
 it wrote. Record the SHA-256; it goes into `app.yaml`, and the host refuses documents that differ.
@@ -215,6 +216,10 @@ install file other than the declared one. Run the preparation again after any ch
    (cd "$SRC" && "$REL/operator/bin/python" -m pip install --find-links "$REL/runtime" \
      -r "$REL/operator-requirements.txt")
    ```
+
+   There are two venvs because the two checks differ: the preparation venv above holds Quoin's wheel and the
+   `authoring` extra, which the operator check refuses, and the operator venv holds exactly the operator lock,
+   which the App's check refuses.
 
    The install file names the wheels as `./wheels/<file>`, so run pip from `$SRC`. The venv holds exactly the
    operator lock, and the operator check refuses it if anything else is installed (the application's own
@@ -328,7 +333,7 @@ install does this step for you.
 ### 6. Deploy the App **(waits)**
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted.
+and the batch role is granted. It also waits on batten pull request 296 (still open), which adds `umf-codegen` to the App's lock.
 
 > **The App stops at start on 2026-12-25 even then.** With steps 4, 5 and 7 done, the log ends:
 > `batten/umf_postgres/hosted_tables.py, line 143, in open` (`await observe_table_head_async(...)`), then
@@ -437,7 +442,7 @@ scheduled run is skipped as `owner_not_active`.
 **The jobs run as the App's own service principal**, and no other. The database has one runtime
 login, the App's, and step 5 let that login act as the batch role.
 
-1. Print the definitions. There are three: `run-watch`, and the daily and weekly schedules that start
+1. Print the definitions, in the operator venv (`job-definitions` runs the operator check). There are three: `run-watch`, and the daily and weekly schedules that start
    it. `task.json` is the compute, with Quoin's and batten's wheels in its libraries or environment.
 
    ```sh
@@ -464,6 +469,94 @@ login, the App's, and step 5 let that login act as the batch role.
 5. Confirm one daily watch on the page, start the daily job by hand with
    `databricks jobs run-now <job id>`, and check that a `run-watch` run follows and that the page shows
    it. Only then resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.
+
+## The shared person role
+
+One database role serves every person, and the host signs each table call with who it is for (batten SD-035).
+Nobody is added to the tables: the host admits a person on their first call, by the roster, an admitting group or
+an invitation, and writes `people_seen` and one `identity:first_admission` audit row in the same transaction.
+The database no longer separates people by role; the owner accepted that on 2026-12-21, and that the
+platform's superuser role can read the signing key and so sign as anybody.
+
+**Which release.** The model may use `owner`, `allow`, `deny`, `via` and `related` rules. UMF's first shared
+release refuses group rules and `currentPrincipal`, so `tables-migrate --install` stops on a model that has them.
+**Quoin's own model uses `currentPrincipal`**, so Quoin's release installs [per person](#first-deployment), until
+UMF builds group rules for the shared role (batten SD-035 slice 7). Nothing converts one installation into the
+other. This section is for a release that passes, and the stores binding it declares must list `audit` and
+`identity`.
+
+Run the steps of [First deployment](#first-deployment) as written, except as listed here. The files are in
+`deploy/shared/`.
+
+| Step | On the shared person role |
+|---|---|
+| Set-up | Also `export LOGIN=quoin_host`: the one database login of the host, and the name of `identityHostLogin`. |
+| 1 | Use `deploy/shared/databricks.yml`. The App has **no database resource**. Lakebase gives a login it makes for an App the `REPLICATION` attribute, which nobody can remove, and UMF refuses such a login as the host login (`identity-login-invalid`). Make four secrets before `bundle deploy`: `ledger-key` and `host-material` as in step 1, and `identity-key` and `database-url`, each with a placeholder (`printf pending \| databricks secrets put-secret "$NAME" identity-key`). Step 5 and A below replace them. |
+| 1, after the deploy | Turn on password logins for the project, which are off by default: `databricks postgres update-project projects/$NAME spec.enable_pg_native_login --json '{"spec": {"enable_pg_native_login": true}}'`. Then do [A](#a-the-host-login), below. |
+| 3 | Fill in `deploy/shared/data-binding.json` (it names no endpoint: the connection string is in the App's secret). The roster, `identities.json`, is as before and still names who may sign in. There is no `people.json`: use `deploy/shared/roles.json`, which is `{"people": {}, "memberships": {}}`. |
+| 4 | `stores-migrate ... --login "$LOGIN"` in place of the App's application id. The stores' runtime login is the host login. |
+| 5 | Use `deploy/shared/table-configuration.json`. The model's names come from the release, and `identityHostLogin` is `$LOGIN`. Skip the check that the roster and people agree, and the `people.json` copy. Install with `--config roles.json --identity-key-secret "$NAME/identity-key"`, and `--login "$LOGIN"`; `--grant-batch` is not needed, because the host login may act as the batch role. The install writes the key to the installation and to the secret in one transaction, and prints the key's id and a fingerprint, never the key. |
+| 6 | Copy `deploy/shared/app.yaml`, which adds `BATTEN_IDENTITY_KEY` and `BATTEN_DATABASE_URL` and drops `ENDPOINT_NAME`. |
+| 7 | As written: `permissions` runs no start check. A job of the deployment (step 9) needs the same two secrets. |
+| 8 | Use the checks of [B](#b-check-it-with-two-people) in place of the smoke test's two-person checks. |
+
+### A. The host login
+
+As the provisioning identity, in a job, in the operator venv ([how](#running-a-database-step-inside-the-workspace)). The job does the whole of this and
+prints none of it.
+
+1. Create the login with nothing but `LOGIN`, and give it a password made on the client:
+
+   ```python
+   db.execute(sql.SQL("CREATE ROLE {} LOGIN NOREPLICATION NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS")
+              .format(sql.Identifier(login)))
+   password = secrets.token_urlsafe(32)
+   verifier = db.pgconn.encrypt_password(password.encode(), login.encode(), b"scram-sha-256").decode()
+   db.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(login), sql.Literal(verifier)))
+   ```
+
+   The server receives a SCRAM verifier, not the password, so no server log or `pg_stat_statements` keeps it.
+2. Write the whole connection string to the `database-url` secret: `host`, `port`, `dbname`, `user`, `password`,
+   `sslmode=verify-full` and `sslrootcert=/etc/ssl/certs/ca-certificates.crt`, with
+   `WorkspaceClient().secrets.put_secret`. Never print it.
+
+Rotating the password is a short outage: calls answer `503` from `ALTER ROLE ... PASSWORD` until a new
+deployment (about 27 seconds on the development workspace), because UMF names exactly one host login.
+
+### The key and the job's sign-in
+
+`--identity-key-secret` writes the secret with `WorkspaceClient()`, in the command's child process, which
+cannot sign in by itself (see [the job's script](#running-a-database-step-inside-the-workspace)). Give the
+child `DATABRICKS_HOST` and `DATABRICKS_TOKEN` from the job's own client for the install only. **Not yet run
+this way**: the workspace run of SD-035 5.2 did not record how the secret was written. If that fails the
+install stops with `identity_key_store_failed` and nothing is installed.
+
+A key change is two commands as the provisioning identity (`--add-key`, then `--remove-key OLD_ID` after every
+instance has restarted); a host reads the key only at start. See batten's hosting guide, "Install on the
+shared person role".
+
+### B. Check it with two people
+
+Each test person opens the App once in a browser and consents. Then:
+
+1. Person one adds a note or any record of their own and lists their records. Person two lists theirs. Neither
+   sees the other's. `people_seen` holds one row for each, and the audit record one `identity:first_admission`
+   for each:
+
+   ```sql
+   SELECT subject FROM batten_store.people_seen;
+   SELECT count(*) FROM batten_store.audit_events WHERE operation = 'identity:first_admission';
+   ```
+2. A person on the roster who was never installed anywhere reads and writes at their first call, with no
+   `--add-person`, no restart and no change of the database.
+3. Remove person two from `identities.json`, prepare and deploy again (steps 3 and 6), and have them call again.
+   They are refused. Where a group admits people, taking someone out of the group ends their access within
+   60 seconds on every instance.
+4. A different `BATTEN_IDENTITY_KEY` stops the start with `the identity key is not one of the installation's`,
+   and none stops it with `BATTEN_IDENTITY_KEY required`. Neither the key nor the password appears in the App's
+   log, the audit record, `app.yaml` or any answer.
+
+Nothing in 1 to 4 has been run on a workspace with two people; SD-035 5.2 ran one.
 
 ## Running a database step inside the workspace
 
@@ -552,9 +645,11 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
+| `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
+| `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |
 
 Apps sets `DATABRICKS_HOST`, and `PGHOST`, `PGDATABASE` and `PGUSER` from the database resource. Leave `PGPASSWORD` and
-`BATTEN_DATABASE_URL` unset in the App.
+`BATTEN_DATABASE_URL` unset in the App, except on the shared person role, which has no database resource.
 
 ## Operator Entry Points
 
@@ -650,7 +745,7 @@ own records are there.
 |---|---|---|---|
 | Upgrade the tables | A release changes the model | Step 5, with three changes: `tables-prepare` also takes `--previous-model`, `--previous-migration` (the file of the last install or upgrade) and a new `--migration-id`; `tables-migrate --plan` gives the head; and `tables-migrate` takes `--expected-head <head>` in place of `--install` and its config. The commands are in batten's hosting guide, "Upgrade UMF tables" | It prints a new head; record it. Not rehearsed by Quoin |
 | Remove a person | They may no longer use Quoin | Take them out of `identities.json`, then steps 3 and 6. They stay in the tables' list of people, so the check in step 5 then names them | They can no longer sign in |
-| Add a person | They should use Quoin | Add them to `identities.json` (steps 3 and 6), then, as the identity that installed the tables, `tables-migrate --add-person <email> --user-id <workspace user id> --group <group>`, and restart the App: it reads the people when it starts. The command is in batten's hosting guide, "Add a person to installed tables". Someone only in `identities.json` can sign in, but every call that uses a table is `unavailable` | It prints `added`; they can open their engagements. Not rehearsed by Quoin |
+| Add a person | They should use Quoin | Add them to `identities.json` (steps 3 and 6), then, as the identity that installed the tables, `tables-migrate --add-person <email> --user-id <workspace user id> --group <group>`, and restart the App: it reads the people when it starts. The command is in batten's hosting guide, "Add a person to installed tables". Someone only in `identities.json` can sign in, but every call that uses a table is `unavailable`. **On the [shared person role](#the-shared-person-role)** there is no such command (it refuses `shared_profile`): `identities.json` alone, steps 3 and 6 | It prints `added`; they can open their engagements. Not rehearsed by Quoin |
 | Renew approvals | Before 90 days | `permissions list`, then step 7 | None pending |
 | Withdraw a permission | It is no longer wanted | `permissions revoke <id> --as user:<email> --reason "..."` | The next call that needs it is refused |
 | Look at the audit record's size | Monthly | Count the rows of `batten_store.audit_events` | Batten removes none |

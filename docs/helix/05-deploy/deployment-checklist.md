@@ -195,7 +195,7 @@ watch. "In the pin" means that the batten release in `pyproject.toml` has it.
 |---|---|---|
 | `umf-core`, `umf-access`, `umf-codegen` 0.10.24 | On PyPI; in the pin | QA |
 | `umf-migration-runtime` 0.10.24 | Attached to UMF's GitHub release `umf-v0.10.24` (`umf-v0.10.21` is gone), not on PyPI. The operator downloads it. Batten's operator profile locks it (ADR-025); the operator venv of [step 3](runbook.md#3-prepare-and-review-the-deployment-documents) installs it | QA |
-| Shared roles: roles own the tables, and a person is known by a signed identity | Paused by the owner on 2026-12-18 (batten SD-022). Nothing waits for it: batten row 12 adds people one at a time | Nothing now |
+| Shared roles: one role owns the person side of the tables, and a person is known by a signed identity | Resumed by the owner on 2026-12-21 (batten SD-035). Built and released in UMF 0.10.24 and served by batten's Databricks host; run once on the development workspace with one person. The runbook has [its steps](runbook.md#the-shared-person-role); they have not been run. **Quoin's own model uses `currentPrincipal`, which the first shared release refuses**, so Quoin installs per person until UMF has group rules for it (batten SD-035 slice 7) | Not the first deployment of Quoin; a release without group rules |
 | `novirhiza-tether` 0.4.2 | On PyPI; in the pin | QA |
 | Tether accepts a tool call whose arguments are an empty string | Since Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
 | `@tether/client`, `@tether/react`, `@tether/ui` | **Not on npm.** The page Quoin has does not use them; the later web application does | Quoin's first release (ADR-004) |

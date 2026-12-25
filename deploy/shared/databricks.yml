@@ -1,0 +1,42 @@
+# The workspace resources of one deployment on the shared person role: a Lakebase project and the App.
+# The App has no database resource, only secret resources: Lakebase gives a login it makes for an App
+# REPLICATION, which UMF refuses as the host login. It creates no schema, no secret, no login and no
+# permission approval; those are steps of docs/helix/05-deploy/runbook.md, "The shared person role".
+bundle:
+  name: quoin-shared  # fixed text: a second deployment by the same person needs another name in its copy
+
+variables:
+  name:
+    description: The name of every resource, and of the secret scope made before it
+    default: quoin
+  source:
+    description: The App's source directory, with app.yaml, requirements.txt, wheels and deployment
+    default: ./quoin-app
+
+resources:
+  postgres_projects:
+    database:
+      project_id: ${var.name}
+      display_name: ${var.name}
+      pg_version: 18
+  apps:
+    quoin:
+      name: ${var.name}
+      description: Governed AI workflows, with fabricated data
+      source_code_path: ${var.source}
+      user_api_scopes: [model-serving]
+      compute_min_instances: 1
+      compute_max_instances: 1
+      resources:
+        - name: ledger-key
+          secret: {scope: "${var.name}", key: ledger-key, permission: READ}
+        - name: host-material
+          secret: {scope: "${var.name}", key: host-material, permission: READ}
+        - name: identity-key
+          secret: {scope: "${var.name}", key: identity-key, permission: READ}
+        - name: database-url
+          secret: {scope: "${var.name}", key: database-url, permission: READ}
+
+targets:
+  dev:
+    default: true

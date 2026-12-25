@@ -1,0 +1,7 @@
+{
+  "provider": "batten.umf_postgres.hosted",
+  "settings": {
+    "connection": "dsn",
+    "identity": "shared"
+  }
+}

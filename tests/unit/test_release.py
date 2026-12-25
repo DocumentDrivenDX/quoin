@@ -232,3 +232,33 @@ def test_the_table_configuration_to_fill_in_is_the_model_and_what_the_platform_o
     }
     assert all(names == sorted(set(names)) for names in platform.values())
     assert platform["toleratedExtensions"] == ["vector"]
+
+
+def test_the_shared_person_role_files_agree_with_each_other_and_with_the_model() -> (
+    None
+):
+    shared = DEPLOY / "shared"
+    settings = yaml.safe_load((shared / "app.yaml").read_text())["env"]
+    bundle = yaml.safe_load((shared / "databricks.yml").read_text())
+    (deployed,) = bundle["resources"]["apps"].values()
+    given = {resource["name"] for resource in deployed["resources"]}
+    assert {s["valueFrom"] for s in settings if "valueFrom" in s} == given
+    assert not any("postgres" in resource for resource in deployed["resources"])
+    per_person = {
+        s["name"] for s in yaml.safe_load((DEPLOY / "app.yaml").read_text())["env"]
+    }
+    assert {s["name"] for s in settings} == (per_person - {"ENDPOINT_NAME"}) | {
+        "BATTEN_IDENTITY_KEY",
+        "BATTEN_DATABASE_URL",
+    }
+    written = json.loads((shared / "table-configuration.json").read_text())
+    login = written["identityHostLogin"]
+    assert written["identityProfile"] == "umf.signed-identity/0.1"
+    assert written["identityKeyReaders"] == ["databricks_superuser"]
+    assert login not in {written[k] for k in ("ownerRole", "personRole", "batchRole")}
+    assert json.loads((shared / "roles.json").read_text()) == {
+        "people": {},
+        "memberships": {},
+    }
+    binding = json.loads((shared / "data-binding.json").read_text())
+    assert binding["settings"] == {"connection": "dsn", "identity": "shared"}
