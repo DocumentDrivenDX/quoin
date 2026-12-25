@@ -39,8 +39,14 @@ Options were a new repository, a package inside praxis-harness, or batten `examp
    one commit of batten main. Since 2026-12-24 they come from PyPI at 0.1.0a5, pinned with `==` in
    `pyproject.toml` and with hashes in `uv.lock`; the git sources are gone. Tether comes from
    PyPI at the version batten pins.
-   **Amended 2026-12-25:** until batten publishes the code the App is built from, development and CI run on batten at
-   that commit, as git sources of the four packages in `pyproject.toml` (the build pin); the sources go when the release exists.
+   **Amendment proposed 2026-12-25, waiting for the owner's acceptance:** until batten publishes the code the App is
+   built from, development and CI run on batten at that commit, as git sources of the four packages in `pyproject.toml`
+   (the build pin); the sources go when the release exists. What this gives up: (a) the commit is fixed, but uv builds
+   the four packages on the spot with the build backend their `pyproject.toml` names (`hatchling==1.33.0`), whose own
+   dependencies are neither pinned nor hashed, and no hash covers the result; the App's wheels (runbook step 2) are
+   built from the same commit with the same `uv build --wheel`, so that is no new exposure there, only now in
+   development and CI too; (b) CI needs GitHub to fetch batten, which PyPI did not need; (c) Quoin's own wheel still
+   requires `==0.1.0a5`, which outside the App resolves to the published code, not the code Quoin was tested on.
 
 ## Why We Chose This
 

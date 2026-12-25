@@ -132,8 +132,8 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
 A new batten changes the host, the operator commands and perhaps UMF. It needs a batten release at a pinned
 version, and the owner's word that this release is the one to deploy. Everything in 2.1 applies, and in addition:
 
-1. Move every `==` pin of batten together in `pyproject.toml` and `uv.lock`, and in the constraints the
-   preparation uses. Never one alone **[read]**: AGENTS.md. This is a change to the repository with its own review.
+1. Move batten's one `rev` in `pyproject.toml` (the four sources), `uv.lock` and the constraints the
+   preparation uses together, as item 2 says; from a release on PyPI, the `==` pins instead. Never one alone **[read]**: AGENTS.md. This is a change to the repository with its own review.
 2. Name the new batten commit as the one `rev` of the four sources in `pyproject.toml`, run `uv lock` and copy the constraints
    (the comment above them says how); `BATTEN_COMMIT` is read from there. Check it out in `$BATTEN` (the variables of the runbook's first
    deployment), then rebuild batten's four wheels from it as runbook step 2 does; from a release on PyPI, download them
