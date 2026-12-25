@@ -281,13 +281,14 @@ install file other than the declared one. Run the preparation again after any ch
      --author user:<workspace user name> [--author user:<workspace user name> ...]
    ```
 
-   Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
+   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space, `<`, `>` or comma) or `QUOIN_NO_AUTHORS` says `release-has-no-authors` with the authors line absent (`--no-authors` writes it); both together are refused. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
    letter case included: the person signs in, or you read it with `databricks current-user me` on their profile
    (`userName`), or in the workspace's user list. Batten compares the entries with letter case kept, and the step
    script builds `--as` from the name the same way, so **an author written with another spelling is not stopped**.
    Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors`, which prints that
    the stop on self-approval is off for this release (a one-person rehearsal needs it); without either the script
-   writes nothing. On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
+   writes nothing. The local host and development runs do not need the variable; the check is Quoin's Databricks
+   entries only. On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
    The authors are fixed when the App first submits this revision's requests, which is its first start: a list set
    later changes nothing for that revision, and a mistake needs a new release revision. Quoin passes batten no list
    of its own, so the variable is the only source (batten refuses to start when both are set and differ), and for
@@ -475,14 +476,20 @@ outside it.
    | The documents are not the deployed ones, or the arguments are wrong | Refused, exit 2 | Fix the settings |
 
 4. **The approver is the job's run-as identity, and the settings decide nothing about it.** The step script itself puts
-   `--as user:<that identity's user name>` right after the name of `approve`, `approve-release`, `reject` and
-   `revoke`, and refuses a settings file that holds an argument `--a` or `--as` (or either with `=`), so that no
+   `--as user:<that identity's user name>` right after the name of `approve`, `approve-release`, `reject`,
+   `revoke` and `prune` (the subcommands whose parser requires `--as`; a test compares the list with batten's), and refuses a settings file that holds an argument `--a` or `--as` (or either with `=`), so that no
    abbreviation can choose another approver. The identity is the one who submits the job, or the `run_as` of the
    submit settings. The ledger key goes only to batten's `permissions` command (`ledger: true` is refused with
    `script`, and with any other command). Batten takes `--as` as given and refuses it only when it is the requester
    or one of the release's authors, so **the person who runs step 7 must not be an author of the release**: who
    counts as an author is [step 3](#3-prepare-and-review-the-deployment-documents), item 5. To approve one request
    by hand, with the same job form: `permissions list --status pending`, then `permissions approve -- <request id>`.
+
+   The `args` child, the only one that holds the ledger key, runs isolated (`python -I`), so that no `PYTHON*`
+   variable and no user site can load code into it; a settings `env` key that starts with `PYTHON` is refused. **Write
+   access to the volume is the boundary:** whoever can write the volume controls the wheels and
+   `operator-requirements.txt` the environment is built from, and these rules guard against a wrong settings file, not
+   against that person.
 
 What each group of requests is for. The keys are in the files, not here; a test fails when this column and the files
 disagree about a group:
@@ -810,14 +817,14 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
       `certificate verify failed`);
    3. for step 7, reads the ledger key with `WorkspaceClient().secrets.get_secret(<scope>, "ledger-key")`
       (the value comes back base64-encoded);
-   4. runs the command in a child process of the venv, `/tmp/v/bin/python -P -m
+   4. runs the command in a child process of the venv, `/tmp/v/bin/python -I -m
       batten.hosting.databricks <command> ...`, with the connection string in `BATTEN_PROVISION_DATABASE_URL`
       (steps 4 and 5; do not also set `BATTEN_PROVISION_USER`, which batten then refuses) or in
       `BATTEN_DATABASE_URL` (step 7; the setting `credential`), and `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for
       steps 4 and 5. A child process cannot sign in to the workspace by itself, which is why the job
       passes it the connection string and no more. **Give the child an environment of its own** (`PATH`, `HOME`
       and these variables): the job's own `PYTHONPATH` makes the start check refuse it with `dependency_unapproved:
-      ... sys.path entry ... is not the standard library`. `-P` is required by the start check;
+      ... sys.path entry ... is not the standard library`. `-I` (isolated: it implies the `-P` that the start check requires, and ignores every `PYTHON*` variable and the user site) is used for `args`, and `-P` for `script`;
 
    **Never print the credential or the ledger key, and never put one in a job parameter.**
 3. Run it with `databricks jobs submit --no-wait --json @step.json`:
@@ -863,7 +870,7 @@ script runs a short `psycopg` query in the venv in place of the batten command (
 
 `deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. A key not named here
 stops the script before anything runs, with the key's name in the message: nothing is ignored. So does an `env`
-that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself; `ledger` with `script` or with any command but batten's `permissions`; and an `--a` or `--as` in `args`, which the script adds itself, as `user:<the job's run-as identity>`, to `permissions approve`, `approve-release`, `reject` and `revoke`.
+that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself (or any `PYTHON*` variable); `ledger` with `script` or with any command but batten's `permissions`; and an `--a` or `--as` in `args`, which the script adds itself, as `user:<the job's run-as identity>`, to `permissions approve`, `approve-release`, `reject`, `revoke` and `prune`; and a `PYTHON*` name in `env`, which the isolated child would ignore.
 
 **A settings file never holds a secret.** It sits on the volume and `env` is copied to the child as written. The
 credential, the ledger key, the host login's connection string, the new password and the job's token are made
@@ -916,6 +923,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<workspace user name>`, comma-separated, who then cannot approve its requests. Written by `scripts/prepare_app_yaml.py` from a required input ([step 3](#3-prepare-and-review-the-deployment-documents), item 5); the file in this repository holds a marked placeholder, never an author |
+| `QUOIN_NO_AUTHORS` | `release-has-no-authors`, written by `scripts/prepare_app_yaml.py --no-authors` in place of the authors line: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS` |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |

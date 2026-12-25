@@ -355,3 +355,87 @@ def test_a_real_research_release_is_refused_in_plain_words(
     monkeypatch.setenv(databricks.TOKENS, "100000")
     with pytest.raises(ValueError, match="needs a research provider"):
         databricks.main()
+
+
+@pytest.fixture(autouse=True)
+def release_authors(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Databricks start needs authors; these tests are about other things."""
+    monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", "user:author@example.invalid")
+    monkeypatch.delenv("QUOIN_NO_AUTHORS", raising=False)
+
+
+AUTHORS_TEMPLATE = "fill in: run scripts/prepare_app_yaml.py, which writes the authors (or says there are none)"
+
+
+@pytest.mark.parametrize(
+    ("authors", "no_authors"),
+    [
+        (AUTHORS_TEMPLATE, None),  # the template's own line
+        (None, None),  # no line at all
+        ("author@example.invalid", None),  # a bare address
+        ("user:a@example.invalid, user:b@example.invalid", None),
+        ("user:<email>", None),
+        ("user:a@example.invalid", "release-has-no-authors"),  # both statements
+        (None, "yes"),
+    ],
+)
+def test_a_start_without_real_authors_is_refused_and_submits_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    authors: str | None,
+    no_authors: str | None,
+) -> None:
+    _declared_by(tmp_path, fabricated=True)
+    started: list[object] = []
+    monkeypatch.setattr(
+        databricks.EmbeddedHost, "from_environment", lambda *a, **k: started.append(a)
+    )
+    monkeypatch.chdir(tmp_path / "test")
+    monkeypatch.setenv("DATABRICKS_HOST", "workspace.example.org")
+    monkeypatch.setenv(databricks.ENDPOINT, "chat")
+    monkeypatch.setenv(databricks.TOKENS, "100000")
+    monkeypatch.delenv("BATTEN_MANIFEST_AUTHORS")
+    if authors is not None:
+        monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", authors)
+    if no_authors is not None:
+        monkeypatch.setenv("QUOIN_NO_AUTHORS", no_authors)
+    with pytest.raises(ValueError, match="scripts/prepare_app_yaml.py"):
+        databricks.main()
+    assert started == []  # the host was never composed, so nothing was submitted
+
+
+@pytest.mark.parametrize(
+    ("authors", "no_authors"),
+    [
+        ("user:a@example.invalid,user:B@example.invalid", None),
+        (None, "release-has-no-authors"),
+        ("", "release-has-no-authors"),
+    ],
+)
+def test_a_start_with_real_authors_or_the_statement_proceeds(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    authors: str | None,
+    no_authors: str | None,
+) -> None:
+    _declared_by(tmp_path, fabricated=True)
+    started: list[object] = []
+    monkeypatch.setattr(
+        databricks.EmbeddedHost,
+        "from_environment",
+        lambda *a, **k: type(
+            "H", (), {"serve": lambda self, app: started.append(app)}
+        )(),
+    )
+    monkeypatch.setattr(databricks, "create_app", lambda *_: object())
+    monkeypatch.chdir(tmp_path / "test")
+    monkeypatch.setenv("DATABRICKS_HOST", "workspace.example.org")
+    monkeypatch.setenv(databricks.ENDPOINT, "chat")
+    monkeypatch.setenv(databricks.TOKENS, "100000")
+    monkeypatch.delenv("BATTEN_MANIFEST_AUTHORS")
+    if authors is not None:
+        monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", authors)
+    if no_authors is not None:
+        monkeypatch.setenv("QUOIN_NO_AUTHORS", no_authors)
+    databricks.main()
+    assert len(started) == 1

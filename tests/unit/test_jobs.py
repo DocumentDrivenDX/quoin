@@ -230,3 +230,45 @@ def test_the_entry_refuses_plainly_when_a_secret_is_missing(
 def test_the_entry_needs_its_arguments() -> None:
     with pytest.raises(jobs.Missing, match="bundle and the deployment"):
         jobs.configured(["only-one"])
+
+
+@pytest.fixture(autouse=True)
+def release_authors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", "user:author@example.invalid")
+    monkeypatch.delenv("QUOIN_NO_AUTHORS", raising=False)
+
+
+@pytest.mark.parametrize(
+    ("authors", "no_authors"),
+    [
+        ("fill in: run scripts/prepare_app_yaml.py, which writes the authors", None),
+        (None, None),
+        ("author@example.invalid", None),
+        ("user:a@example.invalid", "release-has-no-authors"),
+    ],
+)
+def test_the_job_entry_without_real_authors_is_refused_before_anything_is_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    authors: str | None,
+    no_authors: str | None,
+) -> None:
+    folder = made(tmp_path / "release")
+    argv = surroundings(monkeypatch, folder, SECRETS, SETTINGS)
+    monkeypatch.delenv("BATTEN_MANIFEST_AUTHORS")
+    if authors is not None:
+        monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", authors)
+    if no_authors is not None:
+        monkeypatch.setenv("QUOIN_NO_AUTHORS", no_authors)
+    with pytest.raises(jobs.Missing, match="scripts/prepare_app_yaml.py"):
+        jobs.configured(argv)
+
+
+def test_the_job_entry_with_the_no_authors_statement_proceeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = made(tmp_path / "release")
+    argv = surroundings(monkeypatch, folder, SECRETS, SETTINGS)
+    monkeypatch.delenv("BATTEN_MANIFEST_AUTHORS")
+    monkeypatch.setenv("QUOIN_NO_AUTHORS", "release-has-no-authors")
+    assert jobs.configured(argv).model is not None

@@ -1,7 +1,7 @@
 """One database step of the runbook, run as a one-time serverless job.
 
 The settings file is documented in the runbook, "Running a database step inside the workspace".
-For `permissions approve`, `approve-release`, `reject` and `revoke` the script itself adds
+For `permissions approve`, `approve-release`, `reject`, `revoke` and `prune` the script itself adds
 `--as user:<the job's run-as identity>`; a settings file cannot name anyone else, and the ledger key goes only to
 `permissions`."""
 
@@ -43,7 +43,7 @@ KEYS = frozenset(
     }
 )
 RESERVED = ("PATH", "HOME")
-APPROVING = (["approve"], ["approve-release"], ["reject"], ["revoke"])
+APPROVING = (["approve"], ["approve-release"], ["reject"], ["revoke"], ["prune"])
 WRONG_ARCHITECTURE = (
     "wrong architecture: this attempt runs on {}; the lock is for x86_64. Nothing was installed or run, "
     "and nothing repeats the job by itself: run the step again."
@@ -52,11 +52,18 @@ WRONG_ARCHITECTURE = (
 
 def refuse_unusable(settings: dict[str, Any]) -> None:
     """Stops on a settings file that holds a key this script does not read, or an `env` that would replace
-    the child's own PATH, HOME or credential variable, one that does not give exactly one of `args` and
+    the child's own PATH, HOME or credential variable (or any `PYTHON*` variable), one that does not give exactly one of `args` and
     `script`, `ledger` with anything but a `permissions` command, and an `--a` or `--as` in `args`. Nothing is ignored."""
     unknown = sorted(set(settings) - KEYS)
     if unknown:
         sys.exit("settings: unknown key " + ", ".join(repr(key) for key in unknown))
+    loud = sorted(k for k in settings.get("env", {}) if k.upper().startswith("PYTHON"))
+    if loud:
+        sys.exit(
+            "settings: env may not set "
+            + ", ".join(loud)
+            + "; the child runs isolated and would ignore it, and a PYTHON* variable could load code"
+        )
     reserved = (*RESERVED, settings.get("credential", CREDENTIAL))
     clash = sorted(set(settings.get("env", {})) & set(reserved))
     if clash:
@@ -99,6 +106,21 @@ def connection(settings: dict[str, Any], user: str, token: str) -> str:
         settings.get("database", DATABASE),
         ROOT_CERTIFICATES,
     )
+
+
+def child_command(settings: dict[str, Any], user: str) -> list[str]:
+    """The args form, which may hold the ledger key, runs isolated (`-I`: no `PYTHON*` variable, no user site,
+    no script folder on the path; batten's start check wants the last of these). The script form never holds
+    the key and keeps `-P`."""
+    if "args" in settings:
+        return [
+            PYTHON,
+            "-I",
+            "-m",
+            "batten.hosting.databricks",
+            *with_approver(settings["args"], user),
+        ]
+    return [PYTHON, "-P", str(WORK / settings["script"])]
 
 
 def child_environment(
@@ -205,16 +227,7 @@ def main() -> None:
     environment = child_environment(
         settings, connection(settings, user or "", token), extra
     )
-    if "args" in settings:
-        command = [
-            PYTHON,
-            "-P",
-            "-m",
-            "batten.hosting.databricks",
-            *with_approver(settings["args"], user or ""),
-        ]
-    else:
-        command = [PYTHON, "-P", str(WORK / settings["script"])]
+    command = child_command(settings, user or "")
     done = subprocess.run(
         command, cwd=WORK, env=environment, capture_output=True, text=True
     )

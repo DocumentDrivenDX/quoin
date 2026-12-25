@@ -42,10 +42,13 @@ operator's own notes.
 | On call | One named person; no rotation | Read the App's log (`databricks apps logs`), restart the App, and reach the operator | |
 
 1. Write the names, and how to reach each, in the operator's own notes, outside this repository.
-2. Put the release's real authors into `BATTEN_MANIFEST_AUTHORS` in `app.yaml`, as `user:<email>` each, in the
-   form of `deploy/app.yaml` **[read]**: `deploy/app.yaml`. The first deployment used an invented author, so
-   nothing showed that an author is kept from approving; with real ones, check it once: have an author run
-   `permissions approve` for a pending request and expect a refusal **[unverified]**.
+2. Give the release's real authors to `scripts/prepare_app_yaml.py` (`--author user:<workspace user name>`, once for
+   each, the name exactly as the workspace reports it), which writes them into `app.yaml`
+   ([runbook step 3](runbook.md#3-prepare-and-review-the-deployment-documents), item 5); never edit the line by
+   hand. The App and the jobs refuse to start without the authors or the script's `--no-authors` statement.
+   The first deployment used an invented author, so nothing showed that an author is kept from approving; with real
+   ones, check it once: have an author run `permissions approve` for a pending request and expect a refusal
+   **[unverified]**.
 3. **A request that names a secret needs two approvers** **[read]**: runbook step 7. How the second approval is
    given (the second approver runs `approve` on the same request id) **[unverified]**. Before a release that asks
    for one, name the second approver.

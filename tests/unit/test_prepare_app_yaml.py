@@ -85,7 +85,9 @@ def test_no_authors_is_a_choice_that_says_the_stop_is_off(tmp_path: Path) -> Non
     done = run("app.yaml", tmp_path, "--no-authors")
     assert done.returncode == 0
     assert "WARNING: no authors" in done.stdout
-    assert settings(tmp_path)["BATTEN_MANIFEST_AUTHORS"] == ""
+    found = settings(tmp_path)
+    assert "BATTEN_MANIFEST_AUTHORS" not in found
+    assert found["QUOIN_NO_AUTHORS"] == "release-has-no-authors"
 
 
 @pytest.mark.parametrize(
@@ -139,3 +141,17 @@ def test_the_committed_templates_cannot_be_deployed_as_they_are() -> None:
         env = yaml.safe_load((ROOT / "deploy" / name).read_text())["env"]
         (value,) = [e["value"] for e in env if e["name"] == "BATTEN_MANIFEST_AUTHORS"]
         assert value.startswith("fill in: ") and "@" not in value
+
+
+def test_what_the_script_writes_passes_the_start_check_and_the_template_does_not(
+    tmp_path: Path,
+) -> None:
+    from novirhyza_quoin import authors
+
+    run("app.yaml", tmp_path, "--author", "user:A@example.invalid")
+    assert authors.check(settings(tmp_path)) == ["user:A@example.invalid"]
+    run("app.yaml", tmp_path, "--no-authors")
+    assert authors.check(settings(tmp_path)) == []
+    template = yaml.safe_load((ROOT / "deploy/app.yaml").read_text())["env"]
+    with pytest.raises(ValueError, match="scripts/prepare_app_yaml.py"):
+        authors.check({e["name"]: e.get("value", "") for e in template})

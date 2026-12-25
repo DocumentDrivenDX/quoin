@@ -26,6 +26,7 @@ NAMES = {
     "ENDPOINT_NAME": "endpoint",
 }
 AUTHORS = "BATTEN_MANIFEST_AUTHORS"
+NO_AUTHORS = "{name: QUOIN_NO_AUTHORS, value: release-has-no-authors}"  # see novirhyza_quoin.authors
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -56,6 +57,10 @@ def prepare(template: str, given: dict[str, str | None]) -> str:
     def fill(match: re.Match[str]) -> str:
         name = match.group(2)
         if name == AUTHORS:
+            if not given[
+                AUTHORS
+            ]:  # --no-authors: no batten variable at all, the statement instead
+                return NO_AUTHORS
             return match.group(1) + (given[AUTHORS] or "") + match.group(3)
         value = given.get(name)
         if not value:

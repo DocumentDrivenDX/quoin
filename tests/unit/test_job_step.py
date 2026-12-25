@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -194,3 +197,76 @@ def test_exactly_one_of_args_and_script_is_required(given: dict) -> None:
         step.refuse_unusable({**base, **given})
     assert "exactly one of args and script" in str(stopped.value)
     step.refuse_unusable({**base, "script": "login.py"})
+
+
+@pytest.mark.parametrize(
+    "name", ["PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME", "PYTHONUSERBASE"]
+)
+def test_env_may_not_set_a_python_variable(name: str) -> None:
+    with pytest.raises(SystemExit, match=f"env may not set {name}"):
+        step.refuse_unusable({**SETTINGS, "env": {name: "/x"}})
+
+
+def test_the_args_child_runs_isolated_and_the_script_child_keeps_dash_p() -> None:
+    assert step.child_command({"args": ["tables-migrate"]}, "")[1] == "-I"
+    assert step.child_command({"script": "roles.py"}, "")[1] == "-P"
+
+
+def test_a_sitecustomize_on_pythonpath_does_not_run_in_the_isolated_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "sitecustomize.py").write_text("print('RAN')\n")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    flag = step.child_command({"args": ["x"]}, "")[1]
+    code = "import sys; print(sys.flags.safe_path)"
+    isolated = subprocess.run(
+        [sys.executable, flag, "-c", code], capture_output=True, text=True
+    )
+    assert isolated.stdout.split() == ["True"]  # the start check's own condition
+    loose = subprocess.run(
+        [sys.executable, "-P", "-c", code], capture_output=True, text=True
+    )
+    assert "RAN" in loose.stdout  # what the reviewer found: -P alone does not stop it
+
+
+def required_as() -> set[str]:
+    """The `permissions` subcommands whose usage line shows `--as` without brackets, which is how argparse
+    prints a required option, read from the installed batten's own `--help`."""
+    import re
+
+    def help_of(*words: str) -> str:
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-P",
+                "-m",
+                "batten.hosting.databricks",
+                "permissions",
+                *words,
+                "--help",
+            ],
+            capture_output=True,
+            text=True,
+            cwd=tempfile.gettempdir(),
+        )
+        assert done.returncode == 0, done.stderr
+        return done.stdout
+
+    names = re.search(r"\{([a-z,-]+)\}", help_of())
+    assert names is not None
+    found: set[str] = set()
+    for name in names.group(1).split(","):
+        usage = help_of(name).split("\n\n")[0]
+        if re.search(r"(?<![\[\w-])--as\b", usage):
+            found.add(name)
+    return found
+
+
+def test_every_subcommand_that_requires_as_gets_the_approver() -> None:
+    assert required_as() <= {item[0] for item in step.APPROVING}
+
+
+def test_approving_is_exactly_the_subcommands_that_require_as_at_the_pin() -> None:
+    if "approve-release" not in {c for c in required_as()}:
+        pytest.skip("the installed batten is older than the pin (approve-release)")
+    assert required_as() == {item[0] for item in step.APPROVING}
