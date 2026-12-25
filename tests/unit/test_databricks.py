@@ -6,16 +6,19 @@ import json
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any, cast
 
 import httpx2 as httpx
 import pytest
-from batten.contracts import Actor, OperationOutcome
+from batten.contracts import Actor, OperationCall, OperationOutcome
 from batten.tether import AgentRequest
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from novirhyza_quoin import databricks, release
+from novirhyza_quoin import databricks, limits, public_web, release, research
+from novirhyza_quoin.app import QuoinOperations
+from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.research_agent import AGENT_ID as RESEARCH
 
 WEB = Path(__file__).resolve().parents[2] / "web"
@@ -165,3 +168,87 @@ async def test_a_request_that_cannot_be_read_is_not_allowed() -> None:
     )
     with pytest.raises(PermissionError):
         await agents.authorize(request)
+
+
+def _released(tmp_path: Path, *chosen: str) -> tuple[frozenset[str], dict[str, Any]]:
+    release.write(tmp_path, list(chosen))
+    declared = json.loads((tmp_path / "capabilities.json").read_text())
+    return databricks.declared(tmp_path / "quoin.bab"), declared
+
+
+def test_engagement_qa_is_bound_as_it_was(tmp_path: Path) -> None:
+    operations, declared = _released(tmp_path, "engagement-qa")
+    bound = databricks.bindings(
+        "workspace.example.org", "chat", 100_000, operations=operations
+    )
+    assert set(bound.hooks) == set(declared["hooks"])
+    assert not set(bound.hooks) & set(research.WebHooks().hooks())
+    assert bound.egress is None
+    assert bound.agents is not None
+    assert bound.agents.binding.client_limits.max_lookup_entries == 1_000
+
+
+def test_company_research_is_bound_next_to_engagement_qa(tmp_path: Path) -> None:
+    operations, declared = _released(tmp_path, "engagement-qa", "company-research")
+    web = RecordedWeb()
+    bound = databricks.bindings(
+        "workspace.example.org", "chat", 100_000, operations=operations, web=web
+    )
+    assert set(bound.hooks) == set(declared["hooks"])
+    assert set(research.WebHooks().hooks()) <= set(bound.hooks)
+    assert bound.egress is not None and bound.egress.transport is web
+    assert bound.egress.caps.approved_hosts == {public_web.HOST}
+    assert {c["id"] for c in declared["connections"]} == {public_web.CONNECTION}
+    assert bound.model is not None and bound.agents is not None
+    # One model binding for both, as the person.
+    assert {a.identity for a in bound.model.aliases.values()} == {"caller"}
+    assert set(bound.agents.facts) >= {
+        fact
+        for agent in declared["agents"]["agents"]
+        for state in agent["states"]
+        for fact in state.get("when", [])
+    }
+
+
+def test_the_turn_entry_limit_reaches_the_agent_store(tmp_path: Path) -> None:
+    operations, _ = _released(tmp_path, "engagement-qa", "company-research")
+    bound = databricks.bindings(
+        "workspace.example.org", "chat", 100_000, operations=operations
+    )
+    assert bound.agents is not None
+    limit = bound.agents.binding.client_limits
+    assert limit.max_lookup_entries == limits.RESEARCH_TURN_ENTRIES
+    # It is an explicit setting, so batten's store reads as many entries as it names.
+    assert "max_lookup_entries" in limit.model_fields_set
+
+
+async def test_a_brief_is_refused_plainly_with_no_provider(tmp_path: Path) -> None:
+    operations, _ = _released(tmp_path, "engagement-qa", "company-research")
+    bound = databricks.bindings(
+        "workspace.example.org", "chat", 100_000, operations=operations
+    )  # starts: nothing is bound for the provider, and nothing refuses
+    assert bound.execution is not None and bound.egress is None
+    execution = bound.execution(cast("Any", _NoTables()), {})
+    call = OperationCall(
+        "propose_subject",
+        {"name": "Example Industries", "website": "example-industries.example"},
+        Actor("user:robin@example.org"),
+        "key-1",
+    )
+    outcome = await execution.invoke(call)
+    assert (outcome.status, outcome.code) == ("unavailable", "no_provider_configured")
+    assert outcome.result == {}
+
+
+class _NoTables:
+    """Refusing comes first, so the tables are never touched."""
+
+    def __getattr__(self, name: str) -> object:
+        raise AssertionError(name)
+
+
+async def test_a_brief_is_not_refused_with_a_provider() -> None:
+    execution = QuoinOperations(cast("Any", _NoTables()), provider=True)
+    call = OperationCall("propose_subject", {}, Actor("user:robin@example.org"), "k")
+    outcome = await execution.invoke(call)  # it went on, and found the inputs wanting
+    assert outcome.code != public_web.NO_PROVIDER

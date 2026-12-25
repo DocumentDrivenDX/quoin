@@ -21,6 +21,9 @@ from batten.network.egress import Caps, EgressError, Transport, connection
 from .brief import shortened
 from .records import Refused
 
+NO_PROVIDER = (
+    "no_provider_configured"  # the refusal of a brief on a host with no provider
+)
 CONNECTION = "public-web"
 HOST = "public-web.example"
 SETTINGS: list[dict[str, object]] = [

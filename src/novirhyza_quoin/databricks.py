@@ -4,8 +4,10 @@ The directory holds `quoin.bab`, `page/` and `deployment/` (docs/helix/05-deploy
 Batten's embedded host does the sign-in checks, permissions, audit, database and agents; this
 gives it Quoin's code and serves the page.
 
-It binds what engagement-qa needs. The other workflows need a research provider, a mail channel
-and the jobs' entry point, and batten refuses to start a release that declares what is not bound.
+It binds what the release declares, for engagement-qa and for company-research, in one path. The
+topic watch needs a mail channel and the jobs' entry point, which are not bound here, and batten
+refuses to start a release that declares what is not bound. Company research also needs a research
+provider; with none configured it starts, and refuses a new brief plainly (`public_web.NO_PROVIDER`).
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from batten.hosting.databricks.embedded import (
     serving_alias,
 )
 from batten.model import Budget
+from batten.network.egress import Transport
 from batten.tables import TablePort
 from batten.tether import AgentCall, AgentRequest
 from starlette.applications import Starlette
@@ -35,10 +38,15 @@ from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import about, fabricated, search, sessions, workflows
+from . import about, fabricated, public_web, research, search, sessions, workflows
 from .access import CHANGE, REFRESH, AccessHooks
 from .app import QuoinOperations
-from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
+from .limits import (
+    DEFAULT_TURN_ENTRIES,
+    RESEARCH_TURN_ENTRIES,
+    agent_binding,
+    model_limits,
+)
 
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
 TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
@@ -67,19 +75,25 @@ def bindings(
     *,
     operations: frozenset[str] = frozenset({*search.HOOKS, CHANGE.id, REFRESH.id}),
     transport: Any = None,
+    web: Transport | None = None,
 ) -> DatabricksBindings:
     """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
     budget for a day, and `transport` replaces the network in a test. `operations`
-    are the release's: batten wants exactly the hooks that it declares."""
+    are the release's: batten wants exactly the hooks that it declares. `web` is the research
+    provider's transport; a release with company-research and no `web` refuses new briefs."""
     searches = operations >= set(search.HOOKS)
+    researching = {o.id for o in research.OPERATIONS} <= operations
     loader = fabricated.Loader(indexes=searches)
     access = AccessHooks()  # it knows no team: a host cannot list a group's members yet
+    web_hooks = research.WebHooks()
     version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
-    hooks = {**search.HOOKS, **access.hooks(), **loader.hooks()}
+    hooks = {**search.HOOKS, **access.hooks(), **loader.hooks(), **web_hooks.hooks()}
 
     def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
         loader.people = access.people = people
-        return QuoinOperations(tables)
+        found = QuoinOperations(tables, provider=web is not None)
+        web_hooks.records = found.records  # a hook gets no table port from batten
+        return found
 
     assistant = serving_alias(
         endpoint,
@@ -93,11 +107,15 @@ def bindings(
         execution=execution,
         hooks={name: hook for name, hook in hooks.items() if name in operations},
         model=ModelBindingConfig({workflows.ALIAS: assistant}),
+        # Without a transport the host answers every call to the provider as unavailable.
+        egress=public_web.binding(web) if researching and web is not None else None,
         agents=AgentOperator(
             agent_binding(
                 endpoint,
                 model_seconds=MODEL_SECONDS,
-                turn_entries=DEFAULT_TURN_ENTRIES,
+                turn_entries=RESEARCH_TURN_ENTRIES
+                if researching
+                else DEFAULT_TURN_ENTRIES,
             ),
             about.FACTS,
             about.authorize(_ask),
@@ -165,6 +183,7 @@ def main() -> None:
             os.environ[ENDPOINT],
             int(os.environ[TOKENS]),
             operations=declared(source / "quoin.bab"),
+            web=None,  # the research provider's transport goes here once one is chosen (D3)
         ),
     )
     batten.serve(create_app(batten, source / "page"))

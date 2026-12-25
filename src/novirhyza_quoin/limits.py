@@ -18,9 +18,12 @@ from .workflows import ALIAS, MAX_OUTPUT_TOKENS
 HOOK_SECONDS = 10.0
 # Tether reads a whole turn at once, with every permission check in it. Fifteen steps of
 # company research made about 1,000 entries, which is its default limit. A host's agent store
-# must allow as many. Batten's Databricks host allows 2,000 unless its operator sets another number.
+# must allow as many. The Databricks host takes the number from the agent binding's
+# `client_limits.max_lookup_entries` (batten allows 100 to 10,000, and 2,000 when it is not set,
+# but a binding that sets it, as `agent_binding` does, replaces that).
 TURN_ENTRIES = 5_000
 DEFAULT_TURN_ENTRIES = 1_000
+RESEARCH_TURN_ENTRIES = 2_000  # a release with company-research
 
 
 class Estimator:
