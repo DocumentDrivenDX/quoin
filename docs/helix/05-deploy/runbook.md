@@ -22,17 +22,17 @@ ddx:
 engagement-qa, document search and one person, apart from the corrections to
 [database steps](#running-a-database-step-inside-the-workspace) that this page now has. Everything it
 created was deleted. The checks that need a second person have not run. The batten commands are those of
-the batten release that `pyproject.toml` names (0.1.0a5 since 2026-12-24; the recorded run used
-the commit before it). A step marked **(waits)** cannot be done yet.
+batten `main` from 2026-12-24 (PR 298, ADR-024), which is what step 2 builds. Steps 2, 3 and 6 were
+rehearsed that day on the development workspace with a throwaway App: the start check passed with the
+declared wheels, Quoin started and stopped at the database because steps 4 and 5 were not run, and an
+undeclared package added to `requirements.txt` was refused. The App and everything it used were deleted. A step marked **(waits)** cannot be done yet.
 
-> **Blocked at 0.1.0a5.** Batten 0.1.0a5 adds a start check on the Databricks host that compares every
-> installed distribution with the `databricks-apps` module lock (ADR-023). It cannot be turned off.
-> Quoin as it is would be refused with `dependency_unapproved`: `novirhyza-batten-tether` and Tether
-> are not in the lock; Quoin's wheel is installed from a local file; and `uv` may add files to the
-> environment that no distribution owns. Quoin now runs on the lock's Python 3.11 and its third-party
-> versions (see below), so those three remain. Step 6 will not start the App until batten ships a
-> lock that includes the Tether serving closure and a way to admit one declared application wheel by
-> hash. Do not deploy until then.
+> **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
+> installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
+> Quoin ships one `requirements.txt` that the preparation script writes: binary-only, hash-pinned, with
+> Batten's four wheels and Quoin's own as `./wheels/<file>` lines. There is no `uv` project in the App and
+> the file is never edited. Batten PyPI release 0.1.0a5 does not have this path; until 0.1.0a6, the four
+> Batten wheels are built from batten `main` (step 2).
 >
 > **Databricks Apps runs Python 3.11, and so does Quoin.** There is one version and no 3.13 path:
 > `requires-python` is `>=3.11,<3.12`, CI runs the unit and integration suites on 3.11, and the
@@ -69,7 +69,7 @@ Lakebase is reachable only inside the workspace, so the commands of steps 4, 5 a
 export NAME=quoin-test-1                 # every resource; a test name starts with quoin-test-
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
-export BATTEN=/absolute/path/batten      # a batten checkout of release 0.1.0a5, for its scripts
+export BATTEN=/absolute/path/batten      # a checkout of batten main (ADR-024), for its wheels and scripts
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -112,32 +112,23 @@ that is filled in.
 ### 2. Build the release
 
 1. Check out Quoin at the release commit, with its CI green.
-2. Build Quoin's wheel and download batten's four from PyPI at the version in Quoin's lock file:
+2. Build Quoin's wheel and batten's four from `$BATTEN` (batten `main`; from 0.1.0a6 on, these four come
+   from PyPI at the pinned release and this loop goes):
 
    ```sh
    uv build --wheel --out-dir "$SRC/wheels"
    for p in batten batten-local batten-tether batten-storage; do
-     uv run --no-project --with pip pip download --no-deps "novirhyza-$p==0.1.0a5" \
-       --only-binary :all: --dest "$SRC/wheels"
+     uv build --wheel "$BATTEN/packages/$p" --out-dir "$SRC/wheels"
    done
    rm -f "$SRC/wheels/.gitignore"
    ```
 
    `uv build` writes that `.gitignore`, and `databricks sync` obeys it: with the file there, step 6 leaves
-   the wheels out without a word and the App fails with `Error installing packages`.
+   the wheels out without a word and the App fails with `Error installing packages`. The directory must
+   hold exactly these five wheels: batten's own four and one application wheel.
 
-3. Package the App. **(waits, on batten)** The target is the `requirements.txt` that
-   `python "$BATTEN/scripts/host_locks.py" requirements databricks-apps --wheels "$SRC/wheels"` writes,
-   with Quoin's own wheel passed to batten's preparation script by its `--wheel` flag, and no
-   `deploy/pyproject.toml`. That needs the lock to include `novirhyza-batten-tether` and the Tether
-   serving closure, and the host to admit exactly one declared application wheel by hash; both are
-   being built in batten (PR 298, ADR-024, open). Until then, the interim, which batten's start check refuses, is a uv project on
-   Python 3.11, starting from Quoin's lock file so that it keeps the versions that CI ran:
-
-   ```sh
-   cp deploy/pyproject.toml uv.lock "$SRC/"
-   (cd "$SRC" && uv lock)
-   ```
+3. The App's `requirements.txt` is written by step 3, with the hashes of these wheels. There is no
+   `deploy/pyproject.toml` and no `uv.lock` in the App. Quoin's `uv.lock` serves development and CI only.
 
 4. Copy `deploy/people.example.json` to `$REL-people.json` and fill in the test people. It gives each one
    the database role of one of the fabricated people, and with it that person's engagements. In the
@@ -174,16 +165,23 @@ that is filled in.
    operations as jobs, and that is not enough: without the role the preparation is refused.
 2. Copy `deploy/data-binding.json` to `$REL` and fill in the endpoint, host and database that the
    Lakebase project shows.
-3. Run the preparation:
+3. Run the preparation in an environment that holds the wheels of step 2 with the `authoring` extra
+   of `novirhyza-batten-local` (for example a venv made with `pip install --find-links "$SRC/wheels"
+   "novirhyza-batten-local[authoring]" novirhyza-batten-tether novirhyza-quoin`), on Python 3.11:
 
    ```sh
    python "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
      "$REL/identities.json" postgres:quoin --capabilities "$REL/capabilities.json" \
-     --data-binding "$REL/data-binding.json" --embedded   # with jobs: --jobs "$REL/jobs.json"
+     --data-binding "$REL/data-binding.json" --embedded --wheels "$SRC/wheels"
+     # with jobs: --jobs "$REL/jobs.json"
    ```
 
 It prints the environment SHA-256 and names every operation that nobody may call. Read the documents
 it wrote. Record the SHA-256; it goes into `app.yaml`, and the host refuses documents that differ.
+It also writes `$SRC/requirements.txt` and declares its hash and the five wheels' names, versions and
+hashes in `deployment/application.umf.json`. Ship that file unchanged. At start the host refuses an
+installed distribution that is neither locked nor declared, a declared wheel with another hash, and an
+install file other than the declared one. Run the preparation again after any change to a wheel.
 
 ### 4. Provision the stores
 
@@ -297,7 +295,9 @@ databricks apps logs "$NAME" --tail-lines 100
 
 Start the App only when `$SRC` is complete. `apps start` deploys the bundle's source by itself, and a
 source that cannot start leaves a pending deployment that blocks the next one. `sync` did not remove a
-file that is gone from `$SRC`: delete an old `requirements.txt` in the workspace folder by hand.
+file that is gone from `$SRC`: delete an old file in the workspace folder by hand. Deploy the folder as
+prepared: the host's check cannot detect code that ran at install time from another file (ADR-024,
+decision 4), so compare the uploaded folder with `$SRC` before `apps deploy`.
 
 **The first start is expected to fail.** The host records the permissions the release asks for and
 refuses to run while one is pending.
