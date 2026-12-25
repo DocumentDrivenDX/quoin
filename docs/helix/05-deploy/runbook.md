@@ -457,8 +457,12 @@ no alert; so **do not create or resume the schedules before it is approved.** Re
 work visibly in the same way, and never reads as "the owner left". A person who is not on the roster
 (or whom batten says it can never answer for, `not_known`) is not a failure: the run is skipped as
 `owner_not_active`, and as `owner_role_missing` when the owner is on the roster without the `member`
-role. A failed run writes no `watch_runs` row, so the page shows no new run (its next window is longer);
-the operator sees the failed run of `run-watch` in the workspace, with the status and code in its output,
+role. What a person sees depends on where the question was refused. At the first check, before anything is
+kept, the run writes no `watch_runs` row: the page shows no run for that day, and the next run, which
+is made as usual, shows a window that starts at the last run the page does have. At a recheck during a
+run, or at an alert recipient, the run's row is already there with an empty `run_skipped`: the page
+shows an ordinary run whose remaining sources were not attempted, and the alerts not yet sent stay
+`waiting` for the next run. The page does not say that the run failed. The operator sees the failed run of `run-watch` in the workspace, with the status and code in its output,
 and the audit record of the roster question.
 
 **The settings file** is `quoin-settings.json` in the deployment folder, beside the other files the
@@ -511,7 +515,7 @@ login, the App's, and step 5 let that login act as the batch role.
    parameter, because anyone who can see a job can read those, and batten refuses it.
 5. Confirm one daily watch on the page, start the daily job by hand with
    `databricks jobs run-now <job id>`, and check that a `run-watch` run follows and that the page shows
-   it. Only then resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.
+   it. Only then, and only once `people/read/roster` is approved (step 7), resume the schedules: 06:00 UTC daily, and 06:00 UTC on Mondays for weekly watches.
 
 ## The shared person role
 
@@ -765,7 +769,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_AUDIT_DIRECTORY` | `/tmp/batten-audit`. The lasting copy is in the database |
 | `ENDPOINT_NAME` | The Lakebase endpoint |
 | `QUOIN_MODEL_ENDPOINT` | The name of the model serving endpoint (decision D2). It must be in the App's own workspace |
-| `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call first reserves its input and 16,384 tokens of output, so a value below about 20,000 refuses every question |
+| `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call to `assistant` first reserves its input and 16,384 tokens of output (`screening` reserves 1,024), so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_LAKEBASE_CA_FILE` | `/etc/ssl/certs/ca-certificates.crt`. **Temporary:** remove it (and its line in `deploy/app.yaml`) once the batten commit you deploy from contains batten pull request 318, which makes batten verify the database's certificate against the bundle it ships. With psycopg 3.3.10 (batten pull request 299) an App without it stopped at start with `database_unavailable (no SQLSTATE)` at its first store connection; with it the same deployment started. Only the per-person binding reads it: the shared person role's connection string carries its own certificate setting |
