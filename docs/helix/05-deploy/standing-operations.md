@@ -14,19 +14,19 @@ ddx:
 
 # Runbook: operating a Quoin deployment that stays up
 
-**Status**: Draft, 2026-12-25. Sections 2, 3 and 5 were rehearsed on 2026-12-25 on a throwaway installation of the
+**Status**: Draft, 2026-12-25. Sections 2, 3 and 5 were rehearsed on 2026-12-25, locally and on a throwaway installation of the
 development workspace (fabricated data, one person; the [runbook's status](runbook.md) names the releases); the rest
 was written from the code and the [first-deployment runbook](runbook.md). With one person, every check that needs a
 second person is **not run**. Each step carries one of these marks:
 
-- **[ran on the workspace, 2026-12-25]**: done on the development workspace, as the line says. Where the line says
+- **[run on the dev workspace, 2026-12-25]**: done on the development workspace, as the line says. Where the line says
   what was different, the page has been corrected to it.
-- **[ran locally only]**: done on a local PostgreSQL, not on the workspace (the earlier rehearsal, kept in the
-  [deployment checklist](deployment-checklist.md)).
+- **[run on the local host]**: done on a local PostgreSQL, not on the workspace (an earlier rehearsal, the same
+  day).
 - **[read]**: the command, name or behaviour is in this repository's code or runbook, or in batten's code at the
   pinned commit, and the line says where. Nothing was run.
-- **[unverified]** (also written "not verified"): not found in the code, or a command of the platform or of batten
-  that was not run. Run it once, with `--help` first where it is a command, and correct this page afterwards.
+- **[unverified]** or **not run**: not found in the code, or a command of the platform or of batten that was
+  not run anywhere. Run it once, with `--help` first where it is a command, and correct this page afterwards.
 
 A step with neither mark is plain work with no claim in it. Pending owner decisions stay open here: who is on call,
 which research provider and mail channel, and whether a scheduled run may ask if its owner is still admitted.
@@ -72,7 +72,7 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
    [section 3](#3-upgrading-the-tables), step 4, and read `steps` in `migration-next.json`. Empty means no table
    upgrade: for an unchanged model `tables-prepare` writes a migration and a binding that are byte-for-byte those of
    the install, with the same approve-digest, so `cmp` against the previous copies is the quick check
-   **[ran on the workspace, 2026-12-25]** (a code-only release, and a release that adds a workflow). Not empty means
+   **[run on the dev workspace, 2026-12-25]** (a code-only release, and a release that adds a workflow). Not empty means
    section 3, from its step 1, **before** step 9 below. The model's source is generated
    into `src/novirhyza_quoin/models/quoin.umf.json`, so a diff of `model.py` alone would miss it: do not use a diff
    as the rule.
@@ -90,12 +90,12 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
    **Raise the version of Quoin's wheel (`version` in `pyproject.toml`) for every release, even for a one-word
    change.** The Apps platform keeps its Python environment between deploys, and a wheel with the version it
    already has is not installed again: the start check then stops with `dependency_unapproved: ... was not
-   installed from the declared wheel`, and the old deployment keeps serving **[ran on the workspace, 2026-12-25]**.
+   installed from the declared wheel`, and the old deployment keeps serving **[run on the dev workspace, 2026-12-25]**.
    The same code with a new version installed and started.
 3. Write the release documents again (runbook step 2.5), copy `quoin.bab` and `page` into `$SRC`.
 4. Prepare again (runbook step 3.3): install the new Quoin wheel into the preparation venv, run the preparation
    script, and record the digest it prints. `--operator-install` writes `operator-requirements.txt` again; it
-   holds batten's wheels only, so it is byte-for-byte the same as before **[ran on the workspace, 2026-12-25]**
+   holds batten's wheels only, so it is byte-for-byte the same as before **[run on the dev workspace, 2026-12-25]**
    (three releases): compare it with the previous release's copy. The operator venv needs no rebuild when it is.
 5. Put the digest into `$SRC/app.yaml`, as `BATTEN_ENVIRONMENT_SHA256`. Nothing else in the file changes.
 6. Review the documents the preparation wrote, as at the first deployment. Compare them with the previous
@@ -111,7 +111,7 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
    diff -r -x .databricks "$SRC" "$REL/uploaded" && echo identical
    ```
 
-   What `sync` does **[ran on the workspace, 2026-12-25]**: without `--full` it sends only the files that changed
+   What `sync` does **[run on the dev workspace, 2026-12-25]**: without `--full` it sends only the files that changed
    since its last run from `$SRC` (for a code-only release: `app.yaml`, the three files of `deployment/`,
    `requirements.txt` and the new Quoin wheel, six files) and **deletes from the workspace the files that are gone
    from `$SRC`** (the old Quoin wheel). `--full` sends every file again (eleven at the install), and is the choice for
@@ -137,9 +137,9 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
     ```
 
     A code-only release asks for none: the list said "0 pending request(s) ... nothing of the release is pending",
-    and the deploy succeeded **[ran on the workspace, 2026-12-25]**. A release that adds a workflow asks for that
+    and the deploy succeeded **[run on the dev workspace, 2026-12-25]**. A release that adds a workflow asks for that
     workflow's requests and no others: the earlier ones stay approved, because the model (the revision) did not
-    change (11 new for company research, after 21) **[ran on the workspace, 2026-12-25]**. A deploy that finds one
+    change (11 new for company research, after 21) **[run on the dev workspace, 2026-12-25]**. A deploy that finds one
     pending fails with `permission_pending` and the previous deployment keeps serving. Approve with runbook step 7's
     two runs (a run took 92 to 140 s), then deploy again.
 11. Run the **smoke test**, with the tokens of two people, as runbook step 8.3, and check readiness:
@@ -147,9 +147,9 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
     after a table upgrade a running old App still says `ready` while every table call fails (section 3). The
     release is done when the smoke test ends with status 0. Its agent turn is one model question, which the
     workspace's daily budget shares with everyone. With one person's token it gave 9 passed and 2 not run after each
-    update **[ran on the workspace, 2026-12-25]**; the two-person run is **not run**. After the code-only update the
+    update **[run on the dev workspace, 2026-12-25]**; the two-person run is **not run**. After the code-only update the
     records, the audit rows and the permission events were all still there, and one engagement-qa question was
-    answered on the hosted path **[ran on the workspace, 2026-12-25]**.
+    answered on the hosted path **[run on the dev workspace, 2026-12-25]**.
 12. If it fails, go back: [Rollback](runbook.md#rollback-and-recovery) says deploy the previous release's `$SRC` when
     the tables did not change. Keep the failed release's folder for the issue.
 
@@ -176,17 +176,23 @@ version, and the owner's word that this release is the one to deploy. Everything
 ## 3. Upgrading the tables
 
 **Rehearsed on 2026-12-25** on a throwaway installation of the workspace, for one nullable column added to one table
-**[ran on the workspace, 2026-12-25]**, and on a local PostgreSQL before that **[ran locally only]**. Not rehearsed:
+**[run on the dev workspace, 2026-12-25]**, and on a local PostgreSQL before that **[run on the local host]**. Not rehearsed:
 a column that is not nullable, a dropped or renamed one, and a table with a great many rows.
+
+**Readiness will also cover the tables.** The owner accepted that `/api/readiness` reports not ready when the
+installed tables are not the ones the release expects (batten pull request 332, in its checks on 2026-12-25; it comes
+with the batten release that carries it). From that release an App left running after a table upgrade answers not
+ready, where today it still says `ready` **[not run]**. Until then, and still after, stop the App first and run the
+smoke test.
 
 **Stop the App before the tables are upgraded.** An old App that is still running when the tables change keeps
 saying `ready` while every call that touches a table fails with 503 `unavailable`, and a person is refused fail-closed,
-not "denied" **[ran locally only]**. The repair for this (the App noticing) waits on a decision in batten, so the
+not "denied" **[run on the local host]**. The repair for this (the App noticing) waits on a decision in batten, so the
 order is the protection.
 
 1. Name the branch for the upgrade and note the release it protects. It must not expire until the upgrade is
    accepted: `--no-expiry` (a time to live is the other choice, and one of the two is required), then list it
-   **[ran on the workspace, 2026-12-25]**: created in 5 s, from `production`, ready at once, with its own compute
+   **[run on the dev workspace, 2026-12-25]**: created in 5 s, from `production`, ready at once, with its own compute
    endpoint, and the roles and the database of `production` as they were:
 
    ```sh
@@ -205,7 +211,7 @@ order is the protection.
    Routine Operations.
 4. Prepare the upgrade **on your Mac**, in the operator venv, with the previous model and migration. Give a
    new `--migration-id`. The previous model is the `application.umf.json` of the release that is installed
-   (`unzip -p <old release>/quoin.bab application.umf.json`) **[ran on the workspace, 2026-12-25]**:
+   (`unzip -p <old release>/quoin.bab application.umf.json`) **[run on the dev workspace, 2026-12-25]**:
 
    ```sh
    export BATTEN_ENVIRONMENT_SHA256=<the new digest> BATTEN_POSTGRES_RESOURCE=postgres:quoin
@@ -216,11 +222,11 @@ order is the protection.
    ```
 
    It took 43 s on the Mac and printed the artifact and binding hashes and the approve-digest
-   **[ran on the workspace, 2026-12-25]**. Read `migration-next.json`: the **last** entry of `plans` is the upgrade, and
+   **[run on the dev workspace, 2026-12-25]**. Read `migration-next.json`: the **last** entry of `plans` is the upgrade, and
    its `steps` is the SQL that will run (for the rehearsal one step, `ALTER TABLE ... ADD COLUMN ... text`; the
    earlier plans are the install's). Stop here if it drops or empties a table that holds data worth keeping.
    A new field goes **last** in the model's `elements`, in the record's members and in the table's columns; one put
-   among the others is refused **[ran locally only]**: batten's guide, "Upgrade UMF tables".
+   among the others is refused **[run on the local host]**: batten's guide, "Upgrade UMF tables".
 5. Copy `migration-next.json`, `binding-next.json`, the new `deployment/`, the new `quoin.bab` and the new
    `wheels/` to the step's volume (the step job reads them from there; the old ones are replaced). For the plan
    also copy the previous model and the new one, as files, and a `plan.json` that names the new one:
@@ -228,7 +234,7 @@ order is the protection.
 6. Run, as the provisioning identity, in the workspace job ([how](runbook.md#running-a-database-step-inside-the-workspace)).
    First the plan, which prints the digest and the head; the digest must equal the approve-digest that
    `tables-prepare` printed and the head the one of step 3. The plan is **not** given the prepared migration (it
-   refuses it: "a prepared plan takes the artifact and its digest only") **[ran on the workspace, 2026-12-25]**:
+   refuses it: "a prepared plan takes the artifact and its digest only") **[run on the dev workspace, 2026-12-25]**:
 
    ```sh
    python -P -m batten.hosting.databricks tables-migrate quoin.bab deployment --login <app role> \
@@ -245,23 +251,23 @@ order is the protection.
    ```
 
    It prints a new head as `{"head": ...}`; **record it** and keep `migration-next.json` as the next
-   `--previous-migration`. The job took 93 s **[ran on the workspace, 2026-12-25]**. If an answer is lost, the retry takes
+   `--previous-migration`. The job took 93 s **[run on the dev workspace, 2026-12-25]**. If an answer is lost, the retry takes
    `--expected-replay-head` **[read]**: runbook step 5. `--plan` is run on its own, and `--approve-digest` is given to
    the upgrade with the prepared files (the two are not given together). A step job reports `FAILED` with
    `error: SystemExit: 0` when it succeeded: the result is the `exit 0` line of its output
    (runbook, "Running a database step inside the workspace").
 7. Run `--grant-batch` again, alone, as in runbook step 5: repeating it is safe, and it ended `exit 0`
-   (125 s) **[ran on the workspace, 2026-12-25]**. Whether an upgrade needs it is not known: the rehearsal's
+   (125 s) **[run on the dev workspace, 2026-12-25]**. Whether an upgrade needs it is not known: the rehearsal's
    column needed nothing the batch role lacked.
 8. Put the new digest in `$SRC/app.yaml`, upload as in [section 2.1](#21-only-quoin-changed) step 7, **start the
    App, and deploy**: `apps deploy` refuses a stopped App ("Start the app compute to deploy the app"), and the start
    takes about 2 to 3 minutes. The start runs the **old** deployment against the new tables: it stops with
    `installed model differs; startup never migrates` and the App shows `UNAVAILABLE`. That is the protection, not a
-   fault **[ran on the workspace, 2026-12-25]**. Then deploy: it fails with `permission_pending`, and **every** request of
+   fault **[run on the dev workspace, 2026-12-25]**. Then deploy: it fails with `permission_pending`, and **every** request of
    the release is pending again, 32 of 32 (a table change is a change of the model, the revision, and the approvals do
    not carry: the host asks for them without `carry`). List and approve with runbook step 7's two runs; the approving
    run took 94 s for the 32. Deploy again: 39 s. The smoke test then gave 9 passed, 2 not run
-   **[ran on the workspace, 2026-12-25]**. The approvals of the old release stay in the ledger.
+   **[run on the dev workspace, 2026-12-25]**. The approvals of the old release stay in the ledger.
 
 **Check afterwards**
 
@@ -281,26 +287,26 @@ order is the protection.
    `quoin_app.entitlements` is named in runbook, Alert Triage. The other two names are **[read]**: `RECORDS` in `model.py`
    (`documents`) and the runbook's audit query. Take the same counts before step 2 and compare. After the rehearsal's
    upgrade no row was lost, the new column existed on both engagements, and the audit rows had only grown, the first
-   one unchanged **[ran on the workspace, 2026-12-25]**. The whole rehearsal, from stopping the App to the smoke test,
+   one unchanged **[run on the dev workspace, 2026-12-25]**. The whole rehearsal, from stopping the App to the smoke test,
    took 20 minutes.
 5. Keep the branch until the release has run for a day, then delete it:
    `databricks postgres delete-branch "projects/$NAME/branches/$BRANCH"` (given by exact name).
 
-**Going back to the branch** is **not verified on the workspace**: the rehearsal was stopped by an expired sign-in
-before it. What is known:
+**Going back to the branch** is **not run**: workspace work was stopped after the table upgrade, so the return was
+not tried, on the workspace or on the local host (a branch cannot be had locally). What is known:
 
 - There is **no reverse migration** **[read]**: runbook, Rollback and Recovery.
 - `databricks postgres` (the CLI of 2026-12-25) has `create-branch`, `get-branch`, `list-branches`, `update-branch`
   (it sets the default branch and protection) and `delete-branch`, and **no command that restores `production` from a
-  branch** **[ran on the workspace, 2026-12-25]** (`--help`). The branch has its own compute endpoint, with its own
+  branch** **[run on the dev workspace, 2026-12-25]** (`--help`). The branch has its own compute endpoint, with its own
   host name, and the roles of `production` as of the moment it was taken: the App's login, the user, and batten's
-  `NO_LOGIN` roles **[ran on the workspace, 2026-12-25]** (`list-roles`, `list-endpoints`, `list-databases` of the branch).
+  `NO_LOGIN` roles **[run on the dev workspace, 2026-12-25]** (`list-roles`, `list-endpoints`, `list-databases` of the branch).
 - On a local PostgreSQL, a logical dump restored after the upgrade failed with `head-view-catalog-mismatch`, and a
   physical copy taken with the server stopped worked, with the previous App starting and the checks identical
-  **[ran locally only]**. A branch is the physical kind.
+  **[run on the local host]**. A branch is the physical kind.
 - Writes made after the branch was taken are not on it. Counts taken before the upgrade tell what a return loses.
 
-What to try, in this order, on a throwaway installation first **[not verified]**:
+What to try, in this order, on a throwaway installation first **[not run]**:
 
 1. Stop the App and pause jobs.
 2. Point the App at the branch: change `ENDPOINT_NAME` in `app.yaml` to `projects/$NAME/branches/$BRANCH/endpoints/primary`,
@@ -498,7 +504,7 @@ the approver gave **[read]**: `permissions/_ledger.py`, `_lifetime`; `--expires`
   `permission_pending`), so an expiry that falls unnoticed breaks the next deploy, not only the one call.
   `permissions list --status pending` does **not** list it.
 
-**How it is renewed** is **not verified**. By the code, an expired request keeps its id, which is a hash of the
+**How it is renewed** is **not run**. By the code, an expired request keeps its id, which is a hash of the
 application, the model's digest, the key and the parameters. It is not pending again, and `permissions approve`
 refuses anything that is not pending (`approval_conflict`) **[read]**: `_ledger.py`, `decide`, `submit` (which adds no
 request when the id exists). What is read to work is a **new request id**: a new model digest (any release that changes
@@ -523,7 +529,9 @@ batten's owners for a renewal command.
 4. To stop a permission that is no longer wanted: `permissions revoke <id> --as user:<email> --reason "..."`
    **[read]**: runbook, Routine Operations. A revoked one is refused with `permission_revoked`.
 
-**What was run.** Nothing about an expiry was run on the workspace yet: **not verified**.
+**What was run.** Nothing about an expiry was run, on the workspace or locally: **not run**. The expiry could be shown
+with `permissions approve --expires <a few minutes ahead>` on a request that is still pending; that needs a release
+that changes the model, and the workspace was not available for one.
 
 ## 6. Monitoring, the minimum for a pilot
 

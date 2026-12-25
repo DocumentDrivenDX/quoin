@@ -87,10 +87,9 @@ corrected above). Then, each as one release built from a throwaway copy of the s
   the deploy took 39 s; smoke 9 passed, 2 not run. The 2 engagements, 3 documents and 3 entitlements were there, the new
   column existed, audit rows had grown (878) with the first row unchanged. From stopping the App to the smoke test:
   about 20 minutes.
-- **Not run:** the return to the branch and the expiry of an approval: the sign-in of the profile expired after
-  Update C and could not be renewed by the worker. The topic watch, a second person, and a table change that is not
-  one nullable column were not part of the run. What the run created on the workspace had not been deleted when this was written
-  (the sign-in was gone); the pull request says whether it has been.
+- **Not run:** the return to a Lakebase branch and the expiry of an approval: workspace work was stopped after
+  Update C. The topic watch, a second person, and a table change that is not one nullable column were not part of
+  the run either. The installation was not deleted by this run; the operator removes it at the next sign-in.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
