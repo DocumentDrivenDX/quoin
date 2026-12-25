@@ -517,6 +517,35 @@ async def test_a_call_with_no_end_is_shown_and_counted(
     assert not any(" lead " in x for x in failures[failures.index(f"{heading}: 2") :])
 
 
+async def test_an_unfinished_scheduled_run_is_not_ended_by_its_capability_rows(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    """In a scheduled run the scope's id is the run key, which is the operation's invocation: its
+    outbound-call and secret rows share it. They are not the operation's end."""
+    frames = [
+        synthetic("watcher", "run-watch", "started", "run-1", mutation=True),
+        synthetic("watcher", "secret:search", "resolved", "run-1"),
+        synthetic("watcher", "egress:web", "GET started host=example.test", "run-1"),
+        synthetic("watcher", "egress:web", "GET 200 host=example.test", "run-1"),
+        synthetic("watcher", "tables:batch:add_run", "started", "run-1"),
+        synthetic("watcher", "tables:batch:add_run", "ok", "run-1"),
+    ]
+    found = ask_with(quoin, frames, "failures")
+    heading = (
+        "calls with no recorded end (at, person, operation, kind, engagement, document)"
+    )
+    start = found.index(f"{heading}: 1")
+    assert (
+        " watcher run-watch a change: it may have been committed " in found[start + 1]
+    )
+    # The same run, ended, is not listed.
+    ended = [
+        *frames,
+        synthetic("watcher", "run-watch", "succeeded", "run-1", mutation=True),
+    ]
+    assert f"{heading}: 0" in ask_with(quoin, ended, "failures")
+
+
 async def test_what_can_be_compared_from_the_table_alone(
     quoin: Quoin, record: dict[str, str]
 ) -> None:
@@ -565,7 +594,39 @@ async def test_what_can_be_compared_from_the_table_alone(
         "analyst",
         "model:stream:assistant",
         "only-host",
+        "person",
     ]
+
+
+async def test_a_model_row_with_no_agent_entry_says_who_made_the_call(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    """The screening of a scheduled run has no agent entry by design. Nothing is left out: each row
+    is labelled, so a call made as a person without an entry is not mistaken for it."""
+    frames = [
+        synthetic(
+            "watcher",
+            "model:stream:screening",
+            "ok in=1 out=1",
+            "by-app",
+            minutes_ago=0,
+        ),
+        synthetic(
+            "analyst",
+            "model:stream:assistant",
+            "ok in=1 out=1",
+            "by-person",
+            minutes_ago=0,
+        ),
+    ]
+    found = ask_with(quoin, frames, "compare")
+    rows = {x.split()[3]: x.split()[-1] for x in found if "model:stream" in x}
+    assert rows == {"by-app": "application", "by-person": "person"}
+    named = ask_with(quoin, frames, "compare", AUDIT_APPLICATION_ACTORS="analyst")
+    assert {x.split()[3]: x.split()[-1] for x in named if "model:stream" in x} == {
+        "by-app": "application",
+        "by-person": "application",
+    }
 
 
 async def test_a_cut_list_says_how_long_it_is(

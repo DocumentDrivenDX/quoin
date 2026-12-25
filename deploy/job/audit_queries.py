@@ -325,8 +325,10 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
             ),
             (
                 "model calls the host says went through and the agent has no entry for "
-                "(at, person, operation, model call; the screening of scheduled runs has none by design)",
-                f"SELECT at, actor, operation, invocation FROM {TABLE} h "
+                "(at, name, operation, model call, made by: `application` for a name the application runs as, "
+                "whose scheduled screening has no agent entry by design, or `person`)",
+                "SELECT at, actor, operation, invocation, "
+                f"CASE WHEN actor = ANY(%(application)s) THEN 'application' ELSE 'person' END FROM {TABLE} h "
                 "WHERE at >= now() - make_interval(days => %(days)s) "
                 f"AND {MODELS_HOST}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} a "
                 "WHERE a.application = h.application AND a.at BETWEEN h.at - interval '1 minute' "

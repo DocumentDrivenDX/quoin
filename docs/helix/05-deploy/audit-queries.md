@@ -154,11 +154,13 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   still be running: a host operation is bounded at 30 seconds and a model call at 120 seconds with one attempt
   **[read]** (`HOST_TIMEOUT_SECONDS` in batten's deployment, `MODEL_SECONDS` in `databricks.py`), so after five minutes a
   call with no end row is not running. `engagement` cannot list a read that never finished: its `started` row holds only the
-  document, since the engagement is added in the handler. `person` and `failures` list it. A call and its outbound and secret rows share one id, so an end row counts only when it is the same operation's.
+  document, since the engagement is added in the handler. `person` and `failures` list it. In a scheduled run a call and its outbound, secret and batch rows share one id (the scope's id is the run key), so an end row counts only when it is the same operation's.
 - **`compare`**: what the table can say about itself. A turn that started and did not end, and a person and day
   on which the agent's tool calls or model calls that went through are not the host's. Model calls are paired one by one: the host's row has the model call id as its invocation, and the agent's entry names it.
   A difference is a lead and not a verdict: a call in progress or one that crossed midnight shows, and the host's rows for the
-  screening of scheduled runs have no agent entry by design. It does not replace the completeness
+  screening of scheduled runs have no agent entry by design. Nothing is left out for that: each model row with no agent entry says
+  whether the name is one the application runs as (`application`, the list of the `application` question) or a person. A
+  `person` row is the real difference. It does not replace the completeness
   check of ADR-010: it compares tool calls by person and day and not by session, since the host's rows carry no session.
 - **`application`**: the record says who a call was for, not whether that name is a person. The query tells them
   apart by a list of names (`system`, `watcher`). The name of the job identity on Databricks is not known
