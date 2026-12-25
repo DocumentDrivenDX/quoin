@@ -98,22 +98,23 @@ class Admission:
     no name or address. It reads the roster the deployment was prepared with (and invitations),
     not live workspace membership, so "admitted" means "on the roster".
 
-    Whether a run may ask is open (decision D8). Until `asks` is set, nobody is admitted and
-    every run is skipped as `owner_not_active`. A question that cannot be answered, or that the
-    host's permissions have not allowed, also says no."""
+    A run always asks; the ledger's grant of the roster lookup is the only switch. Batten's rule
+    for the answer: a person who is not admitted, or whom it says can never be answered
+    (`not_known`), is "nobody". Any other `PeopleError` (not permitted, the lookup or the
+    ledger unavailable, the audit record not written) fails the run with batten's code, and is
+    never read as "not admitted": a run does not go ahead without the check."""
 
-    def __init__(self, asks: bool = False) -> None:
-        self.asks = asks
+    def __init__(self) -> None:
         # The host's own map of database role to person, set when it opens the tables.
         self.people: Mapping[str, str] = {}
 
     async def _roster(self, context: Context, person: str) -> Person | None:
-        if not self.asks:
-            return None
         try:
             return await context.person(person)
-        except PeopleError:
-            return None
+        except PeopleError as error:
+            if error.code == "not_known":
+                return None
+            raise Refused("unavailable", f"owner_check_failed:{error.code}") from None
 
     async def person(self, context: Context, person: str) -> bool:
         """Whether the person is on the roster."""
@@ -136,8 +137,8 @@ class CollectHooks:
     """Batten runs these in place of the operations: each needs its jobs, egress or model, and
     in a job only a hook reaches the tables."""
 
-    def __init__(self, asks: bool = False) -> None:
-        self.admission = Admission(asks)
+    def __init__(self) -> None:
+        self.admission = Admission()
 
     def hooks(self) -> dict[str, Hook]:
         starts = {

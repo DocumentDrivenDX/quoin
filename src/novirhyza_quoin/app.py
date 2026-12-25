@@ -71,12 +71,11 @@ class QuoinOperations:
 
 class Hooks:
     """The hooks of Quoin's operations and the execution that gives them their tables: one
-    definition for the local host, the App and the jobs. `asks_admission` says whether a
-    scheduled run may ask the host if its owner is still admitted (decision D8)."""
+    definition for the local host, the App and the jobs."""
 
-    def __init__(self, asks_admission: bool = False) -> None:
+    def __init__(self) -> None:
         self.web, self.watch = WebHooks(), WatchHooks()
-        self.collecting, self.access = CollectHooks(asks_admission), AccessHooks()
+        self.collecting, self.access = CollectHooks(), AccessHooks()
 
     def execution(
         self, tables: TablePort, people: Mapping[str, str]
@@ -127,9 +126,8 @@ def application(
     vectors: VectorBindingConfig,
     web: Transport,
     mail: Backend,
-    owner_check: bool = True,
 ) -> QuoinApplication:
-    parts = Hooks(owner_check)
+    parts = Hooks()
 
     granted = _granted(OPERATIONS, TABLE_COMMANDS)
     return QuoinApplication(

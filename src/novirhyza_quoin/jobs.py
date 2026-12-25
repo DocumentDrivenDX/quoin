@@ -26,12 +26,15 @@ The settings that are not secrets are read from `quoin-settings.json` in the dep
 where an operator can read them back. Batten 0.1.0a5 takes job settings only for its own fixed
 names, so this is a stopgap until batten lets an application declare its own:
 
-    {"model_endpoint": "...", "model_tokens": 100000, "owner_check": "yes",
+    {"model_endpoint": "...", "model_tokens": 100000,
      "secret_scope": "..."}
 
-`secret_scope` is the name of the scope that holds the two secrets, and is required: there is no default. `owner_check` lets a run ask whether its watch's owner is
-still on the roster; anything but `yes`, and an absent key, does not, and every run is skipped as
-`owner_not_active` (decision D8, not yet made).
+`secret_scope` is the name of the scope that holds the two secrets, and is required: there is no default.
+
+A run always asks whether its watch's owner is still on the roster. The approval of the roster
+lookup (`people`, `read`, `roster`) in the approval ledger is the only switch: it carries the
+owner's decision on whether scheduled runs may look a person up, which is still open. While it is
+not approved, or once it is revoked, every run fails with batten's code, and does nothing else.
 """
 
 from __future__ import annotations
@@ -117,7 +120,6 @@ def bindings(
     workspace: str,
     endpoint: str,
     tokens: int,
-    owner_check: bool,
     source: SecretSource,
     api: object,
     declared: frozenset[str],
@@ -135,7 +137,7 @@ def bindings(
         operations=declared,
         transport=transport,
         web=HttpsTransport(),
-        scheduled=databricks.Scheduled(api, SecretsBinding({}, source), owner_check),
+        scheduled=databricks.Scheduled(api, SecretsBinding({}, source)),
     )
 
 
@@ -168,7 +170,6 @@ def configured(argv: Sequence[str]) -> DatabricksBindings:
         workspace=host.removeprefix("https://").rstrip("/"),
         endpoint=endpoint,
         tokens=tokens,
-        owner_check=found.get("owner_check") == "yes",
         source=source,
         api=client.jobs,
         declared=databricks.declared(bundle),
