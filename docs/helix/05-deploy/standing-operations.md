@@ -134,7 +134,8 @@ version, and the owner's word that this release is the one to deploy. Everything
 
 1. Move every `==` pin of batten together in `pyproject.toml` and `uv.lock`, and in the constraints the
    preparation uses. Never one alone **[read]**: AGENTS.md. This is a change to the repository with its own review.
-2. Name the new batten commit in `BATTEN_COMMIT` and check it out in `$BATTEN` (the variables of the runbook's first
+2. Name the new batten commit as the one `rev` of the four sources in `pyproject.toml`, run `uv lock` and copy the constraints
+   (the comment above them says how); `BATTEN_COMMIT` is read from there. Check it out in `$BATTEN` (the variables of the runbook's first
    deployment), then rebuild batten's four wheels from it as runbook step 2 does; from a release on PyPI, download them
    instead. They change, so `operator-requirements.txt` changes too. Never build them from any other commit than the
    one named, and write the commit in the release folder's notes.

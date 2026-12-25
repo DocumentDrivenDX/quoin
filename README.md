@@ -63,7 +63,7 @@ uv run pytest -m integration       # on a local PostgreSQL it starts itself
 bun run test:native               # the page in a browser, after `bun run build`
 ```
 
-Batten's packages come from PyPI, pinned to one release (0.1.0a5) in `pyproject.toml` and `uv.lock`.
+Batten's four packages come from git at one commit, the one the App's wheels are built from, named in `pyproject.toml` (`[tool.uv.sources]`) and `uv.lock`, until batten publishes that code.
 
 ## License
 

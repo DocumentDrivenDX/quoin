@@ -39,6 +39,8 @@ Options were a new repository, a package inside praxis-harness, or batten `examp
    one commit of batten main. Since 2026-12-24 they come from PyPI at 0.1.0a5, pinned with `==` in
    `pyproject.toml` and with hashes in `uv.lock`; the git sources are gone. Tether comes from
    PyPI at the version batten pins.
+   **Amended 2026-12-25:** until batten publishes the code the App is built from, development and CI run on batten at
+   that commit, as git sources of the four packages in `pyproject.toml` (the build pin); the sources go when the release exists.
 
 ## Why We Chose This
 

@@ -65,7 +65,7 @@ Since then the branch has taken in main with pull request 45, which changes the 
 > Quoin ships one `requirements.txt` that the preparation script writes: binary-only, hash-pinned, with
 > Batten's four wheels and Quoin's own as `./wheels/<file>` lines. There is no `uv` project in the App and
 > the file is never edited. Batten PyPI release 0.1.0a5 does not have this path; until 0.1.0a6, the four
-> Batten wheels are built from batten at one commit (`$BATTEN_COMMIT`, step 2).
+> Batten wheels are built from batten at one commit (`$BATTEN_COMMIT`, read from `pyproject.toml`; step 2).
 >
 > **Databricks Apps runs Python 3.11, and so does Quoin.** There is one version and no 3.13 path:
 > `requires-python` is `>=3.11,<3.12`, CI runs the unit and integration suites on 3.11, and the
@@ -103,8 +103,10 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
-export BATTEN_COMMIT=ede2a83e92e272fe3efcb15a48752d010b221ec8
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release) and 329 (authors from the variable), after 318 and 296
+export QUOIN=/absolute/path/quoin        # the Quoin checkout at the release commit
+# The build pin is the `rev` of the batten sources in Quoin's pyproject.toml, and nowhere else:
+export BATTEN_COMMIT=$(uv run --no-project --python 3.11 python -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["tool"]["uv"]["sources"]["novirhyza-batten"]["rev"])' "$QUOIN/pyproject.toml")
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -146,15 +148,12 @@ that is filled in.
 
 ### 2. Build the release
 
-1. Check out Quoin at the release commit, with its CI green. Development and CI use batten 0.1.0a5 from
-   PyPI; the App runs wheels built from batten at `$BATTEN_COMMIT`. Both say 0.1.0a5 but the code differs,
-   and it stays so until a batten release carries the same code.
-   **Two tests are therefore not held at the pinned commit**: the test that compares `APPROVING` in `deploy/job/step.py`
-   with the `permissions` subcommands whose parser requires `--as` is skipped in CI (0.1.0a5 has no `approve-release`), and
-   `deploy/expected-requests/` is compared with 0.1.0a5's `permission_drafts`. Until the tests run at the pin, the run
-   record below says the two checks were made by hand at the pinned commit: run `test_job_step.py` with the pinned
-   checkout's `packages/*/src` on `PYTHONPATH`, and `scripts/expected_requests.py` with the same path, which must derive
-   the committed files byte for byte.
+1. Check out Quoin at the release commit, with its CI green. Development, CI and the App all use batten at one
+   commit, `$BATTEN_COMMIT`: `pyproject.toml` names it as the git source of the four batten packages, and the
+   tests run on it. Do not run the tests with a batten checkout on `PYTHONPATH`; the installed copy is that
+   commit. Until a batten release carries that code, `deploy/expected-requests/` is compared with what batten at
+   the pin derives, and the `APPROVING` test compares `deploy/job/step.py` with the `permissions` subcommands
+   of batten at the pin: both run in CI.
 2. Build Quoin's wheel and batten's four from `$BATTEN` at `$BATTEN_COMMIT` (from 0.1.0a6 on, these four come
    from PyPI at the pinned release and this loop goes). Remove any wheel left from an earlier build first:
    the preparation refuses a directory that holds more than these five.
@@ -218,7 +217,7 @@ that is filled in.
    Lakebase project shows.
 3. Run the preparation in an environment that holds the wheels of step 2 with the `authoring` extra
    of `novirhyza-batten-local`, on Python 3.11. Install the wheels by path and with no index for them:
-   batten `main` still says 0.1.0a5, the number PyPI has, so a name would be satisfied by the wrong wheel.
+   batten `main` says 0.1.0a5, the number PyPI has, so a name would be satisfied by the wrong wheel.
    The dependencies come from the index; `--find-links` adds the local files only as candidates, so check
    afterwards that the installed `batten` is the local one:
 
@@ -410,8 +409,7 @@ install does this step for you.
 ### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. The batten wheels of step 2 must come from batten at `ede2a83e92e272fe3efcb15a48752d010b221ec8` (`$BATTEN_COMMIT`):
-before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
+and the batch role is granted. The batten wheels of step 2 must come from batten at `$BATTEN_COMMIT`, the pin in `pyproject.toml`. Before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
 `ModuleNotFoundError: No module named 'umf_codegen'`; before 318 an App needed `BATTEN_LAKEBASE_CA_FILE` to reach Lakebase.
 
 Write `$SRC/app.yaml` with `scripts/prepare_app_yaml.py` (step 3, item 5; the other [settings](#settings) are in the template), then:

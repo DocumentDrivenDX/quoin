@@ -267,8 +267,6 @@ def test_every_subcommand_that_requires_as_gets_the_approver() -> None:
 
 
 def test_approving_is_exactly_the_subcommands_that_require_as_at_the_pin() -> None:
-    if "approve-release" not in {c for c in required_as()}:
-        pytest.skip("the installed batten is older than the pin (approve-release)")
     assert required_as() == {item[0] for item in step.APPROVING}
 
 
