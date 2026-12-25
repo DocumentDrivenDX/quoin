@@ -16,6 +16,7 @@ SETTINGS = {
     "endpoint": "projects/p/branches/production/endpoints/primary",
     "host": "ep-example.database.example.invalid",
     "env": {"BATTEN_ENVIRONMENT_SHA256": "0" * 64},
+    "args": ["tables-migrate"],
 }
 
 
@@ -73,8 +74,11 @@ def test_a_key_the_script_does_not_read_is_refused_by_name() -> None:
 
 
 def test_every_documented_key_is_accepted() -> None:
+    every = {key: 1 for key in step.KEYS if key != "script"}
+    step.refuse_unusable({**every, "env": {}, "credential": "X"})
+    scripted = {k: v for k, v in every.items() if k != "args"}
     step.refuse_unusable(
-        {**{key: 1 for key in step.KEYS}, "env": {}, "credential": "X"}
+        {**scripted, "env": {}, "credential": "X", "script": "login.py"}
     )
 
 
@@ -94,3 +98,12 @@ def test_env_may_not_replace_the_credential_variable() -> None:
     named = {**SETTINGS, "credential": "BATTEN_DATABASE_URL"}
     with pytest.raises(SystemExit):
         step.refuse_unusable({**named, "env": {"BATTEN_DATABASE_URL": "x"}})
+
+
+@pytest.mark.parametrize("given", [{"args": ["x"], "script": "login.py"}, {}])
+def test_exactly_one_of_args_and_script_is_required(given: dict) -> None:
+    base = {k: v for k, v in SETTINGS.items() if k != "args"}
+    with pytest.raises(SystemExit) as stopped:
+        step.refuse_unusable({**base, **given})
+    assert "exactly one of args and script" in str(stopped.value)
+    step.refuse_unusable({**base, "script": "login.py"})
