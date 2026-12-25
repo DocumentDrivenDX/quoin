@@ -14,6 +14,7 @@ from batten.notify.memory import Outbox
 
 from novirhyza_quoin import (
     access,
+    alerts,
     app,
     collect,
     databricks,
@@ -33,7 +34,7 @@ from novirhyza_quoin.seed import GROUPS
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 RUNBOOK = DEPLOY.parent / "docs/helix/05-deploy/runbook.md"
-MAIL = {"channels": {}}
+MAIL = {"channels": {alerts.CHANNEL: {"templates": {}, "backend": {}}}}
 EVERY = list(release.WORKFLOWS)
 
 
@@ -225,6 +226,15 @@ def test_the_page_offers_what_the_release_has(tmp_path: Path) -> None:
     assert 'data-sign-in="workspace"' in page
     with pytest.raises(ValueError, match="fresh build"):
         release.write_page(tmp_path / "again", tmp_path / "page", ["engagement-qa"])
+
+
+def test_a_mail_channel_file_must_name_the_alert_channel(
+    tmp_path: Path, chosen: None
+) -> None:
+    for notify in ({"channels": {}}, {}, {"channels": {"other": {}}}):
+        with pytest.raises(ValueError, match=alerts.CHANNEL):
+            release.write(tmp_path / "new", ["topic-watch"], notify)
+        assert not (tmp_path / "new").exists()
 
 
 def test_refusals(tmp_path: Path) -> None:

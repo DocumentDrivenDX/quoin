@@ -7,7 +7,7 @@ gives it Quoin's code and serves the page.
 It binds what the release declares, for engagement-qa and for company-research, in one path.
 Batten refuses to start a release that declares what is not bound, so a release with company
 research needs a research provider's transport, and this refuses it at once, in words, when none
-is given. The topic watch needs a mail channel and the jobs' entry point, which are not bound here.
+is given; a test release built with `--fabricated` is given the fabricated one. The topic watch needs a mail channel and the jobs' entry point, which are not bound here.
 """
 
 from __future__ import annotations
@@ -57,6 +57,7 @@ from .limits import (
     agent_binding,
     model_limits,
 )
+from .recorded import RecordedWeb
 
 NO_PROVIDER = (
     "this release declares the public-web connection (company-research or topic-watch), which"
@@ -224,10 +225,18 @@ def declared(bundle: Path) -> frozenset[str]:
     return frozenset(operation["id"] for operation in found)
 
 
+def provider(operations: frozenset[str]) -> Transport | None:
+    """The research provider's transport. No provider is chosen (decision D3): a release built
+    with `--fabricated`, which is for a test deployment only, gets the fabricated one; any other
+    gets none, and `bindings` refuses it. A chosen provider's transport is returned here."""
+    return RecordedWeb() if fabricated.OPERATION.id in operations else None
+
+
 def main() -> None:
     source = Path.cwd()
     # Apps sets DATABRICKS_HOST, with or without the scheme.
     workspace = os.environ["DATABRICKS_HOST"].removeprefix("https://").rstrip("/")
+    operations = declared(source / "quoin.bab")
     batten = EmbeddedHost.from_environment(
         source / "quoin.bab",
         source / "deployment",
@@ -235,8 +244,8 @@ def main() -> None:
             workspace,
             os.environ[ENDPOINT],
             int(os.environ[TOKENS]),
-            operations=declared(source / "quoin.bab"),
-            web=None,  # the research provider's transport goes here once one is chosen (D3)
+            operations=operations,
+            web=provider(operations),
         ),
     )
     batten.serve(create_app(batten, source / "page"))
