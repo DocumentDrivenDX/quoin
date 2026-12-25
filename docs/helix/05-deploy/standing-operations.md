@@ -17,8 +17,12 @@ ddx:
 **Status**: Draft, 2026-12-25. Sections 2 and 3 were rehearsed on 2026-12-25, locally and on a throwaway installation of the
 development workspace (fabricated data, one person; the [runbook's status](runbook.md) names the releases); the rest
 was written from the code and the [first-deployment runbook](runbook.md); section 5 (approvals that expire) was
-read from batten's code and **not run**. With one person, every check that needs a
-second person is **not run**. Each step carries one of these marks:
+read from batten's code and run on the local host against batten's permission ledger, with a clock moved forward;
+it was not run on the workspace. With one person, every check that needs a
+second person is **not run on the workspace**: the owner has said "Skip the two-person checks for now" for the
+deployment itself. The same checks were **run on the local host** with two fabricated people (the refused document,
+a document that is read, an unknown document), with a stand-in token verifier and made-up groups. Each step carries
+one of these marks:
 
 - **[run on the dev workspace, 2026-12-25]**: done on the development workspace, as the line says. Where the line says
   what was different, the page has been corrected to it.
@@ -133,7 +137,7 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
    What `sync` does **[run on the dev workspace, 2026-12-25]**: without `--full` it sends only the files that changed
    since its last run from `$SRC` (for a code-only release: `app.yaml`, the three files of `deployment/`,
    `requirements.txt` and the new Quoin wheel, six files) and **deletes from the workspace the files that are gone
-   from `$SRC`** (the old Quoin wheel). `--full` sends every file again (eleven at the install), and is the choice for
+   from `$SRC`** (the old Quoin wheel). `--full` sends every file again (eleven files at the install **[run on the dev workspace, 2026-12-25]**), and is the choice for
    the first upload or when the state is in doubt. Read the `Action:` line it prints: it names every file it will put
    and delete. `sync` keeps its state in `$SRC/.databricks`, which is why the `diff` excludes it. The runbook's
    earlier statement that `sync` removes nothing was wrong. A difference left after the `diff` is a file that is not
@@ -161,13 +165,17 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
     workflow's requests and no others: the earlier ones stay approved, because the model (the revision) did not
     change (11 new for company research, after 21; 29 more for the topic watch **[run on the local host]**) **[run on the dev workspace, 2026-12-25]** for the 11. A deploy that finds one
     pending fails with `permission_pending` and the previous deployment keeps serving. Approve with runbook step 7's
-    two runs (a run took 92 to 140 s), then deploy again.
+    two runs (the approving run took 92 s at the install, 140 s for the 11 of company research, 94 s for 32 after the table
+    upgrade **[run on the dev workspace, 2026-12-25]**), then deploy again.
 11. Run the **smoke test**, with the tokens of two people, as runbook step 8.3, and check readiness:
     `python3 scripts/check_ready.py https://<the App's address> --profile <profile>`. Readiness alone is not enough:
     after a table upgrade a running old App still says `ready` while every table call fails (section 3). The
     release is done when the smoke test ends with status 0. Its agent turn is one model question, which the
     workspace's daily budget shares with everyone. With one person's token it gave 9 passed and 2 not run after each
-    update **[run on the dev workspace, 2026-12-25]**; the two-person run is **not run**. After the code-only update the
+    update **[run on the dev workspace, 2026-12-25]**. The two-person checks (the refused document and the other person's
+    sessions) are **not run on the workspace**, as the owner said to skip them for now; they were **[run on the local
+    host]** with two fabricated people, identical after the code-only update, after each workflow added, after the
+    nullable column and after the physical restore. After the code-only update the
     records, the audit rows and the permission events were all still there, and one engagement-qa question was
     answered on the hosted path **[run on the dev workspace, 2026-12-25]**.
 12. If it fails, go back: [Rollback](runbook.md#rollback-and-recovery) says deploy the previous release's `$SRC` when
@@ -295,11 +303,12 @@ then, and still after, the order is the protection: stop the App first, and run 
    `error: SystemExit: 0` when it succeeded: the result is the `exit 0` line of its output
    (runbook, "Running a database step inside the workspace").
 7. Run `--grant-batch` again, alone, as in runbook step 5: repeating it is safe, and it ended `exit 0`
-   (125 s) **[run on the dev workspace, 2026-12-25]**. Whether an upgrade needs it is not known: the rehearsal's
+   (the job took 125 s) **[run on the dev workspace, 2026-12-25]**. Whether an upgrade needs it is not known: the rehearsal's
    column needed nothing the batch role lacked.
 8. Put the new digest in `$SRC/app.yaml`, upload as in [section 2.1](#21-only-quoin-changed) step 7, **start the
    App, and deploy**: `apps deploy` refuses a stopped App ("Start the app compute to deploy the app"), and the start
-   takes about 2 to 3 minutes. The start runs the **old** deployment against the new tables: it stops with
+   took 2 min 15 s at the install and 173 s after the upgrade, which includes the upload **[run on the dev workspace,
+   2026-12-25]**. The start runs the **old** deployment against the new tables: it stops with
    `installed model differs; startup never migrates` and the App shows `UNAVAILABLE`. That is the protection, not a
    fault **[run on the dev workspace, 2026-12-25]**. Then deploy: it fails with `permission_pending`, and **every** request of
    the release is pending again, 32 of 32 (a table change is a change of the model, the revision, and the approvals do
@@ -313,8 +322,9 @@ then, and still after, the order is the protection: stop the App first, and run 
    not the proof: see the smoke test below.
 2. The new head is the one the command printed and is recorded.
 3. The **smoke test** passes (not readiness alone; with one person it gave 9 passed and 2 not run).
-   With two people (**not run**), each of them still reads what they read before and the second is
-   still refused the document they were refused. A person's rows that vanished means stop **[read]**: smoke test.
+   The two-person checks: **[run on the local host]** with two fabricated people (stand-in token verifier, made-up
+   groups), and **not run on the workspace** (skipped for now at the owner's word). Each of them still reads what
+   they read before and the second is still refused the document they were refused. A person's rows that vanished means stop **[read]**: smoke test.
 4. Row counts of the tables that held data are not smaller than before:
 
    ```sql
@@ -533,7 +543,8 @@ approvers. The end date is set when the last approver approves: the earlier of 9
 the approver gave **[read]**: `permissions/_ledger.py`, `_lifetime`; `--expires` is an option of `permissions approve`
 (`_permissions_cli.py`).
 
-**What is seen when one has expired** **[read]** (the 90 days cannot be waited for; see below for what was run):
+**What is seen when one has expired** **[run on the local host]** for the ledger (status, end date, what is pending,
+the code) and **[read]** for the App and the person (see "What was run" below):
 
 - A person: the call that needs the permission is refused with the code `permission_expired`
   (`capabilities/_permissions.py`). The chat turn that used that tool shows an error; the other tools and the other
@@ -543,14 +554,16 @@ the approver gave **[read]**: `permissions/_ledger.py`, `_lifetime`; `--expires`
   `permission_pending`), so an expiry that falls unnoticed breaks the next deploy, not only the one call.
   `permissions list --status pending` does **not** list it.
 
-**How it is renewed** is **not run**. By the code, an expired request keeps its id, which is a hash of the
-application, the model's digest, the key and the parameters. It is not pending again, and `permissions approve`
-refuses anything that is not pending (`approval_conflict`) **[read]**: `_ledger.py`, `decide`, `submit` (which adds no
-request when the id exists). What is read to work is a **new request id**: a new model digest (any release that changes
-the model, section 3) asks again for every request, and the earlier approvals do not carry. Whether `permissions` has a
-command that renews in place was not found at this commit: read `permissions --help` of the operator venv before the
-first expiry, and write the answer here. Until then the plan is: renew by a release that changes the model, or ask
-batten's owners for a renewal command.
+**How it is renewed.** An expired request keeps its id, which is a hash of the application, the model's digest
+(through its sha256), the key and the parameters. It does not become pending again: submitting the release again
+adds nothing, and approving it is refused with `approval_conflict` **[run on the local host]**. Only a **new request
+id** is pending: a new model digest (any release that changes the model, section 3) asks again for every request, and
+the new approvals get a new end date, 90 days on or the `--expires` time **[run on the local host]**. The operator
+venv's `permissions` has the commands `list`, `approve`, `reject`, `revoke`, `check`, `orphans` and `prune`, and no
+command that renews in place **[run on the local host]**: `permissions --help` of batten 0.1.0a5 built at the pinned
+commit. So the way to renew is a release that changes the model, or batten adding a command; and nothing renews on
+its own. Because a model change asks for everything again (section 3), the 90 days are a reason to plan a release,
+not a small step.
 
 **A calendar line the operator can use**, set at every approval of a request with a lifetime
 (the date the approver ran the command, plus 90 days):
@@ -568,9 +581,17 @@ batten's owners for a renewal command.
 4. To stop a permission that is no longer wanted: `permissions revoke <id> --as user:<email> --reason "..."`
    **[read]**: runbook, Routine Operations. A revoked one is refused with `permission_revoked`.
 
-**What was run.** Nothing about an expiry was run, on the workspace or locally: **not run**. The expiry could be shown
-with `permissions approve --expires <a few minutes ahead>` on a request that is still pending; that needs a release
-that changes the model, and the workspace was not available for one.
+**What was run.** On the local host, 2026-12-25, with batten's own permission ledger (the code the host and the
+`permissions` command call), an in-memory store and a clock that was moved forward, in the operator venv built from
+the pinned commit: an `external` request approved with `expires_at` five minutes ahead showed `valid_until` five
+minutes on and, six minutes later, the status `expired`; the `routine` request beside it stayed `approved`; the
+operator's pending list was empty; the start check's code for that key was `permission_expired`; submitting the
+same release again added no pending request; approving the expired one gave `approval_conflict`; a new revision
+(a new digest) gave two pending requests; approved without `--expires`, the `external` one got `valid_until` 90 days on
+and was `expired` 91 days later. That is `permissions approve --expires` in effect, not the command itself against
+a database. **Not run:** the command against a database, an App refusing a live call or a start with
+`permission_expired`, and the sign of an expiry in the chat page. Those are read, not run, and the App's refusal
+can be shown on the local host with the stand-ins of the local rehearsal; no workspace is needed.
 
 ## 6. Monitoring, the minimum for a pilot
 

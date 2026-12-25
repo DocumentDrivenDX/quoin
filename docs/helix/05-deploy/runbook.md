@@ -501,7 +501,8 @@ scheduled runs end after 90 days. Deploy the App again when none is pending.
 
 ### 8. Check it
 
-This step needs steps 5 and 6: the page, the records and the smoke test need the installed tables and a running App. With one person only, the smoke test reports the two checks that need a second person as `not run`.
+This step needs steps 5 and 6: the page, the records and the smoke test need the installed tables and a running App. With one person only, the smoke test reports the two checks that need a second person as `not run`; the owner has said to
+skip those checks for now, so that is the expected result of a first deployment.
 
 1. Each test person opens the App once in a browser and consents to its scopes.
 2. Fill the empty tables. The person with the role `loader` does this once, with their own token in
@@ -734,6 +735,10 @@ instance has restarted); a host reads the key only at start. See batten's hostin
 shared person role".
 
 ### B. Check it with two people
+
+**Skipped for now:** the owner has said "Skip the two-person checks for now", so a first deployment does not wait
+for this section. The same checks were run on the local host with two fabricated people (stand-in token verifier,
+made-up groups); on a workspace they are not run.
 
 Each test person opens the App once in a browser and consents. Then:
 
