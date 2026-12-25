@@ -923,7 +923,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<workspace user name>`, comma-separated, who then cannot approve its requests. Written by `scripts/prepare_app_yaml.py` from a required input ([step 3](#3-prepare-and-review-the-deployment-documents), item 5); the file in this repository holds a marked placeholder, never an author |
-| `QUOIN_NO_AUTHORS` | `release-has-no-authors`, written by `scripts/prepare_app_yaml.py --no-authors` in place of the authors line: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS` |
+| `QUOIN_NO_AUTHORS` | Optional: `release-has-no-authors`, written by `scripts/prepare_app_yaml.py --no-authors` in place of the authors line: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS` |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |
