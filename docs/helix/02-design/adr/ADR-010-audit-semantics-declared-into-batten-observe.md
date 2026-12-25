@@ -65,9 +65,11 @@ attributes and denial codes, which the earlier text said batten lacked, are all 
      all of them because Quoin declares attributes, logs a failed write and goes on. The call is not
      refused.
 
-   A loss shows only in the App's log: `agent frame not recorded: <error>` for each failed write,
-   `audit_records_undelivered count=<n>` from Tether, and `agent audit records were lost: <counts>`
-   when the agent runtime closes, so the totals appear only then. It does not show in readiness, in the
+   A loss shows only in the App's log. Batten's `agent frame not recorded: <error>` appears when a
+   write fails. Tether's `audit_records_undelivered count=<n>` and batten's `agent audit records were
+   lost: <counts>` are written only when the App closes cleanly; a record Tether's queue dropped
+   because it was full or too large is counted only in the second. So such a drop shows only when the
+   App stops, and not at all if it does not close cleanly. It does not show in readiness, in the
    table or in any metric. Whether that is acceptable before real client records is the open question
    below.
 3. **What a frame holds.** Who (the person's subject, or the application's name), which operation,
@@ -120,8 +122,9 @@ log.
   an entry cannot be written), because one rule for the whole record is the simplest to state to a
   client's auditor. Named, not chosen: the record itself marks what was lost; readiness shows the
   count. Each is a change in batten and Tether with a design of its own. Until then, for the first
-  deployment on fabricated data, the operator reads the App's log after each run for decision 2's
-  loss lines, and the hand-run queries (and later the table-only completeness check) compare tool
+  deployment on fabricated data, the operator reads the App's log for decision 2's loss lines: a
+  failed batten write is there when it happens, but a record Tether's queue dropped is there only
+  after the App stops, so the check is complete only after a clean stop of the App; and the hand-run queries (and later the table-only completeness check) compare tool
   calls with the host's operation rows, the model-call count with the model streams, and turn starts
   with turn ends. That comparison cannot find a lost entry with no host counterpart: a lost "not
   admitted" refusal, an approval, an authorization decision, or a tool call Tether refused before it
