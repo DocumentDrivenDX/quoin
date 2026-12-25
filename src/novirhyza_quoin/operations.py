@@ -10,7 +10,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from batten.contracts import Operation, OperationCall, OperationOutcome, Resource
+from batten.contracts import (
+    Operation,
+    OperationCall,
+    OperationOutcome,
+    Resource,
+    add_attribute,
+)
 
 from .records import Records, Refused, ident
 
@@ -125,6 +131,8 @@ class EngagementOperations:
                 await self._records.one(
                     call, "get_engagement", eng_id=row["doc_engagement"]
                 )
+                # The call names the document alone; its record names the engagement.
+                add_attribute("engagement", row["doc_engagement"])
                 return {
                     "id": row["doc_id"],
                     "engagement_id": row["doc_engagement"],
