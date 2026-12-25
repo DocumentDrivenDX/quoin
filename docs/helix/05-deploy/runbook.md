@@ -103,8 +103,8 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
-export BATTEN_COMMIT=ede2a83e92e272fe3efcb15a48752d010b221ec8
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release) and 329 (authors from the variable), after 318 and 296
+export BATTEN_COMMIT=0f4595d02b9a890f8d51391adfb213292e68b5f6
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release), 329 (authors from the variable) and 336 (approve-release reads one listing; shortened options refused), after 318 and 296
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -410,7 +410,7 @@ install does this step for you.
 ### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. The batten wheels of step 2 must come from batten at `ede2a83e92e272fe3efcb15a48752d010b221ec8` (`$BATTEN_COMMIT`):
+and the batch role is granted. The batten wheels of step 2 must come from batten at `0f4595d02b9a890f8d51391adfb213292e68b5f6` (`$BATTEN_COMMIT`):
 before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
 `ModuleNotFoundError: No module named 'umf_codegen'`; before 318 an App needed `BATTEN_LAKEBASE_CA_FILE` to reach Lakebase.
 
@@ -468,12 +468,13 @@ outside it.
    Add `"--resource", "<provider host>"` when the list has `egress/host/<resource>`. Adding `"--dry-run"` first is an
    optional look with the same settings: it decides nothing and does not promise the real run. The command prints one
    JSON line for each pending request of the release, then a summary line; its exit status is the step's.
-3. **What the command does in each case**, at batten `ede2a83e` (its permissions command is the one of `3fb1ed39`), and what the operator does:
+3. **What the command does in each case**, at batten `0f4595d0` (336 is in it), and what the operator does:
 
    | Case | The command | The operator |
    |---|---|---|
    | A pending request of the release is not on the list | The listed ones are approved; this one stays pending (`left`, `not_expected`); exit 1 | Stop. Find out why the release asks for it and the list does not. Never choose a wider list to make the failure go away: change the release or have the list changed through review |
-   | A key on the list was not requested | Printed as `not_requested`; today it is only printed, and the exit is 0 if all else is approved | Read the output for `not_requested` lines. Find out why the list and the release differ before going on |
+   | A key on the list was not requested | The pending, listed requests are approved first; the key is printed as `not_requested`, counted in the summary's `not_requested`, and the exit is 1 (`complete` is false) | Stop. See the paragraph below the table |
+   | A request changed while the command ran (someone else decided it) | `failed`, `approval_conflict`; exit 1 (when the approver had already decided it, `left`, `needs_second_approver`) | Read the ledger state, then run the step again; nothing is forced |
    | A key on the list was denied, revoked, expired or withdrawn | A line with its status and reason `ended`; exit 1 | Stop and find out why |
    | The approver is the requester or an author of the release | `failed`, `approval_self`; nothing after it is tried | Have someone who is not an author run the step |
    | A request that needs a second approver (a credential) | `left`, `needs_second_approver`; exit 1 | A second, different person runs the step |
@@ -481,6 +482,13 @@ outside it.
    | The release has no request at all | Exit 1 | Start the App once (step 6), or check the documents are the deployed ones |
    | Everything on the list is approved already | Exit 0, counted as `already_approved` | Nothing to do. Running the step again is the normal way on after a second approver or a stopped attempt |
    | The documents are not the deployed ones, or the arguments are wrong | Refused, exit 2 | Fix the settings |
+
+   **A `not_requested` or `not_expected` line means stop.** Either the list in the repository is wrong or the release is.
+   Nothing on the volume is edited by hand to make the step pass: regenerate the list in the repository with
+   `scripts/expected_requests.py` at the pinned batten and have it reviewed like any other change, then copy the
+   reviewed file again. **Only the list for the fabricated `engagement-qa` release has been compared with what a real host
+   requests** (two runs, 21 requests for 21 keys, nothing else); the first install of any other set is that comparison,
+   and a line like these in it is a finding about the list, not an operator mistake.
 
 4. **The approver is the job's run-as identity, and the settings decide nothing about it.** The step script itself puts
    `--as user:<that identity's user name>` right after the name of `approve`, `approve-release`, `reject`,
