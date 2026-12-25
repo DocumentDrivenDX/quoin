@@ -53,13 +53,14 @@ REFUSAL = (
     f"OR (operation LIKE 'model:stream:%%' AND status IN {MODEL_DENIALS}))"
 )
 # A failure is a call that ended in a way that is neither success nor refusal: a model call that did
-# not complete, or an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`.
+# not complete, or an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`. The
+# statuses are named: batten's egress rows (`GET 200 host=...`) and secret rows (`resolved`) are not
+# operations and their statuses are not outcomes of this kind.
 FAILURE = (
     "((operation LIKE 'model:stream:%%' AND status <> 'started' AND status NOT LIKE 'ok%%' "
     f"AND status NOT IN {MODEL_DENIALS}) "
     "OR (operation NOT LIKE 'agent:%%' AND operation NOT LIKE 'model:stream:%%' "
-    "AND status NOT IN ('started', 'succeeded', 'denied', 'not_found', 'admitted') "
-    "AND status NOT LIKE 'ok%%'))"
+    "AND status IN ('unavailable', 'uncertain', 'cancelled', 'invalid')))"
 )
 REASON = (
     "coalesce(frame ->> 'code', "
@@ -151,6 +152,7 @@ TURN_STARTS = "operation LIKE 'agent:turn:%%' AND status LIKE 'turn_started%%'"
 TURN_ENDS = "operation LIKE 'agent:turn:%%' AND status LIKE 'turn_ended%%'"
 TOOLS_AGENT = f"{TOOL_CALLS} AND status LIKE '%%status=ok%%'"
 TOOLS_HOST = "frame ->> 'via' = 'tether' AND status = 'succeeded' AND operation NOT LIKE 'locate\\_%%'"
+MODEL_CALL_ID = "substring(status from 'model_call_id=(\\S+)')"
 MODELS_AGENT = "operation LIKE 'agent:model_call:%%' AND status LIKE '%%status=ok%%'"
 MODELS_HOST = "operation LIKE 'model:stream:%%' AND status LIKE 'ok%%'"
 # Each question: the setting it needs, and its lists. A list is a heading, then the query, in which
@@ -231,6 +233,11 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
                 f"SELECT at, actor, operation, {REASON}, {ENGAGEMENT}, {DOCUMENT}, {TOOL} "
                 f"{WINDOW}{{where}} AND {REFUSAL} {LAST}",
             ),
+            (
+                "decisions not allowed, not counted above (at, person, operation, status)",
+                f"SELECT at, actor, operation, status {WINDOW}{{where}} "
+                f"AND operation LIKE 'agent:authorization:%%' AND status LIKE '%%allowed=false%%' {LAST}",
+            ),
         ],
     ),
     # Calls that ended neither well nor in a refusal, and calls that have no end at all.
@@ -270,7 +277,8 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
     ),
     # What can be compared from the table alone. A difference is a lead and not a verdict: a turn or
     # a call in progress, or one that crossed midnight, shows too. The host's rows carry no session,
-    # so tool calls and model calls are compared for each person and day and not for each session.
+    # so tool calls are compared for each person and day; model calls are paired one by one, by the
+    # model call id, which is the host row's invocation and is named in the agent's entry.
     "compare": (
         None,
         [
@@ -283,14 +291,33 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
                 f"AND min(at) < now() - make_interval(mins => {GRACE_MINUTES}) ORDER BY max(seq) DESC",
             ),
             (
-                "person and day where the agent's and the host's counts differ "
-                "(day, person, tool calls of the agent, of the host, model calls of the agent, of the host)",
+                "person and day where the agent's and the host's tool call counts differ "
+                "(day, person, tool calls of the agent, of the host)",
                 f"SELECT at::date, actor, count(*) FILTER (WHERE {TOOLS_AGENT}), "
-                f"count(*) FILTER (WHERE {TOOLS_HOST}), count(*) FILTER (WHERE {MODELS_AGENT}), "
-                f"count(*) FILTER (WHERE {MODELS_HOST}) {BASE}{{where}} GROUP BY 1, 2 "
+                f"count(*) FILTER (WHERE {TOOLS_HOST}) {BASE}{{where}} GROUP BY 1, 2 "
                 f"HAVING count(*) FILTER (WHERE {TOOLS_AGENT}) <> count(*) FILTER (WHERE {TOOLS_HOST}) "
-                f"OR count(*) FILTER (WHERE {MODELS_AGENT}) <> count(*) FILTER (WHERE {MODELS_HOST}) "
                 "ORDER BY 1 DESC, 2",
+            ),
+            (
+                "model calls the agent says went through and the host has no row for "
+                "(at, person, session, model call)",
+                f"SELECT at, actor, invocation, {MODEL_CALL_ID} FROM {TABLE} a "
+                "WHERE at >= now() - make_interval(days => %(days)s) "
+                f"AND {MODELS_AGENT}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} h "
+                "WHERE h.application = a.application AND h.invocation = "
+                "substring(a.status from 'model_call_id=(\\S+)') "
+                "AND h.operation LIKE 'model:stream:%%' AND h.status LIKE 'ok%%') "
+                + LAST,
+            ),
+            (
+                "model calls the host says went through and the agent has no entry for "
+                "(at, person, operation, model call; the screening of scheduled runs has none by design)",
+                f"SELECT at, actor, operation, invocation FROM {TABLE} h "
+                "WHERE at >= now() - make_interval(days => %(days)s) "
+                f"AND {MODELS_HOST}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} a "
+                "WHERE a.application = h.application AND a.at BETWEEN h.at - interval '1 minute' "
+                "AND h.at + interval '1 minute' AND a.operation LIKE 'agent:model_call:%%' "
+                "AND a.status LIKE '%%model_call_id=' || h.invocation || '%%') " + LAST,
             ),
         ],
     ),

@@ -107,10 +107,10 @@ stop says nothing was lost through the queue; one without a clean stop says noth
 | What happened in this engagement? (engagement) | `engagement` | Time, person, operation, status and document of each frame that names the engagement | `AUDIT_ENGAGEMENT` | run locally only |
 | How much did each workflow version do? (workflow) | `workflow` | Sessions, turns, tool calls and refusals of each version | none | run locally only |
 | Who read which document? | `documents` | Time, person, document, engagement and path of each read that succeeded | none | run locally only |
-| What was refused, and why? (AUD-02, refusal reason) | `refusals` | Counts by reason, then each refusal: time, person, operation, reason, engagement, document, tool | none | run locally only |
-| Which calls failed, or have no end? | `failures` | Failures by operation, status and code, then each; then the calls that began and have no end row: those, and the count of all of them | none | run locally only |
+| What was refused, and why? (AUD-02, refusal reason) | `refusals` | Counts by reason, then each refusal: time, person, operation, reason, engagement, document, tool; then the decisions not allowed, listed apart and not counted | none | run locally only |
+| Which calls failed, or have no end? | `failures` | Failures (an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`, or a model call that did not complete) by operation, status and code, then each; then the calls that began and have no end row: those, and the count of all of them | none | run locally only |
 | What did the agent's tools do? | `tools` | Counts by tool and result, then each call: time, person, session, tool, effect, result, engagement | none | run locally only |
-| What can the table say about itself? | `compare` | Sessions where turn starts and ends differ; person and day where the agent's tool and model-call counts differ from the host's | none | run locally only |
+| What can the table say about itself? | `compare` | Sessions where turn starts and ends differ; person and day where the agent's tool call counts differ from the host's; model calls paired one by one by model call id, in both directions | none | run locally only |
 | What ran as the application and not as a person? | `application` | What `system` and `watcher` (and `AUDIT_APPLICATION_ACTORS`, a comma-separated list) did, then every name in the window with its count and whether it is listed | none | run locally only |
 | How big is the record? | `size` | Rows, first and last time, bytes with indexes, then rows for each day | none | run locally only |
 
@@ -129,22 +129,31 @@ stop says nothing was lost through the queue; one without a clean stop says noth
 - **`refusals`**: a refusal in a turn is `agent:refusal:*`, with the reason (`not_entitled`, `outside_scope`, and
   the like); the host's own refusals are `denied` with a `code`; and a model call batten refused for a reason
   of `unknown_alias`, `permission_denied` or `budget_exhausted`. A model outage is not a refusal: it is in
-  `failures`. An authorization decision that was not allowed is not counted, because batten does not always
-  write a refusal beside it; `person`, `session` and `engagement` show those decisions, and leave out the
-  ones that were allowed. A session that could not start leaves only a `locate_engagement` row with
+  `failures`. The third list of the answer, "decisions not allowed, not counted above", shows every authorization decision that
+  was not allowed. It is listed apart because some of them repeat a refusal in the lists above and some do not: batten
+  writes a refusal for an entitlement refusal and for "not admitted", and writes none for a missing credential or a
+  ledger denial **[read]** (`tether/_policy.py`). Counting them would count some refusals twice; leaving them out
+  would hide the two kinds that have no other entry. `person`, `session` and `engagement` show them too, and leave
+  out the ones that were allowed. A session that could not start leaves only a `locate_engagement` row with
   `not_found`, which the lists leave out; it is in the table.
-- **`failures`**: what ended `unavailable`, `uncertain`, `cancelled` or `invalid`, and a model call that did not
-  complete. It never counts a refusal.
+- **`failures`**: an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`, and a model call that
+  did not complete. It never counts a refusal. batten's egress rows (`egress:<connection>`, with the method, status and
+  host) and secret rows (`secret:<label>`, `resolved`) are the outcomes of fetches and lookups: they are in the table
+  and are not read here, so a failed fetch is not listed.
 - **A call with no recorded end.** batten writes `started` before a call and an end row after it. A call with
   only the first row either crashed, or ran and could not write its end row: a change may then have been
   committed, and the row says so ("a change: it may have been committed"). `person`, `session` and `engagement`
   show such calls (`session` only counts them, since the host's rows carry no session), `failures` lists them,
   and each says how many there are in all. A call that began less than five minutes ago is left out, as it may
-  still be running.
+  still be running: a host operation is bounded at 30 seconds and a model call at 120 seconds with one attempt
+  **[read]** (`HOST_TIMEOUT_SECONDS` in batten's deployment, `MODEL_SECONDS` in `databricks.py`), so after five minutes a
+  call with no end row is not running. `engagement` cannot list a read that never finished: its `started` row holds only the
+  document, since the engagement is added in the handler. `person` and `failures` list it.
 - **`compare`**: what the table can say about itself. A turn that started and did not end, and a person and day
-  on which the agent's tool calls or model calls that went through are not the host's. A difference is a lead
-  and not a verdict: a call in progress or one that crossed midnight shows. It does not replace the completeness
-  check of ADR-010: it compares by person and day and not by session, since the host's rows carry no session.
+  on which the agent's tool calls or model calls that went through are not the host's. Model calls are paired one by one: the host's row has the model call id as its invocation, and the agent's entry names it.
+  A difference is a lead and not a verdict: a call in progress or one that crossed midnight shows, and the host's rows for the
+  screening of scheduled runs have no agent entry by design. It does not replace the completeness
+  check of ADR-010: it compares tool calls by person and day and not by session, since the host's rows carry no session.
 - **`application`**: the record says who a call was for, not whether that name is a person. The query tells them
   apart by a list of names (`system`, `watcher`). The name of the job identity on Databricks is not known
   until a scheduled run has been seen there: add it with `AUDIT_APPLICATION_ACTORS`, and read the second list
@@ -161,7 +170,7 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   not at all.
 - **Not answerable from the table**: which model endpoint answered (the alias is recorded, the endpoint is not);
   what the gateway recorded (batten sends the gateway the session id, the turn id and a `traceparent` with every
-  model call, so the key to join on is there; nothing reads the gateway's side); a person's groups at the time; whether a turn
+  model call, so the key to join on is there, **if the gateway keeps those tags** (not checked); nothing reads the gateway's side); a person's groups at the time; whether a turn
   has all its records (the completeness check of ADR-010 is not built).
 
 ## Retention, as it is today

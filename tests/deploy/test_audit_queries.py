@@ -328,7 +328,9 @@ async def test_a_refusal_is_listed_with_its_reason(
 ) -> None:
     out = ask_record(quoin, "refusals")
     assert out[:2] == ["refusals by reason: 1", "not_entitled 2"]
-    listed = [x.split()[1:] for x in out[3:]]
+    apart = next(i for i, x in enumerate(out) if x.startswith("decisions not allowed"))
+    assert out[apart].endswith(": 0") and apart == len(out) - 1
+    listed = [x.split()[1:] for x in out[3:apart]]
     assert sorted(x[0] for x in listed) == ["analyst", "reviewer"]
     assert [x[3:] for x in listed if x[0] == "reviewer"] == [
         [HARBOR, "doc-harbor-costs", "read_document"]
@@ -337,9 +339,8 @@ async def test_a_refusal_is_listed_with_its_reason(
     one = ask_record(
         quoin, "refusals", AUDIT_REASON="not_entitled", AUDIT_ACTOR="reviewer"
     )
-    assert (
-        one[-1].split()[1] == "reviewer" and len(one) == 4
-    )  # both lists: a count and its row
+    # A count and its row, the list and its row, and the third list, empty.
+    assert one[3].split()[1] == "reviewer" and len(one) == 5
 
 
 async def test_an_outage_is_a_failure_and_a_denial_is_a_refusal(
@@ -348,6 +349,11 @@ async def test_an_outage_is_a_failure_and_a_denial_is_a_refusal(
     frames = [
         synthetic("analyst", "model:stream:assistant", "unavailable", "m1"),
         synthetic("analyst", "model:stream:assistant", "permission_denied", "m2"),
+        # What a research run writes for every fetch and secret, in batten's form: not failures.
+        synthetic("analyst", "egress:web", "GET 200 host=example.test", "e1"),
+        synthetic("analyst", "egress:web", "GET started host=example.test", "e1"),
+        synthetic("analyst", "secret:search", "resolved", "k1"),
+        synthetic("analyst", "tables:batch:add_run", "ok", "b1"),
         synthetic(
             "analyst",
             "agent:authorization:engagement-qa",
@@ -367,10 +373,26 @@ async def test_an_outage_is_a_failure_and_a_denial_is_a_refusal(
         "not_entitled 2",
         "permission_denied 1",
     ]
-    assert not any("unavailable" in x or "allowed=" in x for x in refusals)
+    assert not any("unavailable" in x for x in refusals[:5])
+    # The decision that was not allowed is listed apart, and the one that was allowed is not.
+    apart = refusals.index(
+        "decisions not allowed, not counted above (at, person, operation, status): 1"
+    )
+    assert "allowed=false" in refusals[apart + 1] and len(refusals) == apart + 2
     failures = ask_with(quoin, frames, "failures")
     assert failures[0] == "failures by operation, status and code: 1"
     assert failures[1] == "model:stream:assistant unavailable - 1"
+    assert not any("egress" in x or "resolved" in x for x in failures)
+    ended = [
+        synthetic("analyst", "hold_engagement", "uncertain", "u1", mutation=True),
+        synthetic("analyst", "hold_engagement", "cancelled", "u2"),
+    ]
+    named = ask_with(quoin, ended, "failures")
+    assert named[:3] == [
+        "failures by operation, status and code: 2",
+        "hold_engagement cancelled - 1",
+        "hold_engagement uncertain - 1",
+    ]
     # A decision that was not allowed is in the person's frames, one that was allowed is not.
     person = ask_with(quoin, frames, "person", AUDIT_ACTOR="analyst")
     assert sum("allowed=false" in x for x in person) == 1
@@ -421,7 +443,8 @@ async def test_what_can_be_compared_from_the_table_alone(
     quoin: Quoin, record: dict[str, str]
 ) -> None:
     out = ask_record(quoin, "compare")
-    assert [x for x in out if x.endswith(": 0")] and len(out) == 2
+    # Real turns: every model call pairs with its host row, one by one, and nothing differs.
+    assert [x for x in out if not x.endswith(": 0")] == []
     frames = [
         # A tool call the agent says went through, and the host has no row for.
         synthetic(
@@ -436,11 +459,35 @@ async def test_what_can_be_compared_from_the_table_alone(
             "turn_started source_turn_id=t1",
             "lost-2",
         ),
+        # A model call the agent counts, with no host row; and one the host has no agent entry for.
+        synthetic(
+            "analyst",
+            "agent:model_call:engagement-qa",
+            "model_call status=ok finish_reason=stop model_call_id=gone-1 usage_complete=true",
+            "lost-3",
+            minutes_ago=0,
+        ),
+        synthetic(
+            "analyst",
+            "model:stream:assistant",
+            "ok in=1 out=1",
+            "only-host",
+            minutes_ago=0,
+        ),
     ]
     found = ask_with(quoin, frames, "compare")
     assert found[0].endswith(": 1") and found[1].split()[:2] == ["lost-2", "analyst"]
-    assert found[2].endswith(": 1")
-    assert found[3].split()[1:] == ["analyst", "3", "2", "5", "5"]
+    assert found[2].endswith(": 1") and found[3].split()[1:] == ["analyst", "3", "2"]
+    assert found[4].endswith(": 1") and found[5].split()[1:] == [
+        "analyst",
+        "lost-3",
+        "gone-1",
+    ]
+    assert found[6].endswith(": 1") and found[7].split()[1:] == [
+        "analyst",
+        "model:stream:assistant",
+        "only-host",
+    ]
 
 
 async def test_a_cut_list_says_how_long_it_is(
