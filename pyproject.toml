@@ -16,7 +16,7 @@ dependencies = [
   "novirhyza-batten-storage==0.1.0a5",
   "novirhyza-batten-local==0.1.0a5",
   "novirhyza-batten-tether[postgres]==0.1.0a5",
-  "psycopg==3.3.7",
+  "psycopg==3.3.10",
   "umf-access==0.10.24",
 ]
 
@@ -58,8 +58,8 @@ constraint-dependencies = [
   "platformdirs==4.14.3",
   "protobuf==7.36.2",
   "psutil==7.2.2",
-  "psycopg==3.3.7",
-  "psycopg-binary==3.3.7",
+  "psycopg==3.3.10",
+  "psycopg-binary==3.3.10",
   "psycopg-pool==3.3.3",
   "pyasn1==0.6.5",
   "pyasn1-modules==0.4.2",
@@ -72,6 +72,7 @@ constraint-dependencies = [
   "typing-extensions==4.16.0",
   "typing-inspection==0.4.4",
   "umf-access==0.10.24",
+  "umf-codegen==0.10.24",
   "umf-core==0.10.24",
   "urllib3==2.8.0",
   "uvicorn==0.54.0",
