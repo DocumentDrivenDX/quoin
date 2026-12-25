@@ -136,6 +136,107 @@ def ask_record(quoin: Quoin, query: str, **settings: str) -> list[str]:
         )
 
 
+def synthetic(
+    actor: str,
+    operation: str,
+    status: str,
+    invocation: str,
+    *,
+    minutes_ago: int = 60,
+    mutation: bool = False,
+    **attributes: str,
+) -> tuple[str, dict[str, object]]:
+    """A frame in the form batten writes, for a case that cannot be had from a local turn
+    (a crash, a lost end row, a model outage). The statuses are the ones read in batten's code."""
+    frame: dict[str, object] = {
+        "type": "audit",
+        "application": "quoin",
+        "actor": actor,
+        "operation": operation,
+        "invocation": invocation,
+        "status": status,
+        "mutation": mutation,
+    }
+    if attributes:
+        frame["attributes"] = attributes
+    return f"{minutes_ago} minutes", frame
+
+
+def ask_with(
+    quoin: Quoin,
+    frames: list[tuple[str, dict[str, object]]],
+    query: str,
+    **settings: str,
+) -> list[str]:
+    """One question, asked of the table with these frames added in a transaction that is then
+    rolled back: the table keeps nothing of them."""
+    with psycopg.connect(quoin.local.tables.server.get_uri()) as db:
+        for age, frame in frames:
+            db.execute(
+                INSERT.replace("(application,", "(at, application,", 1).replace(
+                    "VALUES (", "VALUES (now() - %s::interval, ", 1
+                ),
+                (
+                    age,
+                    "quoin",
+                    frame["actor"],
+                    frame["operation"],
+                    frame["invocation"],
+                    frame["status"],
+                    frame["mutation"],
+                    json.dumps(frame),
+                ),
+            )
+        found = queries.answer(
+            db, query, {**EVERYTHING, "AUDIT_QUERY": query, **settings}
+        )
+        db.rollback()
+        return found
+
+
+def squeezed(text: str) -> str:
+    """Source text with every space and quote taken out, so that two spellings of one string match."""
+    return "".join(c for c in text if c not in " \t\r\n\"'")
+
+
+async def test_the_copied_statements_are_the_ones_in_batten() -> None:
+    """The copy above is read against the text of the installed files, with no import of them."""
+    files = {
+        str(f): f
+        for f in importlib.metadata.files("novirhyza-batten-local") or []
+        if str(f).startswith("batten/postgres/")
+    }
+    distribution = importlib.metadata.distribution("novirhyza-batten-local")
+    audit, migrate, model = (
+        squeezed(
+            distribution.locate_file(files[f"batten/postgres/{name}.py"]).read_text()
+        )
+        for name in ("audit", "_migrate", "_model")
+    )
+    for statement in (TABLE, SETUP[3], SETUP[4]):
+        # batten writes `{schema}` where the copy writes the schema's name.
+        assert squeezed(statement.replace("batten_store", "{schema}")) in audit, (
+            statement
+        )
+    assert "append_only=(audit_events,)" in audit
+    assert "APPEND_ONLY_PRIVILEGES=(SELECT,INSERT)" in model
+    assert "returnf{schema}_runtime" in model
+    for fragment in (
+        "CREATEORREPLACEFUNCTION{}.store_refuse_change()RETURNStrigger",
+        "RAISEEXCEPTIONstoretableisappend-only",
+        "USINGERRCODE=restrict_violation",
+        "CREATETRIGGER{}BEFOREUPDATEORDELETEON{}.{}FOREACHROWEXECUTEFUNCTION{}.store_refuse_change()",
+        "CREATETRIGGER{}BEFORETRUNCATEON{}.{}FOREACHSTATEMENTEXECUTEFUNCTION{}.store_refuse_change()",
+        "f{table}_refuse_row",
+        "f{table}_refuse_truncate",
+        "GRANTUSAGEONSCHEMA{}TO{}",
+        "GRANT{}ONTABLE{}.{}TO{}",
+    ):
+        assert fragment in migrate, fragment
+    # The runtime role holds nothing but the privileges named, and the copy grants the same two.
+    assert f"GRANT SELECT, INSERT ON batten_store.audit_events TO {RUNTIME}" in SETUP
+
+
 async def test_the_table_is_the_one_of_the_pinned_batten() -> None:
     """A new batten may change the table or its rights: read `postgres/audit.py` again, and the
     statements above, before moving this number."""
@@ -150,7 +251,9 @@ async def test_every_question_has_a_test() -> None:
         "workflow",
         "documents",
         "refusals",
+        "failures",
         "tools",
+        "compare",
         "application",
         "size",
     }
@@ -171,7 +274,10 @@ async def test_a_session_reads_in_order_and_its_tools_are_named(
     quoin: Quoin, record: dict[str, str]
 ) -> None:
     out = ask_record(quoin, "session", AUDIT_SESSION=record["analyst"])
-    operations = [x.split()[1] for x in out[1:]]
+    ended = next(
+        i for i, x in enumerate(out) if x.startswith("calls with no recorded end")
+    )
+    operations = [x.split()[1] for x in out[1:ended]]
     assert operations[0] == "agent:session:engagement-qa"
     assert operations[-1] == "agent:turn:engagement-qa"
     tools = [x for x in out if " agent:tool_call:" in x]
@@ -188,8 +294,12 @@ async def test_an_engagement_shows_who_and_what(
     out = ask_record(quoin, "engagement", AUDIT_ENGAGEMENT=HARBOR)
     assert any(" analyst list_documents succeeded " in x for x in out)
     assert any(" analyst agent:turn:engagement-qa " in x for x in out)
-    # The frame of a read names the document and not its engagement.
-    assert not any(" read_document " in x for x in out)
+    # The frame of a read that succeeded names its engagement; the refused read left none.
+    reads = [x for x in out if " read_document succeeded " in x]
+    assert (
+        len(reads) == 1
+        and " analyst read_document succeeded doc-harbor-costs" in reads[0]
+    )
     assert not any(MEADOW in x for x in out)
 
 
@@ -206,8 +316,8 @@ async def test_documents_read_are_the_succeeded_reads(
     quoin: Quoin, record: dict[str, str]
 ) -> None:
     out = ask_record(quoin, "documents")
-    assert out[0] == "document reads (at, person, document, via): 1"
-    assert out[1].split()[1:] == ["analyst", "doc-harbor-costs", "tether"]
+    assert out[0] == "document reads (at, person, document, engagement, via): 1"
+    assert out[1].split()[1:] == ["analyst", "doc-harbor-costs", HARBOR, "tether"]
     assert ask_record(quoin, "documents", AUDIT_DOCUMENT="doc-meadow-notes")[
         0
     ].endswith(": 0")
@@ -230,6 +340,117 @@ async def test_a_refusal_is_listed_with_its_reason(
     assert (
         one[-1].split()[1] == "reviewer" and len(one) == 4
     )  # both lists: a count and its row
+
+
+async def test_an_outage_is_a_failure_and_a_denial_is_a_refusal(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    frames = [
+        synthetic("analyst", "model:stream:assistant", "unavailable", "m1"),
+        synthetic("analyst", "model:stream:assistant", "permission_denied", "m2"),
+        synthetic(
+            "analyst",
+            "agent:authorization:engagement-qa",
+            "authorization action=read_session allowed=false reason=policy_denied",
+            "s1",
+        ),
+        synthetic(
+            "analyst",
+            "agent:authorization:engagement-qa",
+            "authorization action=read_session allowed=true reason=allowed",
+            "s1",
+        ),
+    ]
+    refusals = ask_with(quoin, frames, "refusals")
+    assert refusals[:3] == [
+        "refusals by reason: 2",
+        "not_entitled 2",
+        "permission_denied 1",
+    ]
+    assert not any("unavailable" in x or "allowed=" in x for x in refusals)
+    failures = ask_with(quoin, frames, "failures")
+    assert failures[0] == "failures by operation, status and code: 1"
+    assert failures[1] == "model:stream:assistant unavailable - 1"
+    # A decision that was not allowed is in the person's frames, one that was allowed is not.
+    person = ask_with(quoin, frames, "person", AUDIT_ACTOR="analyst")
+    assert sum("allowed=false" in x for x in person) == 1
+    assert not any("allowed=true" in x for x in person)
+
+
+async def test_a_call_with_no_end_is_shown_and_counted(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    frames = [
+        synthetic(
+            "analyst",
+            "hold_engagement",
+            "started",
+            "c1",
+            mutation=True,
+            engagement=HARBOR,
+        ),
+        synthetic("reviewer", "list_engagements", "started", "c2"),
+        synthetic("reviewer", "list_engagements", "started", "c3", minutes_ago=1),
+        synthetic("lead", "list_engagements", "started", "c4"),
+        synthetic("lead", "list_engagements", "succeeded", "c4"),
+    ]
+    heading = (
+        "calls with no recorded end (at, person, operation, kind, engagement, document)"
+    )
+    person = ask_with(quoin, frames, "person", AUDIT_ACTOR="analyst")
+    start = person.index(f"{heading}: 1")
+    assert (
+        "analyst hold_engagement a change: it may have been committed eng-harbor"
+        in person[start + 1]
+    )
+    # The count is of all people: two calls began and never ended, and one began a minute ago.
+    session = ask_with(quoin, frames, "session", AUDIT_SESSION=record["analyst"])
+    assert (
+        session[-2]
+        == "calls with no recorded end, all people and engagements in the window: 1"
+    )
+    assert session[-1] == "2"
+    engagement = ask_with(quoin, frames, "engagement", AUDIT_ENGAGEMENT=HARBOR)
+    assert f"{heading}: 1" in engagement
+    failures = ask_with(quoin, frames, "failures")
+    assert f"{heading}: 2" in failures
+    assert not any(" lead " in x for x in failures[failures.index(f"{heading}: 2") :])
+
+
+async def test_what_can_be_compared_from_the_table_alone(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    out = ask_record(quoin, "compare")
+    assert [x for x in out if x.endswith(": 0")] and len(out) == 2
+    frames = [
+        # A tool call the agent says went through, and the host has no row for.
+        synthetic(
+            "analyst",
+            "agent:tool_call:engagement-qa",
+            "tool_call status=ok effect=read_only tool=read_document",
+            "lost-1",
+        ),
+        synthetic(
+            "analyst",
+            "agent:turn:engagement-qa",
+            "turn_started source_turn_id=t1",
+            "lost-2",
+        ),
+    ]
+    found = ask_with(quoin, frames, "compare")
+    assert found[0].endswith(": 1") and found[1].split()[:2] == ["lost-2", "analyst"]
+    assert found[2].endswith(": 1")
+    assert found[3].split()[1:] == ["analyst", "3", "2", "5", "5"]
+
+
+async def test_a_cut_list_says_how_long_it_is(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    full = ask_record(quoin, "person", AUDIT_ACTOR="analyst")
+    total = int(full[0].split(": ")[1])
+    assert total > 3
+    cut = ask_record(quoin, "person", AUDIT_ACTOR="analyst", AUDIT_LIMIT="3")
+    assert cut[0] == f"frames of the person: 3 shown of {total}, cut by AUDIT_LIMIT"
 
 
 async def test_the_tools_a_session_used(quoin: Quoin, record: dict[str, str]) -> None:
@@ -294,7 +515,14 @@ async def test_no_question_prints_a_question_a_document_or_an_answer(
             "AUDIT_SESSION": record["analyst"],
             "AUDIT_ENGAGEMENT": HARBOR,
         }
-        if name in {"documents", "refusals", "tools", "workflow"}:
+        if name in {
+            "documents",
+            "refusals",
+            "failures",
+            "tools",
+            "compare",
+            "workflow",
+        }:
             settings = {}
         everything += ask_record(quoin, name, **settings)
     text = "\n".join(everything)

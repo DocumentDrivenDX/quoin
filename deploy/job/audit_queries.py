@@ -11,7 +11,8 @@ connection is a read-only transaction, so a query cannot change a row.
 Settings, all in `env` and all text: AUDIT_QUERY (required), AUDIT_DAYS (look back this many days,
 default 7, at most 366), AUDIT_LIMIT (most rows printed, default 200, at most 1000), AUDIT_ACTOR,
 AUDIT_SESSION, AUDIT_ENGAGEMENT, AUDIT_DOCUMENT, AUDIT_WORKFLOW, AUDIT_REASON, and
-AUDIT_APPLICATION_ACTORS (more names, separated by commas, that the application runs as)."""
+AUDIT_APPLICATION_ACTORS (more names, separated by commas, that the application runs as).
+A list longer than AUDIT_LIMIT says how many rows it holds in all."""
 
 from __future__ import annotations
 
@@ -24,11 +25,13 @@ from typing import Any, LiteralString, cast
 import psycopg
 
 TABLE = "batten_store.audit_events"
-# What every question starts from: the frames of the window, minus the ones that only say a
-# call began, and minus the host's own lookups, which every turn repeats.
+GRACE_MINUTES = 5  # a call that began less than this long ago may still be running
+BASE = f"FROM {TABLE} WHERE at >= now() - make_interval(days => %(days)s)"
+# What most questions start from: the frames of the window that end something, minus the host's own
+# lookups, which every turn repeats, and minus the authorization decisions that were allowed.
 WINDOW = (
-    f"FROM {TABLE} WHERE at >= now() - make_interval(days => %(days)s) "
-    "AND status <> 'started' AND operation NOT LIKE 'agent:authorization:%%' "
+    f"{BASE} AND status <> 'started' "
+    "AND NOT (operation LIKE 'agent:authorization:%%' AND status LIKE '%%allowed=true%%') "
     "AND operation NOT LIKE 'locate\\_%%'"
 )
 ENGAGEMENT = "frame #>> '{attributes,engagement}'"
@@ -40,12 +43,23 @@ WORKFLOW = "frame #>> '{attributes,workflow}'"
 VERSION = "frame #>> '{attributes,workflow_version}'"
 TOOL = "substring(status from 'tool=(\\S+)')"
 RESULT = "substring(status from 'status=(\\S+)')"
-# A refusal is a frame that says so: a tool refused in a turn, a call the host denied, a model call
-# that was not allowed, or an authorization decision that was not `allowed`.
+# The reasons for which batten refuses a model call before it is sent.
+MODEL_DENIALS = "('unknown_alias', 'permission_denied', 'budget_exhausted')"
+# A refusal is a frame that says so: a tool refused in a turn, a call the host denied, or a model call
+# batten refused. An authorization decision that was not allowed is not counted: batten does not
+# always write a refusal beside it, so it is shown by `person`, `session` and `engagement` instead.
 REFUSAL = (
     "(operation LIKE 'agent:refusal:%%' OR status = 'denied' "
-    "OR (operation LIKE 'model:stream:%%' AND status NOT LIKE 'ok%%') "
-    "OR (operation LIKE 'agent:authorization:%%' AND status LIKE '%%allowed=false%%'))"
+    f"OR (operation LIKE 'model:stream:%%' AND status IN {MODEL_DENIALS}))"
+)
+# A failure is a call that ended in a way that is neither success nor refusal: a model call that did
+# not complete, or an operation that ended `unavailable`, `uncertain`, `cancelled` or `invalid`.
+FAILURE = (
+    "((operation LIKE 'model:stream:%%' AND status <> 'started' AND status NOT LIKE 'ok%%' "
+    f"AND status NOT IN {MODEL_DENIALS}) "
+    "OR (operation NOT LIKE 'agent:%%' AND operation NOT LIKE 'model:stream:%%' "
+    "AND status NOT IN ('started', 'succeeded', 'denied', 'not_found', 'admitted') "
+    "AND status NOT LIKE 'ok%%'))"
 )
 REASON = (
     "coalesce(frame ->> 'code', "
@@ -55,6 +69,27 @@ DEFAULT_APPLICATION_ACTORS = (
     "system",
     "watcher",
 )  # startup, and the scheduled runs of watches
+# A call whose first row says it began and that has no other row. batten writes the first row before
+# the call and the last after it; a call that crashed, or whose last row could not be written
+# (a change may then have been committed), has only the first.
+UNFINISHED = (
+    f"FROM {TABLE} s WHERE at >= now() - make_interval(days => %(days)s) "
+    f"AND at < now() - make_interval(mins => {GRACE_MINUTES}) AND status = 'started' "
+    f"AND NOT EXISTS (SELECT 1 FROM {TABLE} e WHERE e.application = s.application "
+    "AND e.invocation = s.invocation AND e.status <> 'started')"
+)
+SHOWN = (
+    "at, actor, operation, "
+    "CASE WHEN mutation THEN 'a change: it may have been committed' ELSE 'a read' END, "
+    f"{ENGAGEMENT}, {DOCUMENT}"
+)
+UNFINISHED_HEADER = (
+    "calls with no recorded end (at, person, operation, kind, engagement, document)"
+)
+UNFINISHED_ALL = (
+    "calls with no recorded end, all people and engagements in the window",
+    f"SELECT count(*) {UNFINISHED}",
+)
 
 
 def cell(value: object) -> str:
@@ -109,8 +144,15 @@ def require(env: Mapping[str, str], name: str) -> None:
         sys.exit(f"{name} is required for this question")
 
 
-LAST = "ORDER BY seq DESC LIMIT %(limit)s"
+LIMIT = " LIMIT %(limit)s"
+LAST = "ORDER BY seq DESC" + LIMIT
 TOOL_CALLS = "operation LIKE 'agent:tool_call:%%'"
+TURN_STARTS = "operation LIKE 'agent:turn:%%' AND status LIKE 'turn_started%%'"
+TURN_ENDS = "operation LIKE 'agent:turn:%%' AND status LIKE 'turn_ended%%'"
+TOOLS_AGENT = f"{TOOL_CALLS} AND status LIKE '%%status=ok%%'"
+TOOLS_HOST = "frame ->> 'via' = 'tether' AND status = 'succeeded' AND operation NOT LIKE 'locate\\_%%'"
+MODELS_AGENT = "operation LIKE 'agent:model_call:%%' AND status LIKE '%%status=ok%%'"
+MODELS_HOST = "operation LIKE 'model:stream:%%' AND status LIKE 'ok%%'"
 # Each question: the setting it needs, and its lists. A list is a heading, then the query, in which
 # {where} is the narrowing the settings ask for. What each question means is in the page.
 QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
@@ -121,7 +163,9 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
             (
                 "frames of the person",
                 f"SELECT at, operation, status, {ENGAGEMENT}, {DOCUMENT} {WINDOW}{{where}} {LAST}",
-            )
+            ),
+            (UNFINISHED_HEADER, f"SELECT {SHOWN} {UNFINISHED}{{where}} {LAST}"),
+            UNFINISHED_ALL,
         ],
     ),
     # One session's record, oldest first. The host's own frames about a document carry no session.
@@ -132,7 +176,8 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
                 "frames of the session",
                 f"SELECT at, operation, status, {ENGAGEMENT} {WINDOW}{{where}} "
                 "ORDER BY seq LIMIT %(limit)s",
-            )
+            ),
+            UNFINISHED_ALL,
         ],
     ),
     "engagement": (
@@ -141,7 +186,9 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
             (
                 "frames of the engagement",
                 f"SELECT at, actor, operation, status, {DOCUMENT} {WINDOW}{{where}} {LAST}",
-            )
+            ),
+            (UNFINISHED_HEADER, f"SELECT {SHOWN} {UNFINISHED}{{where}} {LAST}"),
+            UNFINISHED_ALL,
         ],
     ),
     # Sessions, turns, tool calls and refusals of each version of each workflow.
@@ -152,22 +199,21 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
                 "workflow versions (workflow, version, sessions, turns, tool calls, refusals)",
                 f"SELECT {WORKFLOW}, {VERSION}, "
                 "count(DISTINCT invocation) FILTER (WHERE operation LIKE 'agent:session:%%'), "
-                "count(*) FILTER (WHERE operation LIKE 'agent:turn:%%' "
-                "AND status LIKE 'turn_started%%'), "
+                f"count(*) FILTER (WHERE {TURN_STARTS}), "
                 f"count(*) FILTER (WHERE {TOOL_CALLS}), "
                 "count(*) FILTER (WHERE operation LIKE 'agent:refusal:%%') "
                 f"{WINDOW}{{where}} AND {WORKFLOW} IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2",
             )
         ],
     ),
-    # A read is a `read_document` frame that succeeded. Its frame names the document and not its
-    # engagement or session; a person who only listed or searched an engagement is in `engagement`.
+    # A read is a `read_document` frame that succeeded. Its frame names the document and, on a
+    # frame written since the engagement was declared on it, the engagement; it never names a session.
     "documents": (
         None,
         [
             (
-                "document reads (at, person, document, via)",
-                f"SELECT at, actor, {DOCUMENT}, coalesce(frame ->> 'via', '-') "
+                "document reads (at, person, document, engagement, via)",
+                f"SELECT at, actor, {DOCUMENT}, {ENGAGEMENT}, coalesce(frame ->> 'via', '-') "
                 f"{WINDOW}{{where}} AND operation = 'read_document' AND status = 'succeeded' {LAST}",
             )
         ],
@@ -187,6 +233,24 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
             ),
         ],
     ),
+    # Calls that ended neither well nor in a refusal, and calls that have no end at all.
+    "failures": (
+        None,
+        [
+            (
+                "failures by operation, status and code",
+                f"SELECT operation, status, coalesce(frame ->> 'code', '-'), count(*) "
+                f"{BASE}{{where}} AND {FAILURE} GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1, 2",
+            ),
+            (
+                "failures, newest first (at, person, operation, status, code)",
+                f"SELECT at, actor, operation, status, coalesce(frame ->> 'code', '-') "
+                f"{BASE}{{where}} AND {FAILURE} {LAST}",
+            ),
+            (UNFINISHED_HEADER, f"SELECT {SHOWN} {UNFINISHED}{{where}} {LAST}"),
+            UNFINISHED_ALL,
+        ],
+    ),
     # One frame for every tool call of a turn. It names the tool and its effect and says whether
     # the call went through; not what it was asked or what it gave.
     "tools": (
@@ -201,6 +265,32 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
                 "tool calls, newest first (at, person, session, tool, effect, result, engagement)",
                 f"SELECT at, actor, invocation, {TOOL}, substring(status from 'effect=(\\S+)'), "
                 f"{RESULT}, {ENGAGEMENT} {WINDOW}{{where}} AND {TOOL_CALLS} {LAST}",
+            ),
+        ],
+    ),
+    # What can be compared from the table alone. A difference is a lead and not a verdict: a turn or
+    # a call in progress, or one that crossed midnight, shows too. The host's rows carry no session,
+    # so tool calls and model calls are compared for each person and day and not for each session.
+    "compare": (
+        None,
+        [
+            (
+                "sessions whose turn starts and ends differ (session, person, starts, ends)",
+                f"SELECT invocation, actor, count(*) FILTER (WHERE {TURN_STARTS}), "
+                f"count(*) FILTER (WHERE {TURN_ENDS}) {BASE}{{where}} AND operation LIKE 'agent:turn:%%' "
+                f"GROUP BY 1, 2 HAVING count(*) FILTER (WHERE {TURN_STARTS}) "
+                f"<> count(*) FILTER (WHERE {TURN_ENDS}) "
+                f"AND min(at) < now() - make_interval(mins => {GRACE_MINUTES}) ORDER BY max(seq) DESC",
+            ),
+            (
+                "person and day where the agent's and the host's counts differ "
+                "(day, person, tool calls of the agent, of the host, model calls of the agent, of the host)",
+                f"SELECT at::date, actor, count(*) FILTER (WHERE {TOOLS_AGENT}), "
+                f"count(*) FILTER (WHERE {TOOLS_HOST}), count(*) FILTER (WHERE {MODELS_AGENT}), "
+                f"count(*) FILTER (WHERE {MODELS_HOST}) {BASE}{{where}} GROUP BY 1, 2 "
+                f"HAVING count(*) FILTER (WHERE {TOOLS_AGENT}) <> count(*) FILTER (WHERE {TOOLS_HOST}) "
+                f"OR count(*) FILTER (WHERE {MODELS_AGENT}) <> count(*) FILTER (WHERE {MODELS_HOST}) "
+                "ORDER BY 1 DESC, 2",
             ),
         ],
     ),
@@ -259,7 +349,13 @@ def answer(db: psycopg.Connection[Any], name: str, env: Mapping[str, str]) -> li
         # The text is this file's constants and the narrowing above: no setting's value is in it.
         query = cast(LiteralString, text.replace("{where}", where))
         found = db.execute(query, values).fetchall()
-        out.append(f"{header}: {len(found)}")
+        shown = f"{len(found)}"
+        if query.endswith(LIMIT):
+            counted = f"SELECT count(*) FROM ({query.removesuffix(LIMIT)}) counted"
+            total = db.execute(counted, values).fetchone()
+            if total is not None and total[0] > len(found):
+                shown = f"{len(found)} shown of {total[0]}, cut by AUDIT_LIMIT"
+        out.append(f"{header}: {shown}")
         out.extend(line(row) for row in found)
     return out
 
