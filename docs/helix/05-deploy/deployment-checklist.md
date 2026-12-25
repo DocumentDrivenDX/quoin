@@ -21,8 +21,9 @@ ddx:
 # Deployment checklist: the first deployment to a Databricks workspace
 
 **Status**: Draft, 2026-12-25. Steps 1 to 8 of the runbook ran on the development workspace with one test person, on
-batten `main` at e41cd13d: the App started, readiness and the first page answered, and one engagement-qa question
-was answered. What remains is the [second sign-in](#what-the-second-test-person-does) and the recorded run with
+batten commit f0aa0984 (the head of batten pull request 296 before its squash merge as e41cd13d; their six lock
+files are byte-identical, the run was not repeated on e41cd13d): the App started, readiness and the first page
+answered, and one engagement-qa question was answered. What remains is the [second sign-in](#what-the-second-test-person-does) and the recorded run with
 both people. [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
 
 ## Release

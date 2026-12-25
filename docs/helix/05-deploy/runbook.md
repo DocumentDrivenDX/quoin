@@ -20,7 +20,11 @@ ddx:
 
 **Status**: Draft, 2026-12-25. A rehearsal on the development workspace in mid-December ran steps 1 to 8 as written,
 before batten's start check (ADR-024). A rehearsal on 2026-12-25 ran steps 1 to 8 with the check, on batten
-`main` at e41cd13d (pull request 296, which adds `umf-codegen` and `umf-weft` to the App's lock): stores, tables
+commit f0aa0984, the head of batten pull request 296 (which adds `umf-codegen` and `umf-weft` to the App's lock)
+before it was squash-merged as e41cd13d. The six lock files of f0aa0984 and e41cd13d are byte-identical, but the
+two commits are not: the one batten change on the App's path between them (`HostedTables.open` calling
+`observe_head`) behaves the same for an installation with a role per person, and the run was not repeated on
+e41cd13d. It ran: stores, tables
 and the batch role installed with the operator profile (ADR-025), 21 permission requests approved, the App
 started and answered readiness and the first page, the fabricated records loaded and one engagement-qa
 question was answered. The checks that need a second person did not run: the refused document and the other
@@ -33,7 +37,7 @@ the rehearsals created was deleted. A step marked **(waits)** cannot be done yet
 > Quoin ships one `requirements.txt` that the preparation script writes: binary-only, hash-pinned, with
 > Batten's four wheels and Quoin's own as `./wheels/<file>` lines. There is no `uv` project in the App and
 > the file is never edited. Batten PyPI release 0.1.0a5 does not have this path; until 0.1.0a6, the four
-> Batten wheels are built from batten `main` (step 2).
+> Batten wheels are built from batten at one commit (`$BATTEN_COMMIT`, step 2).
 >
 > **Databricks Apps runs Python 3.11, and so does Quoin.** There is one version and no 3.13 path:
 > `requires-python` is `>=3.11,<3.12`, CI runs the unit and integration suites on 3.11, and the
@@ -70,7 +74,9 @@ Lakebase is reachable only inside the workspace, so the commands of steps 4, 5 a
 export NAME=quoin-test-1                 # every resource; a test name starts with quoin-test-
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
-export BATTEN=/absolute/path/batten      # a checkout of batten main (ADR-024), for its wheels and scripts
+export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
+export BATTEN_COMMIT=e41cd13d330d958f952de9cc3358b8c9af1afb59
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten pull request 296 as merged; no other commit has been run
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -112,8 +118,10 @@ that is filled in.
 
 ### 2. Build the release
 
-1. Check out Quoin at the release commit, with its CI green.
-2. Build Quoin's wheel and batten's four from `$BATTEN` (batten `main`; from 0.1.0a6 on, these four come
+1. Check out Quoin at the release commit, with its CI green. Development and CI use batten 0.1.0a5 from
+   PyPI; the App runs wheels built from batten at `$BATTEN_COMMIT`. Both say 0.1.0a5 but the code differs,
+   and it stays so until a batten release carries the same code.
+2. Build Quoin's wheel and batten's four from `$BATTEN` at `$BATTEN_COMMIT` (from 0.1.0a6 on, these four come
    from PyPI at the pinned release and this loop goes). Remove any wheel left from an earlier build first:
    the preparation refuses a directory that holds more than these five.
 
@@ -334,7 +342,7 @@ install does this step for you.
 ### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. The batten wheels of step 2 must come from batten `main` at e41cd13d or later:
+and the batch role is granted. The batten wheels of step 2 must come from batten at `e41cd13d330d958f952de9cc3358b8c9af1afb59` (`$BATTEN_COMMIT`):
 before that, the App's lock did not hold `umf-codegen`, and the App stopped at start with `ModuleNotFoundError: No
 module named 'umf_codegen'`.
 
@@ -648,7 +656,7 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens everyone together may use in a day, input and output. Batten keeps the count in the database and refuses more. Each call first reserves its input and 16,384 tokens of output, so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_LAKEBASE_CA_FILE` | `/etc/ssl/certs/ca-certificates.crt`. A workaround until batten defaults the certificate: with psycopg 3.3.10 (batten pull request 299) an App without it stopped at start with `database_unavailable (no SQLSTATE)` at its first store connection, and with it the same deployment started. Not tried with psycopg 3.3.7 |
+| `BATTEN_LAKEBASE_CA_FILE` | `/etc/ssl/certs/ca-certificates.crt`. **Temporary:** remove it (and its line in `deploy/app.yaml`) once the batten commit you deploy from contains batten pull request 318, which makes batten verify the database's certificate against the bundle it ships. With psycopg 3.3.10 (batten pull request 299) an App without it stopped at start with `database_unavailable (no SQLSTATE)` at its first store connection; with it the same deployment started. Only the per-person binding reads it: the shared person role's connection string carries its own certificate setting |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
