@@ -374,7 +374,7 @@ journal without duplicate text (plan B.2, M3, M5, M6).
 | ADR-007 retire praxis plug-in platform | Proposed | One platform per concern | Stage 4 |
 | ADR-008 UMF records and Tether journal | Proposed | One migration path, row rules cover state | message ownership question |
 | ADR-009 personas | Proposed | Kinds are organization content | role-narrowing request |
-| ADR-010 audit semantics | Proposed (amended 2026-12-25) | The host's table is the record | retention and readers before real client records |
+| ADR-010 audit semantics | Accepted as amended (owner, 2026-12-25) | The host's table is the record | retention and readers before real client records |
 | ADR-011 scheduled work | Accepted | Platform scheduler; no job acts as a person | BFR-03 deferred |
 
 ## Risks

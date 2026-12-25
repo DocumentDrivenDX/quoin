@@ -152,5 +152,5 @@ None yet.
 - How no agent entry is lost silently (recommended: the turn stops, as for host rows).
   Owner, before real client records (ADR-010).
 - Does the gateway keep the request tags? Not checked (ADR-010).
-- Capture-failure policy: proposed in ADR-010 (amended 2026-12-25) for the owner's
-  acceptance: a failed capture refuses the call.
+- Capture-failure policy: settled by ADR-010, accepted as amended by the owner on
+  2026-12-25: a failed capture refuses the call.

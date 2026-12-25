@@ -22,7 +22,7 @@ ddx:
 
 # ADR-010: The audit record is the batten host's append-only table; Quoin declares what a frame names
 
-**Status**: Proposed, amended 2026-12-25 for the owner's acceptance. The amendment replaces the
+**Status**: Accepted as amended, by the owner, 2026-12-25. The amendment replaces the
 earlier decision (the joined OpenTelemetry trace is the record) with what the deployment runs. The
 table, its write path and the attributes are built in batten 0.1.0a5; the requirements marked
 "before real client records" are not.

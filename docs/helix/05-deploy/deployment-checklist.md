@@ -37,7 +37,7 @@ setting and read rows; steps 1 to 6 ran as written, step 7 by a loop script that
 
 ## Owner decisions
 
-The owner settled D1, D2, D5, D6, D7 and D9 on 2026-12-15. No decision
+The owner settled D1, D2, D5, D6, D7 and D9 on 2026-12-15, and D10 on 2026-12-25. No decision
 holds up the first deployment now; the
 [second sign-in](#what-the-second-test-person-does) does. D3, D4 and D8 are still needed for the other
 two workflows.
@@ -53,7 +53,7 @@ two workflows.
 | D7 | Who are the test people? | **Settled 2026-12-15: the operator, and a second person, named by the owner**, with different access, so that a refusal can be shown on the workspace. They are fixed at install, and the data is invented. Admission by group stays a requirement and waits (FR-19) | The two-person checks wait for the [second sign-in](#what-the-second-test-person-does) |
 | D8 | May an application ask whether another person is still admitted? (batten's question to its owner) | Yes, as a yes-or-no answer about a person already on the roster. [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md) requires it of each scheduled run | Every scheduled run fails, so the schedule is not created or resumed |
 | D9 | May the first deployment use batten wheels not yet released? | **Settled 2026-12-15: yes, in the development workspace only.** Superseded 2026-12-24: development and CI use the published 0.1.0a5 (`uv.lock` pins it with hashes); the App installs wheels built from batten `main` and declared by hash (ADR-024), until 0.1.0a6 | Nothing waits |
-| D10 | What is the audit record, who reads it, and how long is it kept? | Accept the amended [ADR-010](../02-design/adr/ADR-010-audit-semantics-declared-into-batten-observe.md): the record is batten's append-only table, and a failed capture refuses the call. For this deployment nothing is deleted, and only the operator reads it, through the reviewed queries run as a job step, deleting the run afterwards. A retention period and wider reading are decided before real client records | Nothing waits for this deployment; real client records wait |
+| D10 | What is the audit record, who reads it, and how long is it kept? | **Settled 2026-12-25: the owner accepted the amended [ADR-010](../02-design/adr/ADR-010-audit-semantics-declared-into-batten-observe.md).** The record is batten's append-only table, and a failed capture refuses the call. For this deployment nothing is deleted, and only the operator reads it, through the reviewed queries run as a job step, deleting the run afterwards. A retention period and wider reading are decided before real client records | Nothing waits for this deployment; real client records wait |
 
 ### The model endpoint
 
