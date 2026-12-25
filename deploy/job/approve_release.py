@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -70,8 +71,17 @@ def command(arguments: list[str]) -> str:
 
 
 def pending(run: Run) -> list[dict[str, str]]:
+    """The pending requests. A request whose key holds a control character (a newline would let two
+    different sets give one digest and print as two lines) stops the run, before anything is printed or
+    approved; the message names the request, not the key."""
     lines = run(["list", "--status", "pending"]).splitlines()
-    return [json.loads(line) for line in lines if line.startswith("{")]
+    requests = [json.loads(line) for line in lines if line.startswith("{")]
+    for request in requests:
+        if any(unicodedata.category(c) == "Cc" for c in request["key"]):
+            raise Refused(
+                f"request {request['request']}: its key holds a control character; nothing was listed or approved"
+            )
+    return requests
 
 
 def digest(keys: list[str]) -> str:

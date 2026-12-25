@@ -288,3 +288,21 @@ def test_the_settings_file_cannot_set_the_approver() -> None:
 def test_the_child_gets_the_job_identity_as_approver() -> None:
     found = step.child_environment(SETTINGS, "dsn", {}, "me@example.invalid")
     assert found["APPROVER"] == "user:me@example.invalid"
+
+
+def test_a_key_with_a_control_character_is_refused_in_both_runs(capsys) -> None:
+    # Before, these two sets gave the same count and the same digest.
+    one, other = ["a\nb", "c"], ["a", "b\nc"]
+    assert APPROVE.digest(one) == APPROVE.digest(other)
+    for keys in (one, other):
+        fake = Ledger(
+            {str(n): row(str(n), key) for n, key in enumerate(keys)},
+        )
+        with pytest.raises(APPROVE.Refused, match="request [01]: its key holds"):
+            APPROVE.list_release(fake, APP, REVISION)
+        with pytest.raises(APPROVE.Refused, match="control character"):
+            APPROVE.approve_release(
+                fake, APP, REVISION, APPROVER, 2, APPROVE.digest(one)
+            )
+        assert fake.approved() == []
+    assert capsys.readouterr().out == ""

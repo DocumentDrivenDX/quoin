@@ -57,6 +57,7 @@ line. Not shown: a second person (the refused document and the other person's se
 the person who runs step 7 is not an author of the release (nothing checks it), and the shared person role
 (Quoin's release cannot use it, see below). The installation and everything it created were deleted, the Lakebase
 project included, and a listing found nothing left.
+The run was made from commit aeb6ebc7; the commit after it adds only the refusal of control characters in request keys and a wording correction in the checklist, and no workspace run was made for it.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
