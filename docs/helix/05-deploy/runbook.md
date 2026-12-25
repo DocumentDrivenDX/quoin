@@ -18,13 +18,14 @@ ddx:
 
 # Runbook: Quoin on a Databricks workspace
 
-**Status**: Draft, 2026-12-24. A rehearsal on the development workspace in mid-December ran steps 1 to 8 as written,
-before batten's start check (ADR-024). A second rehearsal on 2026-12-24 with that check ran steps 1 to 4 and step 7:
-the stores were provisioned, the App passed the start check, stopped at its 21 pending permission requests, and
-after their approval stopped at `tables are not installed`. **Step 5 cannot be done with what batten has today**
-(see the note under step 5), so nothing after it has run on the check. The batten commands are those of batten
-`main` from 2026-12-24 (PR 298, ADR-024), which is what step 2 builds. Everything the rehearsals created was
-deleted. A step marked **(waits)** cannot be done yet.
+**Status**: Draft, 2026-12-25. A rehearsal on the development workspace in mid-December ran steps 1 to 8 as written,
+before batten's start check (ADR-024). Rehearsals on 2026-12-24 and 2026-12-25 ran steps 1 to 5 and 7 with the
+check: stores provisioned, tables prepared and installed, the batch role granted, 21 permission requests approved,
+and the identity installed. They ran on batten `main` of 2026-12-25 (ADR-025, the locked operator profile).
+**The App then stops at start**: `ModuleNotFoundError: No module named 'umf_codegen'`, raised in
+`umf_access/lifecycle/head.py` (`_original_source`) from batten's `HostedTables.open()`, because `umf-codegen` is
+not in the App's lock (see the note under step 6). Steps 6 and 8 have not completed. Everything the rehearsals
+created was deleted. A step marked **(waits)** cannot be done yet.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
@@ -186,9 +187,14 @@ that is filled in.
    ```sh
    "$REL/prep-venv/bin/python" "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
      "$REL/identities.json" postgres:quoin --capabilities "$REL/capabilities.json" \
-     --data-binding "$REL/data-binding.json" --embedded --wheels "$SRC/wheels"
+     --data-binding "$REL/data-binding.json" --embedded --wheels "$SRC/wheels" \
+     --operator-install "$REL/operator-requirements.txt"
      # with jobs: --jobs "$REL/jobs.json"
    ```
+
+`--operator-install` also writes `$REL/operator-requirements.txt`, the hash-pinned install file of batten's
+`databricks-operator` profile (ADR-025): the App's lock plus `umf-codegen`, `umf-weft` and
+`umf-migration-runtime`, with the same five wheels' hashes. It must be outside `$SRC`.
 
 It prints the environment SHA-256 and names every operation that nobody may call. Read the documents
 it wrote. Record the SHA-256; it goes into `app.yaml`, and the host refuses documents that differ.
@@ -196,6 +202,23 @@ It also writes `$SRC/requirements.txt` and declares its hash and the five wheels
 hashes in `deployment/application.umf.json`. Ship that file unchanged. At start the host refuses an
 installed distribution that is neither locked nor declared, a declared wheel with another hash, and an
 install file other than the declared one. Run the preparation again after any change to a wheel.
+
+4. Build the **operator venv**, which every database command of steps 4 to 7 runs in, on your Mac (Python 3.11)
+   and, in the same form, in the workspace. Use `pip`, not `uv`: `uv` writes no archive hash into
+   `direct_url.json`, so batten's own wheels would be refused. `umf-migration-runtime` is only an asset of
+   UMF's GitHub release, so download it first and let pip find it by name:
+
+   ```sh
+   mkdir "$REL/runtime" && gh release download umf-v0.10.24 -R DocumentDrivenDX/umf \
+     -p 'umf_migration_runtime-0.10.24-py3-none-any.whl' -D "$REL/runtime"
+   python3.11 -m venv "$REL/operator"
+   (cd "$SRC" && "$REL/operator/bin/python" -m pip install --find-links "$REL/runtime" \
+     -r "$REL/operator-requirements.txt")
+   ```
+
+   The install file names the wheels as `./wheels/<file>`, so run pip from `$SRC`. The venv holds exactly the
+   operator lock, and the operator check refuses it if anything else is installed (the application's own
+   wheel included). Both targets are locked: macOS 14 or later on arm64, and Linux x86_64, with CPython 3.11.
 
 ### 4. Provision the stores
 
@@ -208,12 +231,11 @@ python -P -m batten.hosting.databricks stores-migrate quoin.bab deployment --log
   --login <approver's role> --platform-extension vector
 ```
 
-Every `batten-databricks` command of steps 4, 5 and 7 is written here as `python -P -m
-batten.hosting.databricks`, run by the interpreter of a venv that holds exactly `requirements.txt`
-([how](#running-a-database-step-inside-the-workspace)). The start check that the App runs also runs in these
-commands. It refuses the `batten-databricks` script, whose folder is then on `sys.path` (`the host was not
-started with python -P`), and it refuses any machine or compute that is not Linux x86_64 on Python 3.11 with
-no other package (`darwin-arm64-py3.11 is not a locked target`).
+Every operator command of steps 4 and 5 is written as `python -P -m batten.hosting.databricks`, run by the
+interpreter of the operator venv of step 3 ([in the workspace](#running-a-database-step-inside-the-workspace)).
+These commands check the `databricks-operator` profile, not the App's: an App environment is refused here and an
+operator environment is refused by the App. The `-P` is required, and the `batten-databricks` script is refused
+because its folder is then on `sys.path`.
 
 `--platform-extension vector` accepts that every role of the database can run pgvector's functions. On
 Lakebase the platform owns them, so nobody else can close them. They only compute on values the caller
@@ -244,31 +266,20 @@ possible until the accepted lists below are changed.
    Remove `toleratedExtensions` when the release has no document search. **What this accepts:** the
    platform's superuser role can change or empty every table, the audit rows included, and its gateway
    and reader roles can read them.
-2. Build the migration and its binding. It reaches no database. It needs `BATTEN_ENVIRONMENT_SHA256` and
-   `BATTEN_POSTGRES_RESOURCE`, as in step 4. **(waits)** It cannot be run today: see the note below.
+2. Build the migration and its binding, **on your Mac**, with the operator venv of step 3. It reaches no
+   database. It needs `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE`, as in step 4:
 
    ```sh
-   python -P -m batten.hosting.databricks tables-prepare "$SRC/quoin.bab" "$SRC/deployment" \
+   "$REL/operator/bin/python" -P -m batten.hosting.databricks tables-prepare "$SRC/quoin.bab" "$SRC/deployment" \
      --configuration "$REL/table-configuration.json" \
      --prepared-migration "$REL/migration.json" --binding "$REL/binding.json"
    ```
 
    It prints `artifact-sha256`, `binding-sha256` and `approve-digest` for the install. Read
    `migration.json` first: `steps` is the SQL that will run, and `next.configuration` has the three lists.
-3. Download `umf_migration_runtime-0.10.24-py3-none-any.whl` from UMF's GitHub release `umf-v0.10.24` (the
-   version of the lock's `umf-core`; the release `umf-v0.10.21` no longer exists) where the next command
-   runs. **(waits)** The start check refuses it there too: see the note below. Copy `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
-
-> **Step 5 waits on batten (found 2026-12-24).** Both commands that need UMF's authoring and migration
-> packages run the start check of the App's `databricks-apps` lock, and that lock holds neither:
-> `tables-prepare` stops with `umf-codegen 0.10.24 (locked absent), umf-weft 0.4.63 (locked absent)` once the
-> `authoring` extra is installed (without it: `install novirhyza-batten-local[authoring] to prepare a
-> migration`), and `tables-migrate` with `umf-migration-runtime 0.10.24 (locked absent), installed from a file
-> that is not declared`. The declared application wheel is one file, so the migration runtime cannot be
-> declared for an operator. On a Mac the same commands stop at the lock's target. Without the install the App
-> reaches `tables are not installed; run tables-migrate --install`, and `tables-migrate --grant-batch` answers
-> `batch_grant_refused (SQLSTATE 42P01)`. Nothing here is a Quoin setting; batten needs an operator profile
-> (or a lock for the table commands) before steps 5 to 8 can run again.
+3. `umf-migration-runtime` 0.10.24 is already in the operator venv; for the workspace job, copy the wheel
+   downloaded in step 3 to the volume as well (the release `umf-v0.10.21` no longer exists). Copy
+   `$REL-people.json` from step 2 of this page as `people.json`, unchanged.
 
 **Everyone must be known now.** The first deployment has two named people, fixed by this install. A person
 added later needs `tables-migrate --add-person` ([Routine Operations](#routine-operations)), which Quoin
@@ -314,7 +325,19 @@ declares both, because access records are written as the batch role. The loader 
 the scheduled runs of the topic watch write as it too. The jobs use this same login, so one grant serves them and the App. No
 install does this step for you.
 
-### 6. Deploy the App
+### 6. Deploy the App **(waits)**
+
+This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
+and the batch role is granted.
+
+> **The App stops at start on 2026-12-25 even then.** With steps 4, 5 and 7 done, the log ends:
+> `batten/umf_postgres/hosted_tables.py, line 143, in open` (`await observe_table_head_async(...)`), then
+> `umf_access/unified/head_session.py`, line 31, `_prepare`, then `umf_access/lifecycle/head.py`, line 129
+> `prepare_table_head`, line 140 `_original_source`: `from umf_codegen import verify_table_deployment`,
+> `ModuleNotFoundError: No module named 'umf_codegen'`. `umf-codegen` is in the operator lock but not in the
+> App's. `umf-weft` is read in the code to be imported on the first table call; that call was not reached.
+> Nothing in Quoin or the install file may add either; whether they enter the `databricks-apps` lock is for
+> batten and UMF. This step waits on that.
 
 Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
 
@@ -337,7 +360,7 @@ refuses to run while one is pending.
 
 ### 7. Approve the permissions
 
-The approver runs these inside the workspace, in the same venv as step 4 (the commands read the ledger only, and need no UMF package), with `BATTEN_LEDGER_KEY` and with `BATTEN_DATABASE_URL`, a
+The approver runs these inside the workspace. `permissions` never runs the start check (it reads and writes the ledger only), so it needs no particular environment; the operator venv of the job is fine, with `BATTEN_LEDGER_KEY` and with `BATTEN_DATABASE_URL`, a
 connection string of their own database role that checks the server's certificate:
 
 ```sh
@@ -363,7 +386,9 @@ Approve only what this table lists, and report anything else:
 A request that names a secret needs two approvers. Approvals for outside hosts, credentials and
 scheduled runs end after 90 days. Deploy the App again when none is pending.
 
-### 8. Check it
+### 8. Check it **(waits)**
+
+This step needs steps 5 and 6: the page, the records and the smoke test need the installed tables and a running App.
 
 1. Each test person opens the App once in a browser and consents to its scopes.
 2. Fill the empty tables. The person with the role `loader` does this once, with their own token in
@@ -442,27 +467,30 @@ login, the App's, and step 5 let that login act as the batch role.
 
 ## Running a database step inside the workspace
 
-The database commands run as one-time serverless jobs, in a venv that holds exactly the App's
-`requirements.txt`. Three things force this, each found on 2026-12-24:
+The database commands that reach Lakebase run as one-time serverless jobs, in a venv built from
+`operator-requirements.txt` (the operator profile of batten ADR-025). Found on 2026-12-24 and 2026-12-25:
 
-- The commands run batten's start check. Serverless compute has hundreds of packages the lock does not
-  list, so a command run directly in the job's own environment stops with `dependency_unapproved`.
-- The lock is for Linux x86_64 on Python 3.11. Serverless **environment version 2** is that (3.11.10,
-  x86_64). Version 3 is Python 3.12, and Quoin's wheel refuses it (`ERROR_UNSUPPORTED_PYTHON_VERSION`).
-  A classic cluster would do, but the development workspace does not let this operator create one.
-- A notebook does not work: Quoin's locked `protobuf` 7 crashes the kernel.
+- The commands run batten's start check against the `databricks-operator` lock. Serverless compute has hundreds
+  of packages the lock does not list, so a command run in the job's own environment stops with
+  `dependency_unapproved`; a venv that holds exactly the operator file passes.
+- The lock is for CPython 3.11 on Linux x86_64 (and macOS arm64). Serverless **environment version 2** is that
+  (3.11.10, x86_64). Version 3 is Python 3.12, which the lock refuses. A classic cluster would do, but the
+  development workspace does not let this operator create one.
+- A notebook does not work: the kernel crashed on Quoin's locked `protobuf` 7 in the first rehearsal.
 
 1. Create a schema and a volume in a catalog you may write to, both named after `$NAME`. They are on the
    [list of what to remove](deployment-checklist.md#what-is-created-and-removed-afterwards). Copy to the
-   volume: `requirements.txt`, the `wheels/` folder, `quoin.bab`, `deployment/`, and for step 5
-   `migration.json`, `binding.json`, `table-configuration.json` and `people.json`.
+   volume: `operator-requirements.txt`, the `wheels/` folder (the five wheels; the application's is not
+   installed there), the `umf_migration_runtime` wheel, `quoin.bab`, `deployment/`, and for step 5
+   `migration.json`, `binding.json` and `people.json`.
 2. Put a short Python script in a workspace folder **of its own** (`/Workspace/Users/<you>/$NAME-steps`, not
    the App's source folder) with `databricks workspace import <path> --file step.py --format RAW`. The job
    runs it with the path of a JSON file on the volume that holds the step's settings: which files to copy,
    the environment variables, the arguments. The script, in the job's own process:
    1. copies those files to local disk, makes a venv without pip (`python -m venv --without-pip /tmp/v`;
-      `ensurepip` fails on serverless) and installs `requirements.txt` into it with the job's pip
-      (`python -m pip --python /tmp/v/bin/python install --no-cache-dir -r requirements.txt`);
+      `ensurepip` fails on serverless) and installs `operator-requirements.txt` into it with the job's pip
+      (`python -m pip --python /tmp/v/bin/python install --no-cache-dir --find-links <the copied folder> -r
+      operator-requirements.txt`, run in the folder that holds `wheels/`);
    2. asks the workspace for a database credential with `WorkspaceClient().api_client.do("POST",
       "/api/2.0/postgres/credentials", body={"endpoint": <endpoint>})` and builds a connection string of
       the operator's own role from it, ending `?sslmode=verify-full&sslrootcert=system`. Without

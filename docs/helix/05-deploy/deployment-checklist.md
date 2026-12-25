@@ -20,11 +20,10 @@ ddx:
 
 # Deployment checklist: the first deployment to a Databricks workspace
 
-**Status**: Draft, 2026-12-24. One thing in batten blocks the first deployment: with the start check of
-ADR-024, `tables-prepare` and `tables-migrate` cannot run anywhere, because the `databricks-apps` lock holds
-neither UMF's authoring packages nor `umf-migration-runtime` and the declared application wheel is one file
-([step 5 of the runbook](runbook.md#5-install-the-tables)). Steps 1 to 4 and 7 of the runbook ran again on
-2026-12-24; steps 5 and 8 did not. What remains after that is the
+**Status**: Draft, 2026-12-25. Steps 1 to 5 and 7 of the runbook ran on the development workspace with batten's
+operator profile (ADR-025): stores, tables, batch grant, permissions and the identity. The App then stops at
+start because `umf-codegen` is not in the App's lock ([step 6 of the runbook](runbook.md#6-deploy-the-app-waits)),
+which is for batten and UMF to settle. What remains after that is the
 [second sign-in](#what-the-second-test-person-does) and the recorded run with both people.
 [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before that check.
 
@@ -195,7 +194,7 @@ watch. "In the pin" means that the batten release in `pyproject.toml` has it.
 | What Quoin needs | State | Needed by |
 |---|---|---|
 | `umf-core`, `umf-access`, `umf-codegen` 0.10.24 | On PyPI; in the pin | QA |
-| `umf-migration-runtime` 0.10.24 | Attached to UMF's GitHub release `umf-v0.10.24` (`umf-v0.10.21` is gone), not on PyPI. The operator downloads it. **Batten's start check refuses it** where `tables-migrate` runs ([step 5](runbook.md#5-install-the-tables)) | QA |
+| `umf-migration-runtime` 0.10.24 | Attached to UMF's GitHub release `umf-v0.10.24` (`umf-v0.10.21` is gone), not on PyPI. The operator downloads it. Batten's operator profile locks it (ADR-025); the operator venv of [step 3](runbook.md#3-prepare-and-review-the-deployment-documents) installs it | QA |
 | Shared roles: roles own the tables, and a person is known by a signed identity | Paused by the owner on 2026-12-18 (batten SD-022). Nothing waits for it: batten row 12 adds people one at a time | Nothing now |
 | `novirhiza-tether` 0.4.2 | On PyPI; in the pin | QA |
 | Tether accepts a tool call whose arguments are an empty string | Since Tether 0.4.0. The [endpoint chosen](#the-model-endpoint) does not need it | Only a Claude endpoint |
@@ -260,7 +259,7 @@ Each of these works on the local host and assumes it.
 | Schemas installed by the provisioning identity | Deploying | `tables-migrate` printed a head, and it is recorded |
 | Every required permission approved | Letting people in | `permissions list --status pending` is empty |
 | The deployed App works as a person | Letting people in | `scripts/smoke_workspace.py` ends with status 0 and no `not run` line, or the two checks that need both people were tried by hand |
-| The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it) |
+| The audit record survives a restart | Letting people in | [Runbook, after the smoke test](runbook.md#8-check-it-waits) |
 
 ## Rollout Stages
 
