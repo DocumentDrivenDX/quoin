@@ -100,6 +100,7 @@ WORKFLOWS = {
             {
                 **WEB,
                 "channels": alerts.SETTINGS,
+                "people": collect.PEOPLE,
                 "batch_tables": collect.BATCH_TABLES,
             },
             ("notify",),

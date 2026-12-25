@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 
 from batten.capabilities import Context, NotifyBindingConfig
@@ -33,6 +33,7 @@ TEMPLATE = "new-finding"
 SETTINGS: list[dict[str, object]] = [
     {"id": CHANNEL, "kind": "email", "templates": [TEMPLATE]}
 ]
+NO_CHANNEL = "no_channel"
 STATES = ("waiting", "sent", "refused", "unsure")
 MAX_EVIDENCE = 1_000  # characters; batten takes 1,024 of one value
 WRITES = ("add_alert", "adopt_alert", "claim_alert", "settle_alert")
@@ -91,13 +92,18 @@ async def send(
     call: OperationCall,
     context: Context,
     watch: Mapping[str, str],
-    active: Callable[[str], bool],
-) -> None:
-    """Send what waits for this watch, to the recipients it has now and who are still here."""
+    active: Callable[[Context, str], Awaitable[bool]],
+) -> int:
+    """Send what waits for this watch, to the recipients it has now and who are still here.
+    Returns how many were kept waiting because the deployment has no such channel: they are
+    recorded, nothing was sent, and a run after a channel is configured sends them."""
+    unsent = 0
     waiting = await records.every(call, "list_waiting_alerts", al_watch=watch["wat_id"])
     recipients = watch["wat_recipients"].splitlines()
     for row in waiting.rows:
-        if row["al_recipient"] not in recipients or not active(row["al_recipient"]):
+        if row["al_recipient"] not in recipients or not await active(
+            context, row["al_recipient"]
+        ):
             continue
         alert = row["al_id"]
         try:
@@ -109,6 +115,9 @@ async def send(
                 continue
             raise
         state = await _deliver(records, call, context, row)
+        if state == NO_CHANNEL:
+            unsent += 1
+            state = "waiting"
         if state != "unsure":
             await records.change(
                 _keyed(call, alert, "settle"),
@@ -116,6 +125,7 @@ async def send(
                 al_id=alert,
                 al_state=state,
             )
+    return unsent
 
 
 async def counts(records: Records, call: OperationCall, watch: str) -> dict[str, int]:
@@ -144,7 +154,11 @@ async def _deliver(
     except NotifyError as error:
         if error.code == "backpressure":  # nothing was sent; the next run tries again
             return "waiting"
-        if error.code in {"recipient_refused", "invalid_request", "unknown_channel"}:
+        if (
+            error.code == "unknown_channel"
+        ):  # no mail channel is configured (decision D4)
+            return NO_CHANNEL
+        if error.code in {"recipient_refused", "invalid_request"}:
             return "refused"
         return "unsure"
     return "sent"

@@ -14,14 +14,13 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
-from batten.capabilities import Context, Hook, Proceed
+from batten.capabilities import Context, Hook, PeopleError, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome
 from batten.jobs import JobsError, job
 from batten.model import ModelError, alias
 
 from . import alerts, public_web
 from .brief import MIN_EXCERPT, long_enough, quoted, spaced
-from .model import NATIVE_PEOPLE
 from .records import BatchRecords, Records, Refused, fields, ident
 from .withheld import names
 from .workflows import SCREENING
@@ -46,6 +45,9 @@ BATCH_TABLES: dict[str, list[str]] = {
         *alerts.READS,
     ],
 }
+# What a release declares so that a run may ask whether a person is still admitted. It adds one
+# permission request (people/read/roster); a deployment that does not approve it skips every run.
+PEOPLE: dict[str, object] = {"operations": ["read"]}
 JOBS: list[dict[str, object]] = [{"id": JOB, "function": JOB}]
 SCHEDULES: list[dict[str, object]] = [
     {
@@ -87,13 +89,39 @@ def _now() -> str:
 Work = Callable[["_Firing", OperationCall, Context], Awaitable[dict[str, object]]]
 
 
+class Admission:
+    """The one place a scheduled run asks whether a person is still admitted: batten's question
+    (people:read:roster), put to the host as the run's own batch identity.
+
+    Whether a run may ask is open (decision D8). Until `asks` is set, nobody is admitted and
+    every run is skipped as `owner_not_active`. A question that cannot be answered, or that the
+    host's permissions have not allowed, also says no."""
+
+    def __init__(self, asks: bool = False) -> None:
+        self.asks = asks
+        # The host's own map of database role to person, set when it opens the tables.
+        self.people: Mapping[str, str] = {}
+
+    async def person(self, context: Context, person: str) -> bool:
+        if not self.asks:
+            return False
+        try:
+            return await context.person(person) is not None
+        except PeopleError:
+            return False
+
+    async def owner(self, context: Context, role: str) -> bool:
+        """Whether the person behind a watch's owner role is still admitted."""
+        person = self.people.get(role)
+        return person is not None and await self.person(context, person)
+
+
 class CollectHooks:
     """Batten runs these in place of the operations: each needs its jobs, egress or model, and
     in a job only a hook reaches the tables."""
 
-    def __init__(self) -> None:
-        # Whether a person may still own a watch. The host says; until then nobody may.
-        self.active: Callable[[str], bool] = lambda _person: False
+    def __init__(self, asks: bool = False) -> None:
+        self.admission = Admission(asks)
 
     def hooks(self) -> dict[str, Hook]:
         starts = {
@@ -109,13 +137,15 @@ class CollectHooks:
             try:
                 if call.actor.kind != "batch" or call.phase != "invoke":
                     raise Refused("denied", "denied")
-                firing = _Firing(BatchRecords(context.batch_tables()), self.active)
+                firing = _Firing(BatchRecords(context.batch_tables()), self.admission)
                 result = await work(firing, call, context)
             except Refused as error:
                 return OperationOutcome(error.status, call.key or "", {}, error.code)
             # The audit record of a call holds its code and not its result.
-            lost = result.get("alerts_unsure")
+            lost, unsent = result.get("alerts_unsure"), result.get("alerts_not_sent")
             code = f"alerts_unsure:{lost}" if lost else None
+            if unsent:  # said plainly: nothing was sent, for want of a mail channel
+                code = f"alerts_not_sent_no_channel:{unsent}"
             return OperationOutcome("succeeded", call.key or "", result, code)
 
         return hook
@@ -135,7 +165,7 @@ class _Firing:
     """One run of a scheduled operation."""
 
     records: Records
-    active: Callable[[str], bool]
+    admission: Admission
 
     async def start(
         self, call: OperationCall, context: Context, cadence: str
@@ -161,7 +191,7 @@ class _Firing:
     async def run(self, call: OperationCall, context: Context) -> dict[str, object]:
         (watch,) = fields(call, "watch_id")
         row = await self.records.one(call, "get_watch", wat_id=ident(watch))
-        run, skipped = _id("run", call.key or ""), self._unfit(row)
+        run, skipped = _id("run", call.key or ""), await self._unfit(context, row)
         await self._keep(
             call,
             "run",
@@ -175,24 +205,37 @@ class _Firing:
         if skipped:
             return {"run_id": run, "skipped": skipped}
         for source in row["wat_sources"].splitlines():
-            if await self._stopped(call, row):
+            if await self._stopped(call, context, row):
                 break
             await self._collect(call, context, row, run, source)
-        if not await self._stopped(call, row):
-            await alerts.send(self.records, call, context, row, self.active)
+        unsent = 0
+        if not await self._stopped(call, context, row):
+            unsent = await alerts.send(
+                self.records, call, context, row, self.admission.person
+            )
         counts = await alerts.counts(self.records, call, row["wat_id"])
-        return {"run_id": run, "skipped": "", "alerts_unsure": counts["unsure"]}
+        return {
+            "run_id": run,
+            "skipped": "",
+            "alerts_unsure": counts["unsure"],
+            "alerts_not_sent": unsent,
+        }
 
-    async def _stopped(self, call: OperationCall, row: Mapping[str, str]) -> bool:
+    async def _stopped(
+        self, call: OperationCall, context: Context, row: Mapping[str, str]
+    ) -> bool:
         """Whether its owner paused or changed the watch, or left, while it runs."""
         now = await self.records.one(call, "get_watch", wat_id=row["wat_id"])
-        return bool(self._unfit(now)) or now["wat_revision"] != row["wat_revision"]
+        return (
+            bool(await self._unfit(context, now))
+            or now["wat_revision"] != row["wat_revision"]
+        )
 
-    def _unfit(self, row: Mapping[str, str]) -> str:
+    async def _unfit(self, context: Context, row: Mapping[str, str]) -> str:
         if row["wat_status"] != "running":
             return "watch_not_running"
-        people = {native: person for person, native in NATIVE_PEOPLE.items()}
-        return "" if self.active(people[row["wat_owner"]]) else "owner_not_active"
+        owner = await self.admission.owner(context, row["wat_owner"])
+        return "" if owner else "owner_not_active"
 
     async def _collect(
         self,
