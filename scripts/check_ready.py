@@ -1,16 +1,15 @@
-"""Ask a deployed Quoin whether it is ready, as a person who is signed in. For a monitor that runs
-every few minutes from outside the workspace (runbook, "Standing operations").
+"""Ask a deployed Quoin whether it is ready, as a person who is signed in. The operator runs it, signed in as
+themself, at set times and after every deploy (runbook, "Standing operations").
 
-    DATABRICKS_CONFIG_PROFILE=<profile> python3 scripts/check_ready.py https://the-app-host
-    QUOIN_TOKEN=... python3 scripts/check_ready.py https://the-app-host
+    DATABRICKS_CONFIG_PROFILE=<your profile> python3 scripts/check_ready.py https://the-app-host
 
 It prints one line and exits 0 when the answer is `ready` (host running, audit ready, agent store
 open, sign-in check `token`), 1 when the App answers that it is not, answers anything else, or does
 not answer, and 2 when it could not ask (no token, a wrong address). Never `/healthz`: the Apps
-proxy answers that with 200 whatever state the host is in. The token is one person's own: given in
-`QUOIN_TOKEN`, or fetched with `databricks auth token` for the profile; it is never printed, and a
-token lasts about an hour, so give the profile to a monitor that runs for longer. Standard library
-only; it asks with the code of `scripts/smoke_workspace.py`.
+proxy answers that with 200 whatever state the host is in. The token is the person's own, fetched
+with `databricks auth token` for their profile; `QUOIN_TOKEN` is for one pasted in by hand for a
+single run. It is never printed and never kept: do not schedule this script with a stored profile or
+token. Standard library only; it asks with the code of `scripts/smoke_workspace.py`.
 """
 
 from __future__ import annotations

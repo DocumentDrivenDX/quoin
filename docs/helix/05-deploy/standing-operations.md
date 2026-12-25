@@ -61,16 +61,13 @@ whose digest differs from `BATTEN_ENVIRONMENT_SHA256`.
 
 ### 2.1 Only Quoin changed
 
-1. Check out the release commit with its CI green. Decide whether the tables change: compare the model with the
-   one deployed.
-
-   ```sh
-   git diff <deployed commit> <new commit> -- src/novirhyza_quoin/model.py src/novirhyza_quoin/seed.py
-   ```
-
-   An empty difference means no table upgrade **[unverified]**: the files that make the model are these two and
-   what they import; if in doubt, read `migration.json` after step 6 and use [section 3](#3-upgrading-the-tables)
-   whenever its `steps` are not empty. A change to the model needs section 3 **before** step 9 below.
+1. Check out the release commit with its CI green. Whether the tables change is decided by one rule, and by
+   nothing you can read in the diff: after the preparation (step 4 below), build the upgrade as in
+   [section 3](#3-upgrading-the-tables), step 4, and read `steps` in `migration-next.json`. Empty means no table
+   upgrade (what `tables-prepare` writes for an unchanged model is **[unverified]**: note it at the first
+   rehearsal). Not empty means section 3, from its step 1, **before** step 9 below. The model's source is generated
+   into `src/novirhyza_quoin/models/quoin.umf.json`, so a diff of `model.py` alone would miss it: do not use a diff
+   as the rule.
 2. Keep batten's four wheels. Replace only Quoin's, then build the new one:
 
    ```sh
@@ -249,10 +246,11 @@ written down and prints each one before it runs it.
    (a number) from the administrator. The workspace id is already in `$REL/identities.json`, as the part after `@`
    of each `subject` **[read]**: `deploy/identities.example.json`. The user id is **[unverified]** to be the form the
    binding wants; compare it with an existing person's `subject`.
-2. Decide the group. `--group` is passed to `tables-migrate --add-person` as given. Which name it takes is
-   **[unverified]**: the model has two groups, `harbor_team` and `meadow_team`, whose database roles are
-   `quoin_<group>` **[read]**: `model.py` (`groupRoles`); the example people file also maps each person to a role such as `quoin_analyst`. Read batten's hosting
-   guide, "Add a person to installed tables", and decide before the first run.
+2. Decide the group. `--group` is passed to `tables-migrate --add-person` as given, and takes a name from the model's
+   `groupRoles` **[read]**: `model.py`, and batten's hosting guide, "Add a person to installed tables": `harbor_team`
+   or `meadow_team`, whose database roles are `quoin_<group>`. It is not a database role such as `quoin_analyst`. On
+   a deployment it gives access to nothing (see [what the person can reach](#what-the-person-can-and-cannot-reach-afterwards)),
+   so the choice changes nothing a person sees today.
 3. Have the files of the first deployment in place: `$REL/identities.json`, `$REL/capabilities.json`,
    `$REL/data-binding.json`, `$REL/prep-venv`, the `$SRC` folder, `$BATTEN`, a volume and a step script as in
    [Running a database step inside the workspace](runbook.md#running-a-database-step-inside-the-workspace).
@@ -284,10 +282,22 @@ endpoint's permissions, `--role loader` or `--role access_admin` (repeat; the de
 | 7 | Sync, compare with `$SRC`, deploy, print the log | the operator | as [2.1](#21-only-quoin-changed) |
 | 8 | Print what is left by hand | | |
 
-Step 6 needs `step.py` to read a settings file whose keys the script writes, `files`, `env` and `args`
-(printed in the dry run). **That script is not in this repository**: the runbook describes it, and this page
-names the keys it must read, so check that yours does before step 6. The settings file holds no secret; the
-step gets its own credential and reads the ledger key itself, as the runbook says.
+**The step script.** Step 6 needs the workspace file of [Running a database step inside the workspace](runbook.md#running-a-database-step-inside-the-workspace).
+**It is not in this repository**; build it from the runbook's text and the contract below. `person.py` writes the settings file
+(`add-person.json`, on the volume) and submits the job with its path as the only parameter. The dry run prints both.
+The file holds no secret.
+
+| Key | Holds | The script does |
+|---|---|---|
+| `files` | Names in the volume's folder: `operator-requirements.txt`, `wheels` (the five wheels), `runtime` (the folder with the `umf_migration_runtime` wheel), `quoin.bab`, `deployment` | Copy each to local disk, keeping the names; make the venv and install `operator-requirements.txt` from the folder that holds `wheels/`, with `--find-links` on the folder that holds `runtime/` |
+| `lakebase_endpoint` | The Lakebase endpoint of `data-binding.json`, the value of `ENDPOINT_NAME` | Ask `POST /api/2.0/postgres/credentials` with `{"endpoint": <it>}` and build the operator's own connection string, ending `?sslmode=verify-full&sslrootcert=system` |
+| `connection` | `provision` or `own` | `provision`: put the string in `BATTEN_PROVISION_DATABASE_URL` (the steps that provision and install, including `--add-person`), and do not set `BATTEN_PROVISION_USER`. `own`: put it in `BATTEN_DATABASE_URL` (the `permissions` commands). `person.py` writes `provision` **[unverified]** for `--add-person` |
+| `env` | Names and values for the child process: `BATTEN_ENVIRONMENT_SHA256`, `BATTEN_POSTGRES_RESOURCE` | Set them in the child's environment, with the connection variable above |
+| `args` | The arguments after `python -P -m batten.hosting.databricks` | Run `/tmp/v/bin/python -P -m batten.hosting.databricks <args>` in the folder that holds the copied files, print its output, never the connection string, and exit with its status |
+
+Which variable `--add-person` reads is **[unverified]**: the runbook gives `BATTEN_PROVISION_DATABASE_URL` for steps 4 and 5 only. The runbook's list
+of what to copy to the volume does not name the `runtime` folder; it is the folder this page and `person.py` mean by it. The step also
+gets the ledger key only for `own` connections, and `person.py` needs none.
 
 After a failure the script stops, prints which steps are done, and says which `--from-step` to use. Steps 2 and 4
 can be repeated; the script then skips a roster entry that is already there. Do not repeat step 6 without reading the log of
@@ -302,22 +312,36 @@ it belongs to, and the script replaces any value of such a variable, and anythin
 1. The person opens the App once and consents to its scopes **[read]**: runbook step 8.1.
 2. List pending permissions. Approve only what the runbook table lists; adding a person is not expected to
    ask for any **[unverified]**.
-3. The person runs `python3 scripts/check_ready.py https://<the App's address> --profile <their profile>`:
-   `ready`.
+3. The person runs `python3 scripts/check_ready.py https://<the App's address> --profile <their profile>` once: `ready`.
 
 **What the person can and cannot reach afterwards.**
 
-- Can: sign in, the page, readiness, the model as themselves (their own `CAN QUERY`; the day's token budget is
-  shared with everybody), and what the roles they were given allow.
-- Cannot: any engagement or document. Access to engagements comes only from entitlement rows **[read]**: `model.py`
-  and `access.py`. On a deployment no operation gives a person a row: `change_access` can only add an
-  exclusion for a person and an allowance for a team, and a deployment has no teams (`team_not_known`); the
-  one writer of rows is the fabricated loader, which writes only for the fabricated people whose `quoin_<name>`
-  database role the host's list of people names **[read]**: `fabricated.py`. So a new person reads nothing until an operation
-  that writes a first row exists, or the person takes the role of a fabricated one. Running the loader again
-  with a new key does nothing for them either: it writes row by row with its own keys and repeats none **[read]**.
-- Cannot: load records (`loader`), change who may read (`access_admin` and a `manage` row), approve a permission,
-  or see another person's own records.
+Access to engagements comes only from entitlement rows **[read]**: `model.py`, `access.py`, `seed.py`. About today's
+code, as a fact:
+
+- `--add-person` can never give someone one of the fabricated seats. A person added later gets a database role of their own,
+  `quoin_u<their user id>` (batten's hosting guide), and none of the four seats' names, `quoin_lead`, `quoin_analyst`,
+  `quoin_reviewer` and `quoin_guest`, is ever theirs.
+- On a deployment only the people named in `people.json` **at install** see anything, each holding one seat **[read]**:
+  `fabricated.py` writes rows only for the seats the host's people list names, and `seed.py` holds the rows:
+
+  | Seat | What it sees |
+  |---|---|
+  | `lead` | both engagements, all three documents, and `manage` on both |
+  | `analyst` | the harbor engagement and its two documents; excluded from the meadow engagement |
+  | `reviewer` | the harbor engagement's plan; refused its cost summary |
+  | `guest` | nothing |
+
+- A person added later reads nothing. Access can be allowed only to a team: `change_access` adds an allowance
+  for a team and an exclusion for a person (`_Change.effect` in `access.py`), and the Databricks host knows no team
+  (`team_not_known`). Running the loader again, with any key, does not help: its rows are for the seats only, each under
+  its own key.
+- What follows: everyone who is to read anything on a deployment must be in `people.json` before the install, and
+  the two-person smoke test is met by one person in the seat `lead` or `analyst` and another in `reviewer`. Adding a
+  person afterwards gives them sign-in, the page, readiness and the model, and no record. Whether Quoin should
+  allow access for a single person is with the owner and not decided; nothing here assumes either answer.
+- They also cannot load records (`loader`), change who may read (`access_admin` and a `manage` row) or approve a
+  permission, unless given those roles; and they never see another person's own records.
 
 **Removing a person**
 
@@ -328,8 +352,24 @@ python3 scripts/person.py remove --email <person>
 
 It takes them out of `identities.json` and every role, prepares, writes the digest, and deploys. They cannot
 sign in afterwards. They stay in the tables' list of people, so the check of runbook step 5 names them; that is
-expected. Their entitlement rows stay, and so does their `CAN QUERY`: a workspace administrator removes it. If
-they were the only holder of `loader` or `access_admin`, say so to the owner first.
+expected. What stays, each one on purpose or for want of a command:
+
+1. Their `CAN QUERY` on the model endpoint: a workspace administrator removes it.
+2. Their entitlement rows. They cannot use them without signing in.
+3. Their database role, `quoin_u<user id>` if `--add-person` made one, or their seat's role if they were installed.
+   I found no batten command that removes a role **[unverified]**, and none is run here.
+4. When the stores binding lists `identity` (the [shared person role](runbook.md#the-shared-person-role)), the pin of
+   their login to their user id. It stays until `person-release` is run, as the provisioning identity, in the
+   workspace job **[read]**: batten's `_person_cli.py`; the exact form is **[unverified]** against a workspace:
+
+   ```sh
+   python -P -m batten.hosting.databricks person-release quoin.bab deployment <their address>             # shows the pin
+   python -P -m batten.hosting.databricks person-release quoin.bab deployment <their address> --user-id <id>  # deletes it
+   ```
+
+   Without releasing it, the same address cannot be bound to another user id later.
+
+If they were the only holder of `loader` or `access_admin`, say so to the owner first.
 
 ## 5. The approval calendar
 
@@ -358,11 +398,12 @@ Approvals for outside hosts, credentials and scheduled runs end after 90 days **
 
 ## 6. Monitoring, the minimum for a pilot
 
-No alert exists in the platform for any of these. A person or a small scheduler does each one.
+No alert exists in the platform for any of these. A person does each one, at the times the table gives. No
+person's or principal's credential is stored for a monitor, so nothing here runs unattended with one.
 
 | What | Where to look | A bad sign |
 |---|---|---|
-| Readiness, every few minutes | `scripts/check_ready.py`, from a machine **outside** the workspace | Exit status 1 or 2, or a line that begins `NOT READY` |
+| Readiness, at set times and after every deploy | `scripts/check_ready.py`, run by the operator signed in as themself, from outside the workspace | Exit status 1 or 2, or a line that begins `NOT READY` |
 | The App's log, on failure | `databricks apps logs "$NAME" --tail-lines 200` **[read]**: runbook | A stack trace at start; `tables are not installed`; a pending permission; `digest` mismatch |
 | The daily token budget | A turn that ends `budget_exhausted` **[read]**: deployment checklist; the page, or the audit record | Any such turn before the end of the working day: the budget is too low or something loops |
 | The approvals' expiry | The calendar of [section 5](#5-the-approval-calendar) | Fourteen days left and no renewal started |
@@ -371,31 +412,30 @@ No alert exists in the platform for any of these. A person or a small scheduler 
 
 **The readiness check.**
 
-1. It is signed in today, as one named person who is on the roster: it asks `GET /api/readiness` and wants `ready`, the
-   agent store `open` and the sign-in check `token` **[read]**: `scripts/smoke_workspace.py`. Use a test person's profile, not
-   an administrator's.
+1. It needs a signed-in person today: it asks `GET /api/readiness` and wants `ready`, the agent store `open` and the
+   sign-in check `token` **[read]**: `scripts/smoke_workspace.py`. The operator runs it signed in as themself.
 2. Never `/healthz`: the Apps proxy answers 200 whatever state the host is in **[read]**: runbook, Operator Entry Points.
-   `/readyz`, which needs no sign-in, waits for batten's start-line change (PR 315, design record SD-038) and is not available yet.
-3. Run it by hand first:
+3. Run it by hand, at the start and end of each working day and after every deploy:
 
    ```sh
-   DATABRICKS_CONFIG_PROFILE=<profile> python3 scripts/check_ready.py https://<the App's address>
+   DATABRICKS_CONFIG_PROFILE=<your profile> python3 scripts/check_ready.py https://<the App's address>
    echo $?
    ```
 
-   `0` and `ready status=200 host=running audit=ready agent_store=open identity=token` is good. It fetches a fresh
-   token each time (`databricks auth token`), which expires in about an hour, so a scheduler must run it with the profile
-   rather than with a saved token.
-4. Schedule it every five minutes on a machine outside the workspace, such as a small server or an existing monitor, with
-   an alert on a non-zero status. A line for `cron`:
-
-   ```
-   */5 * * * * DATABRICKS_CONFIG_PROFILE=<profile> python3 <path>/scripts/check_ready.py https://<the App's address> || <tell the on-call>
-   ```
-
-   Whether a profile keeps refreshing its sign-in on an unattended machine for weeks is **[unverified]**; if it does not,
-   the monitor goes quiet instead of red: check that it still reports once a day.
+   `0` and `ready status=200 host=running audit=ready agent_store=open identity=token` is good. The script fetches a fresh
+   token for your own profile (`databricks auth token`) and never prints it. `QUOIN_TOKEN` is for a token you paste in by
+   hand for one run; do not save one.
+4. Nothing is scheduled with a kept credential: no cron line, no profile left on a server. Between runs a failure
+   shows as a person's report (runbook, Alert Triage).
 5. A bad answer: read the log, then [Readiness fails](runbook.md#readiness-fails). One restart; escalate if it persists.
+
+**What changes when a readiness path needs no sign-in.** Batten's draft pull request 315 (design record SD-038) is
+to add an unauthenticated `/readyz`. It is a draft behind a record the owner has not accepted, and is not in the
+pinned release, so none of this applies yet. When a release with that path is the pinned one:
+
+- `check_ready.py` asks that path with no token, a few lines of change in the script and its tests;
+- the check can then run every few minutes from a scheduler outside the workspace, holding no credential;
+- the daily and monthly lines of the table stay with a person.
 
 ## 7. What is not covered yet
 
@@ -404,7 +444,7 @@ No alert exists in the platform for any of these. A person or a small scheduler 
   replaced with a restart; `identity-key` has its own two commands ([the shared person role](runbook.md#the-shared-person-role)).
 - Restoring from a Lakebase branch, and every table upgrade: never run ([section 3](#3-upgrading-the-tables)).
 - Adding a person: the script has not run against a workspace, and `--add-person` itself has never been rehearsed.
-- Giving a person access to an engagement on a deployment, and loading real records: no operation does it.
+- Giving a person added after the install access to an engagement, and loading real records: no operation does it (section 4).
 - Scheduled work: the jobs entry point and its runbook step, and the audit completeness check.
 - Alerts of any kind from the platform, and a way to read the token budget without opening turns.
 - The running cost of an App, a Lakebase project and the model's tokens.

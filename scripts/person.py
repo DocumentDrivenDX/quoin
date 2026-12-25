@@ -2,8 +2,8 @@
 "Standing operations" part, run one after the other.
 
     NAME=... SRC=... REL=... BATTEN=... QUOIN_MODEL_ENDPOINT=... DATABRICKS_CONFIG_PROFILE=... \\
-      python3 scripts/person.py add --email robin@example.org --user-id 1001 --group quoin_analyst \\
-        --app-role <application id> --volume /Volumes/<catalog>/<schema>/<volume>/<name> \\
+      python3 scripts/person.py add --email robin@example.org --user-id 1001 --group harbor_team \\
+        --app-role <application id> --lakebase-endpoint <endpoint> --volume /Volumes/<catalog>/<schema>/<volume>/<name> \\
         --workspace-path /Workspace/Users/<you>/<name> --steps-path /Workspace/Users/<you>/<name>-steps/step.py \\
         --dry-run
 
@@ -68,6 +68,7 @@ class Settings:
     rel: Path
     batten: Path
     endpoint: str | None
+    lakebase_endpoint: str | None
     resource: str
     volume: str | None
     workspace_path: str
@@ -93,6 +94,7 @@ def settings(argv: Sequence[str], env: Mapping[str, str]) -> tuple[Settings, boo
     parser.add_argument("--role", action="append", help="a role of identities.json; default: member. Repeat for more")
     parser.add_argument("--key", help="the binding's key; default: the part of the address before @")
     parser.add_argument("--workspace-id", help="default: the one the existing bindings share")
+    parser.add_argument("--lakebase-endpoint", default=env.get("ENDPOINT_NAME"), help="the Lakebase endpoint of data-binding.json; or ENDPOINT_NAME (add)")
     parser.add_argument("--app-role", help="the App's application id, its database role (add)")
     parser.add_argument("--volume", help="the folder of the step's volume, /Volumes/... (add)")
     parser.add_argument("--workspace-path", default=env.get("WORKSPACE_PATH"), help="the App's folder in the workspace; or WORKSPACE_PATH")
@@ -117,6 +119,7 @@ def settings(argv: Sequence[str], env: Mapping[str, str]) -> tuple[Settings, boo
     if add:
         needs |= {
             "--user-id": found.user_id, "--group": found.group, "--app-role": found.app_role,
+            "--lakebase-endpoint": found.lakebase_endpoint,
             "--volume": found.volume, "--steps-path": found.steps_path,
         }
     missing += [flag for flag, value in needs.items() if not value]
@@ -153,6 +156,7 @@ def settings(argv: Sequence[str], env: Mapping[str, str]) -> tuple[Settings, boo
             workspace_id=found.workspace_id, app_role=found.app_role, name=env["NAME"],
             src=Path(env["SRC"]), rel=Path(env["REL"]), batten=Path(env["BATTEN"]),
             endpoint=env.get("QUOIN_MODEL_ENDPOINT"),
+            lakebase_endpoint=found.lakebase_endpoint,
             resource=env.get("BATTEN_POSTGRES_RESOURCE", "postgres:quoin"),
             volume=found.volume, workspace_path=found.workspace_path, steps_path=found.steps_path,
             admin_profile=found.admin_profile, with_jobs=found.jobs, digest=found.digest,
@@ -211,7 +215,10 @@ class Context:
         self.say("  $ " + shlex.join(argv))
         if self.dry:
             return dry_value
-        done = self.runner(argv)
+        try:
+            done = self.runner(argv)
+        except OSError as error:
+            raise Failed(f"{argv[0]} could not be run: {type(error).__name__}") from None
         for text in (done.stdout, done.stderr):
             if show and text and text.strip():
                 self.say("    " + self.hide(text.rstrip()).replace("\n", "\n    "))
@@ -259,6 +266,8 @@ def bindings_after(document: dict[str, Any], who: Settings) -> tuple[dict[str, A
     if who.principal in bound and bound[who.principal]["subject"] != subject:
         raise Failed(f"{who.principal} is in the roster with another user id")
     if who.principal not in bound:
+        if who.key in {b.get("key") for b in roster["identityBindings"]}:
+            raise Failed(f"the binding key {who.key!r} is already used: give --key")
         roster["identityBindings"].append({"principal": who.principal, "subject": subject, "key": who.key})
     by_name = {role["role"]: role for role in roster["roles"]}
     unknown = [name for name in who.roles if name not in by_name]
@@ -353,6 +362,8 @@ def add_person_job(ctx: Context) -> None:
     who = ctx.config
     settings_file = {
         "files": VOLUME_FILES,
+        "lakebase_endpoint": who.lakebase_endpoint,
+        "connection": "provision",
         "env": {"BATTEN_ENVIRONMENT_SHA256": ctx.digest or "<the new environment sha-256>",
                 "BATTEN_POSTGRES_RESOURCE": who.resource},
         "args": ["tables-migrate", "quoin.bab", "deployment", "--login", str(who.app_role),
@@ -396,7 +407,8 @@ def remaining(ctx: Context) -> None:
     else:
         ctx.say("  - they stay in the tables' list of people, so the check in step 5 names them: that is expected;")
         ctx.say("  - their CAN QUERY on the model endpoint stays until a workspace administrator removes it;")
-        ctx.say("  - their entitlement rows stay; they cannot use them without signing in.")
+        ctx.say("  - their entitlement rows and their database role stay; they cannot use them without signing in;")
+        ctx.say("  - on the shared person role, their login stays pinned to their user id until `person-release` is run as the provisioning identity.")
 
 
 def plan(who: Settings) -> list[Step]:
@@ -435,6 +447,8 @@ def execute(
             except Failed as error:
                 ctx.say(f"FAILED at step {number}: {error}")
                 ctx.say(f"steps 1 to {number - 1} are done; after fixing it, continue with --from-step {number}")
+                if who.action == "add" and number > 1 and first <= 1:
+                    ctx.say(f"{who.email}'s CAN_QUERY on the model endpoint (step 1) stays granted; to undo it, ask a workspace administrator")
                 return 1
     finally:
         ctx.close()

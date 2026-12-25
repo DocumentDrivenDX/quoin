@@ -29,7 +29,7 @@ ROSTER = {
 SECRET = "s3cret-value-123"
 SHA = "a" * 64
 ADD = [
-    "add", "--email", "KIM@example.org", "--user-id", "1003", "--group", "quoin_analyst",
+    "add", "--email", "KIM@example.org", "--user-id", "1003", "--group", "harbor_team",
     "--app-role", "0000", "--volume", "/Volumes/c/s/v", "--steps-path", "/Workspace/x/step.py",
 ]
 
@@ -45,7 +45,7 @@ def env(tmp_path: Path) -> dict[str, str]:
     return {
         "NAME": "quoin-test-1", "SRC": str(tmp_path / "src"), "REL": str(tmp_path / "rel"),
         "BATTEN": str(tmp_path / "batten"), "QUOIN_MODEL_ENDPOINT": "an-endpoint",
-        "WORKSPACE_PATH": "/Workspace/x/quoin", "DATABRICKS_TOKEN": SECRET,
+        "WORKSPACE_PATH": "/Workspace/x/quoin", "ENDPOINT_NAME": "a-lakebase-endpoint", "DATABRICKS_TOKEN": SECRET,
     }
 
 
@@ -72,7 +72,7 @@ def test_dry_run_prints_every_command_and_changes_nothing(env: dict[str, str]) -
         "CAN_QUERY", "add user:kim@example.org as 1003@1234 with roles member",
         "prepare_databricks_app.py", "BATTEN_ENVIRONMENT_SHA256 becomes",
         "databricks jobs submit", "databricks apps deploy quoin-test-1",
-        "--add-person", "--user-id", "1003", "--group", "quoin_analyst", "nothing was run",
+        "--add-person", "--user-id", "1003", "--group", "harbor_team", "nothing was run",
     ):
         assert wanted in text, wanted
     assert SECRET not in text
@@ -108,7 +108,7 @@ def test_arguments_are_refused_before_anything_runs(
 def test_missing_environment_and_arguments_are_all_named(env: dict[str, str]) -> None:
     code, text = run(ADD[:5] + ["--dry-run"], {})
     assert code == 2
-    for name in ("NAME", "SRC", "REL", "BATTEN", "QUOIN_MODEL_ENDPOINT", "--app-role", "--volume", "--workspace-path"):
+    for name in ("NAME", "SRC", "REL", "BATTEN", "QUOIN_MODEL_ENDPOINT", "--lakebase-endpoint", "--app-role", "--volume", "--workspace-path"):
         assert name in text
 
 
@@ -208,3 +208,27 @@ def test_the_readiness_check_asks_for_a_token_and_never_prints_it(capsys: pytest
     assert check_ready.token({"QUOIN_TOKEN": "t", "DATABRICKS_CONFIG_PROFILE": "q"}, None, lambda n: n) == "t"
     seen = capsys.readouterr()
     assert SECRET not in seen.out + seen.err
+
+
+def test_a_missing_command_stops_with_the_hint_and_the_grant_stays(env: dict[str, str]) -> None:
+    def runner(argv):
+        if argv[1] == "serving-endpoints":
+            return subprocess.CompletedProcess(argv, 0, '{"id": "e1"}', "")
+        if "permissions" in argv:
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        raise FileNotFoundError(argv[0])
+
+    code, text = run(ADD, env, runner)
+    assert code == 1
+    assert "FAILED at step 3: " in text and "FileNotFoundError" in text
+    assert "--from-step 3" in text and "CAN_QUERY" in text and "stays granted" in text
+
+
+def test_the_default_key_is_checked_against_the_roster(env: dict[str, str]) -> None:
+    roster = json.loads(json.dumps(ROSTER))
+    roster["identityBindings"][0]["key"] = "kim"
+    (Path(env["REL"]) / "identities.json").write_text(json.dumps(roster))
+    code, text = run(ADD, env, lambda argv: subprocess.CompletedProcess(argv, 0, '{"id": "e"}', ""))
+    assert code == 1 and "already used: give --key" in text
+    code, _ = run([*ADD, "--key", "kim-2"], env, lambda argv: subprocess.CompletedProcess(argv, 0, '{"id": "e"}', ""))
+    assert code == 1  # it goes on to the preparation, which finds no digest in this fake's output
