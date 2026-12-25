@@ -1010,6 +1010,7 @@ an exclusion. Excluding another administrator from the whole engagement also end
 
 - [Deployment checklist](deployment-checklist.md)
 - [Standing operations](standing-operations.md): roles, updates, table upgrades, people, approvals, monitoring
+- [Asking the audit record](audit-queries.md): the queries, what a row holds, and retention as it is
 - [Architecture](../02-design/architecture.md#deployment)
 - [ADR-005](../02-design/adr/ADR-005-embedded-on-databricks-prototype-on-local-postgresql.md) and
   [ADR-011](../02-design/adr/ADR-011-scheduled-work-uses-batten-drivers.md)
