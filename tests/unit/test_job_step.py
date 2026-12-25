@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -97,55 +98,193 @@ def test_env_may_not_replace_the_credential_variable() -> None:
         step.refuse_unusable({**named, "env": {"BATTEN_DATABASE_URL": "x"}})
 
 
-def test_step_7_approves_only_the_requests_of_the_release(tmp_path, capsys) -> None:
+def load_approve():
     source = SOURCE.parent / "approve_release.py"
     found = importlib.util.spec_from_file_location("approve_release", source)
     assert found is not None and found.loader is not None
-    approve = importlib.util.module_from_spec(found)
-    found.loader.exec_module(approve)
+    module = importlib.util.module_from_spec(found)
+    found.loader.exec_module(module)
+    return module
+
+
+APPROVE = load_approve()
+APP, REVISION, APPROVER = "quoin.engagements", "r1", "user:a@example.invalid"
+
+
+def row(request: str, key: str, application: str = APP, revision: str = REVISION):
+    fields = {
+        "request": request,
+        "key": key,
+        "application": application,
+        "revision": revision,
+    }
+    return json.dumps(fields)
+
+
+class Ledger:
+    """A fake of the permissions command: `approve` removes the request, unless it is in `stuck`."""
+
+    def __init__(self, rows: dict[str, str], stuck=(), fails=()) -> None:
+        self.rows, self.stuck, self.fails = dict(rows), set(stuck), set(fails)
+        self.calls: list[list[str]] = []
+
+    def __call__(self, arguments: list[str]) -> str:
+        self.calls.append(arguments)
+        if arguments[0] != "approve":
+            return "\n".join(self.rows.values())
+        request = arguments[-1]
+        assert arguments[-2] == "--", "the id comes after --"
+        if request in self.fails:
+            raise RuntimeError("permissions approve refused")
+        if request not in self.stuck:
+            self.rows.pop(request)
+        return json.dumps({"request": request, "status": "approved"})
+
+    def approved(self) -> list[str]:
+        return [c[-1] for c in self.calls if c[0] == "approve"]
+
+
+def ledger(**kwargs) -> Ledger:
+    return Ledger(
+        {
+            "a": row("a", "agent/session/x"),
+            "b": row("b", "model/alias/assistant"),
+            "c": row("c", "agent/session/x", revision="old"),
+            "d": row("d", "agent/session/y", application="other.app"),
+        },
+        **kwargs,
+    )
+
+
+KEYS = ["agent/session/x", "model/alias/assistant"]
+DIGEST = hashlib.sha256(("\n".join(KEYS) + "\n").encode()).hexdigest()
+
+
+def test_the_release_is_read_from_the_environment_document(tmp_path) -> None:
     document = {
         "extensions": {
-            "batten.environment": {
-                "release": {"id": "quoin.engagements", "sha256": "r1"}
-            }
+            "batten.environment": {"release": {"id": APP, "sha256": REVISION}}
         }
     }
     path = tmp_path / "environment.umf.json"
     path.write_text(json.dumps(document))
-    assert approve.release(path) == ("quoin.engagements", "r1")
+    assert APPROVE.release(path) == (APP, REVISION)
 
-    def row(request: str, key: str, application: str, revision: str) -> str:
-        fields = {
-            "request": request,
-            "key": key,
-            "application": application,
-            "revision": revision,
-        }
-        return json.dumps(fields)
 
-    state = {
-        "a": row("a", "agent/session/x", "quoin.engagements", "r1"),
-        "b": row("b", "model/alias/assistant", "quoin.engagements", "r1"),
-        "c": row("c", "agent/session/x", "quoin.engagements", "old"),
-        "d": row("d", "agent/session/y", "other.app", "r1"),
+@pytest.mark.parametrize("id_,sha", [("", "r1"), (APP, "")])
+def test_an_empty_release_id_or_revision_is_refused(tmp_path, id_, sha) -> None:
+    document = {
+        "extensions": {"batten.environment": {"release": {"id": id_, "sha256": sha}}}
     }
-    calls: list[list[str]] = []
+    path = tmp_path / "environment.umf.json"
+    path.write_text(json.dumps(document))
+    with pytest.raises(APPROVE.Refused):
+        APPROVE.release(path)
 
-    def fake(arguments: list[str]) -> str:
-        calls.append(arguments)
-        if arguments[0] == "approve":
-            state.pop(arguments[1])
-            return json.dumps({"request": arguments[1], "status": "approved"})
-        return "\n".join(state.values())
 
-    approved, left = approve.approve_release(
-        fake, "quoin.engagements", "r1", "user:a@example.invalid"
-    )
-    assert approved == ["agent/session/x", "model/alias/assistant"]
-    assert left == ["quoin.engagements agent/session/x", "other.app agent/session/y"]
-    assert [c[1] for c in calls if c[0] == "approve"] == ["a", "b"]
-    assert all(
-        c[2:4] == ["--as", "user:a@example.invalid"] for c in calls if c[0] == "approve"
-    )
-    assert set(state) == {"c", "d"}
+def test_the_digest_is_the_sha256_of_the_sorted_keys_with_a_newline_each() -> None:
+    assert APPROVE.digest(["b", "a"]) == hashlib.sha256(b"a\nb\n").hexdigest()
+
+
+def test_the_listing_approves_nothing_and_prints_keys_count_and_digest(capsys) -> None:
+    fake = ledger()
+    assert APPROVE.list_release(fake, APP, REVISION) == KEYS
+    out = capsys.readouterr().out
+    assert fake.approved() == []
+    assert "pending agent/session/x\npending model/alias/assistant\n" in out
+    assert "left pending (not this release): other.app agent/session/y" in out
+    assert f"2 pending request(s) of {APP}; digest {DIGEST}" in out
+
+
+def test_the_listing_says_when_nothing_of_the_release_is_pending(capsys) -> None:
+    assert APPROVE.list_release(Ledger({}), APP, REVISION) == []
+    assert "nothing of the release is pending" in capsys.readouterr().out
+
+
+def test_the_approving_run_approves_only_the_listed_release(capsys) -> None:
+    fake = ledger()
+    approved, left = APPROVE.approve_release(fake, APP, REVISION, APPROVER, 2, DIGEST)
+    assert approved == KEYS
+    assert left == ["other.app agent/session/y", "quoin.engagements agent/session/x"]
+    assert fake.approved() == ["a", "b"]
+    assert all(c[1:3] == ["--as", APPROVER] for c in fake.calls if c[0] == "approve")
+    assert set(fake.rows) == {"c", "d"}
     assert "approved agent/session/x" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("count,digest", [(3, DIGEST), (2, "0" * 64)])
+def test_the_approving_run_refuses_when_count_or_digest_differs(count, digest) -> None:
+    fake = ledger()
+    with pytest.raises(APPROVE.Refused, match="approved nothing"):
+        APPROVE.approve_release(fake, APP, REVISION, APPROVER, count, digest)
+    assert fake.approved() == []
+
+
+def test_the_approving_run_refuses_a_request_added_after_the_listing() -> None:
+    fake = ledger()
+    fake.rows["e"] = row("e", "egress/host/unexpected.example")
+    with pytest.raises(APPROVE.Refused, match="approved nothing"):
+        APPROVE.approve_release(fake, APP, REVISION, APPROVER, 2, DIGEST)
+    assert fake.approved() == []
+
+
+def test_the_approving_run_with_nothing_pending_is_an_error() -> None:
+    with pytest.raises(APPROVE.Refused, match="nothing of the release is pending"):
+        APPROVE.approve_release(
+            Ledger({}), APP, REVISION, APPROVER, 0, APPROVE.digest([])
+        )
+
+
+def test_an_approval_that_fails_stops_the_run_and_the_earlier_ones_stand() -> None:
+    fake = ledger(fails={"b"})
+    with pytest.raises(RuntimeError):
+        APPROVE.approve_release(fake, APP, REVISION, APPROVER, 2, DIGEST)
+    assert fake.approved() == ["a", "b"]  # b was tried and refused
+    assert "a" not in fake.rows and "b" in fake.rows
+
+
+def test_an_approval_that_fails_first_leaves_the_later_ones_untried() -> None:
+    fake = ledger(fails={"a"})
+    with pytest.raises(RuntimeError):
+        APPROVE.approve_release(fake, APP, REVISION, APPROVER, 2, DIGEST)
+    assert fake.approved() == ["a"]
+    assert "b" in fake.rows
+
+
+def test_a_request_still_pending_after_the_loop_is_an_error_naming_its_key() -> None:
+    fake = ledger(stuck={"b"})
+    APPROVE.approve_release(fake, APP, REVISION, APPROVER, 2, DIGEST)
+    with pytest.raises(APPROVE.Refused, match="second approver.*model/alias/assistant"):
+        APPROVE.settled(fake, APP, REVISION)
+
+
+def test_nothing_is_unsettled_when_every_approval_took() -> None:
+    fake = ledger()
+    APPROVE.approve_release(fake, APP, REVISION, APPROVER, 2, DIGEST)
+    APPROVE.settled(fake, APP, REVISION)
+
+
+def test_approving_needs_both_the_count_and_the_digest() -> None:
+    assert APPROVE.expectation({}) is None
+    assert APPROVE.expectation({"EXPECT_COUNT": "2", "EXPECT_DIGEST": "x"}) == (2, "x")
+    for partial in (
+        {"EXPECT_COUNT": "2"},
+        {"EXPECT_DIGEST": "x"},
+        {"EXPECT_COUNT": "n", "EXPECT_DIGEST": "x"},
+    ):
+        with pytest.raises(APPROVE.Refused):
+            APPROVE.expectation(partial)
+
+
+def test_the_settings_file_cannot_set_the_approver() -> None:
+    with pytest.raises(SystemExit):
+        step.refuse_unusable(
+            {**SETTINGS, "env": {"APPROVER": "user:x@example.invalid"}}
+        )
+    with pytest.raises(SystemExit):
+        step.refuse_unusable({**SETTINGS, "approver": "user:x@example.invalid"})
+
+
+def test_the_child_gets_the_job_identity_as_approver() -> None:
+    found = step.child_environment(SETTINGS, "dsn", {}, "me@example.invalid")
+    assert found["APPROVER"] == "user:me@example.invalid"

@@ -33,23 +33,30 @@ people's sessions. The lock files at that commit have the digests of the proof r
 the rehearsals created was deleted. A step marked **(waits)** cannot be done yet.
 
 A second run on 2026-12-25, from the branch that adds step 7's script, used the same batten (`ffbec22c`) for a
-per-person installation of Quoin's own release, with steps 1 to 8 as written and **step 7 done the committed way**,
-by `deploy/job/approve_release.py` through the step script. It took 24 minutes from the first resource to the start of the
-deletion (the restart included), and the deletion a few minutes more. It ran: the role query, `stores-migrate`, `tables-migrate --install` and
-`--grant-batch`, each as a job (the first attempt of the step 7 job failed and the second ran on x86_64, as
-described below); the first start stopped on `permission_pending`; the step 7 job approved 21
-requests, all of the release, and left none pending or untouched; the App then reached `RUNNING`, `/api/readiness`
-answered with `host` running, `audit` ready and `agent_store` open; the first page loaded; `load_fabricated_records`
-read 11 records and 3 documents indexed. The smoke test, with one person's token, gave 9 passed, 0 failed, 2 not
-run (the two that need a second person); the passed ones include the agent turn, in which the model called a tool
-and answered a question of engagement-qa on the App. The App was then restarted (`apps stop`, `apps start`) and the
-smoke test run again, with the same counts. The audit query of step 8.4, run as a job (`deploy/job/audit.py`),
-counted 216 rows before the restart and 406 after it, with the first row's time unchanged, so the rows from before
-the restart were still there. The deployed `app.yaml` has no `BATTEN_LAKEBASE_CA_FILE` or `SSL_CERT_FILE`, and the
-log of the restarted App has no certificate, TLS or `database_unavailable` line. Not shown: a second person (the
-refused document and the other person's sessions are still `not run`), and the shared person role (Quoin's release
-cannot use it, see below). The installation and everything it created were deleted, the Lakebase project included,
-and a listing found nothing left.
+per-person installation of Quoin's own release, with steps 1 to 8 as written and **step 7 done the committed way,
+in two runs**, by `deploy/job/approve_release.py` through the step script. (An earlier run of the same day used
+the first form of that script, which approved every pending request of the release in one run and took its
+approver from the settings file; this record replaces that run's, and describes the code as it is.) The run took 30
+minutes from the first resource to the start of the deletion, the restart included, which took about ten of them
+this time. It ran: the role query, `stores-migrate`, `tables-migrate --install` and `--grant-batch`, each as a job
+(where a job's first attempt failed, the platform repeated it on x86_64, as described below); the first start stopped
+on `permission_pending`. Step 7: the list run approved nothing and printed 21 pending requests of the release and
+the digest of their keys, which matched the table and which `LC_ALL=C sort | shasum -a 256` of the printed keys
+reproduced by hand; a run with a wrong digest approved nothing and failed; the approving run, with the right count
+and digest, approved the 21 and left none pending, the approver being the job identity. The App then reached
+`RUNNING`, `/api/readiness` answered with `host` running, `audit` ready and `agent_store` open; the first page
+loaded; `load_fabricated_records` read 11 records and 3 documents indexed. The smoke test, with one person's token,
+gave 9 passed, 0 failed, 2 not run (the two that need a second person); the passed ones include the agent turn, in
+which the model called a tool and answered a question of engagement-qa on the App. The App was then restarted
+(`apps stop`, `apps start`) and the smoke test run again, with the same counts. The audit step of 8.4
+(`deploy/job/audit.py`) counted 216 rows before the restart and 406 after it, with the first row's time unchanged,
+so the rows from before the restart were still there. The deployed `app.yaml` has no `BATTEN_LAKEBASE_CA_FILE` or
+`SSL_CERT_FILE`; that "no certificate setting" rests on the deployed file, because the platform does not show a
+running App's environment. The log of the restarted App (34 lines) has no certificate, TLS or `database_unavailable`
+line. Not shown: a second person (the refused document and the other person's sessions are still `not run`), that
+the person who runs step 7 is not an author of the release (nothing checks it), and the shared person role
+(Quoin's release cannot use it, see below). The installation and everything it created were deleted, the Lakebase
+project included, and a listing found nothing left.
 
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
@@ -388,11 +395,25 @@ refuses to run while one is pending.
 
 **This is a stopgap.** Batten (at `ffbec22c`) has `permissions approve <request>` for one request and no command for
 all the pending requests of one release; the coordinator asks batten for it. Until it exists, run
-`deploy/job/approve_release.py` through the step script (`script` key). It reads the release's id and digest from
-`deployment/environment.umf.json`, approves only the pending requests with that `application` and `revision`, prints
-each request it approves, leaves every other pending request untouched and lists those at the end, and stops with an
-error if a request of the release is still pending afterwards. Settings of the job (the volume must hold
-`deployment/` and `approve_release.py`):
+`deploy/job/approve_release.py` through the step script (`script` key), **in two runs**, so that a person compares
+what is pending with the table below before anything is approved. The script reads the release's id and digest from
+`deployment/environment.umf.json` (it refuses an empty one) and only ever looks at the pending requests with that
+`application` and `revision`.
+
+1. **List.** The settings below, without `EXPECT_COUNT` and `EXPECT_DIGEST`. The run approves nothing. It prints
+   `pending <key>` for every pending request of the release, in sorted order; `left pending (not this release): <application> <key>`
+   for those of other releases, which no run touches; and a last line with the count and the digest, for example
+   `21 pending request(s) of quoin.engagements; digest <64 hex>`. The digest is the SHA-256 of the sorted keys, each
+   followed by a newline: with the keys one to a line in a file, `LC_ALL=C sort keys.txt | shasum -a 256` gives it.
+   If nothing of the release is pending, it says so and why: the App has not submitted its requests (start it once,
+   step 6), the release file is not the deployed one, or everything is approved already.
+2. **Compare** the printed keys with the table. Approve only what the table lists, and report anything else.
+3. **Approve.** Add `EXPECT_COUNT` and `EXPECT_DIGEST` from the list run to `env` and run the job again. It approves
+   only if the requests it finds now have that count and digest; if not, it approves nothing, says what differs and
+   fails. It prints `approved <key>` for each one, then `approved N request(s) of <application>`, and fails if
+   nothing of the release is pending, if an approval is refused (the ones before it stand, the ones after it are not
+   tried) or if a request of the release is still pending afterwards, which is usually one that needs a second approver:
+   the message names its key. There is no way to approve without both values.
 
 ```json
 {
@@ -403,14 +424,15 @@ error if a request of the release is still pending afterwards. Settings of the j
   "script": "approve_release.py",
   "credential": "BATTEN_DATABASE_URL",
   "ledger": true,
-  "env": {"APPROVER": "user:<approver's email>"}
+  "env": {"EXPECT_COUNT": "<count of the list run>", "EXPECT_DIGEST": "<digest of the list run>"}
 }
 ```
 
-The approver is whoever runs the job. To approve one request by hand, with the same job form and `args`:
-`permissions list --status pending`, then `permissions approve <request id> --as user:<approver's email>`.
-
-Approve only what this table lists, and report anything else:
+The volume must hold `deployment/` and `approve_release.py`. **The approver is the identity that runs the job:** the
+step script gives the script `APPROVER=user:<the job identity's user name>`, and a settings file cannot set it
+(`env` may not name `APPROVER`). The person who runs step 7 must not be an author of the release; nothing checks that
+yet. To approve one request by hand, with the same job form and `args`: `permissions list --status pending`, then
+`permissions approve --as user:<the person's address> -- <request id>`.
 
 | Request | Why | For |
 |---|---|---|
@@ -714,7 +736,7 @@ script runs a short `psycopg` query in the venv in place of the batten command (
 
 `deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. A key not named here
 stops the script before anything runs, with the key's name in the message: nothing is ignored. So does an `env`
-that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself.
+that sets `PATH`, `HOME`, `APPROVER` or the variable named by `credential`, which the script sets itself. The job identity's user name goes to the child as `APPROVER=user:<name>`.
 
 **A settings file never holds a secret.** It sits on the volume and `env` is copied to the child as written. The
 credential, the ledger key, the host login's connection string, the new password and the job's token are made
@@ -729,7 +751,7 @@ or read by the script at run time, from the keys below, and are never put in the
 | `database` | no | Default `databricks_postgres`: the platform's default database; set it if the project's differs |
 | `args` | one of the two | The arguments of `python -P -m batten.hosting.databricks`, e.g. `["stores-migrate", "release.bab", "deployment", "--login", "<login>"]` |
 | `script` | one of the two | A Python file of the volume, run in the venv instead (`login.py`, `roles.py`) |
-| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5 |
+| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME`, `APPROVER` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5 |
 | `credential` | no | The variable that gets the database connection string. Default `BATTEN_PROVISION_DATABASE_URL`; `BATTEN_DATABASE_URL` for step 7 |
 | `scope` | with `ledger`, `host_dsn` or `host_login` | The secret scope of the deployment |
 | `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7) |
@@ -748,7 +770,7 @@ or read by the script at run time, from the keys below, and are never put in the
 }
 ```
 
-**Step 7** (`credential`, `ledger`, `script`: `approve_release.py`) is described in step 7 above.
+**Step 7** (`credential`, `ledger`, `script`: `approve_release.py`, run twice) is described in step 7 above.
 
 ## Settings
 
