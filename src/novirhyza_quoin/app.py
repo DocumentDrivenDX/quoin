@@ -47,14 +47,13 @@ AGENTS: dict[str, object] = {"agents": [ENGAGEMENT_QA, RESEARCH, TOPIC_WATCH]}
 class QuoinOperations:
     """`batten.contracts.Execution`: each operation goes to the part that owns it."""
 
-    def __init__(self, tables: TablePort, *, provider: bool = True) -> None:
-        """`provider` is whether a research provider is bound; without one no brief starts."""
+    def __init__(self, tables: TablePort) -> None:
         self._tables, self.records = tables, Records(tables)
         self._owners = {
             operation.id: part
             for part, declared in (
                 (EngagementOperations(self.records), operations.OPERATIONS),
-                (ResearchOperations(self.records, provider), research.OPERATIONS),
+                (ResearchOperations(self.records), research.OPERATIONS),
                 (WatchOperations(self.records), watch.OPERATIONS),
             )
             for operation in declared

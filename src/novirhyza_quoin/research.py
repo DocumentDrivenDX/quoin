@@ -90,15 +90,10 @@ async def _confirmed(
 class ResearchOperations:
     """`batten.contracts.Execution.invoke` for the operations above, after their hooks."""
 
-    def __init__(self, records: Records, provider: bool = True) -> None:
-        self._records, self._provider = records, provider
+    def __init__(self, records: Records) -> None:
+        self._records = records
 
     async def invoke(self, call: OperationCall) -> OperationOutcome:
-        if call.operation == "propose_subject" and not self._provider:
-            # The first step of a brief: refuse before anything is recorded.
-            return OperationOutcome(
-                "unavailable", call.key or "", {}, public_web.NO_PROVIDER
-            )
         answers: dict[str, Callable[[OperationCall], Awaitable[dict[str, object]]]] = {
             "propose_subject": self._propose,
             "read_subject": self._read_subject,

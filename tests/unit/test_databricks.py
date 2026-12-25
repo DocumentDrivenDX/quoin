@@ -5,19 +5,22 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import httpx2 as httpx
 import pytest
-from batten.contracts import Actor, OperationCall, OperationOutcome
+from batten.capabilities import HostCapabilities
+from batten.contracts import Actor, ExecutionScope, OperationOutcome
+from batten.hosting.databricks.embedded import DatabricksBindings
+from batten.network.egress import EgressError
 from batten.tether import AgentRequest
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from novirhyza_quoin import databricks, limits, public_web, release, research
-from novirhyza_quoin.app import QuoinOperations
 from novirhyza_quoin.recorded import RecordedWeb
 from novirhyza_quoin.research_agent import AGENT_ID as RESEARCH
 
@@ -171,9 +174,37 @@ async def test_a_request_that_cannot_be_read_is_not_allowed() -> None:
 
 
 def _released(tmp_path: Path, *chosen: str) -> tuple[frozenset[str], dict[str, Any]]:
-    release.write(tmp_path, list(chosen))
+    release.write(
+        tmp_path, list(chosen), loads=True
+    )  # a test release, with no provider
     declared = json.loads((tmp_path / "capabilities.json").read_text())
     return databricks.declared(tmp_path / "quoin.bab"), declared
+
+
+def _composed(bound: DatabricksBindings, declared: dict[str, Any]) -> HostCapabilities:
+    """Batten's own admission of the release's capability settings against these bindings."""
+    settings = {
+        name: declared[name]
+        for name in ("connections", "model", "agents")
+        if name in declared
+    }
+    return HostCapabilities(
+        _Open(),
+        _Open(),
+        settings,
+        egress=bound.egress,
+        model=bound.model,
+    )
+
+
+class _Open:
+    def scope_active(self, scope: ExecutionScope) -> bool:
+        return True
+
+    async def capture(
+        self, actor: Actor, operation: str, invocation: str, status: str, mutation: bool
+    ) -> None:
+        return None
 
 
 def test_engagement_qa_is_bound_as_it_was(tmp_path: Path) -> None:
@@ -186,6 +217,8 @@ def test_engagement_qa_is_bound_as_it_was(tmp_path: Path) -> None:
     assert bound.egress is None
     assert bound.agents is not None
     assert bound.agents.binding.client_limits.max_lookup_entries == 1_000
+    assert "connections" not in declared
+    _composed(bound, declared)  # batten admits it with no egress
 
 
 def test_company_research_is_bound_next_to_engagement_qa(tmp_path: Path) -> None:
@@ -208,47 +241,40 @@ def test_company_research_is_bound_next_to_engagement_qa(tmp_path: Path) -> None
         for state in agent["states"]
         for fact in state.get("when", [])
     }
+    _composed(bound, declared)  # batten admits the declared connection
+
+
+def test_a_release_with_research_and_no_provider_is_refused_at_once(
+    tmp_path: Path,
+) -> None:
+    operations, declared = _released(tmp_path, "engagement-qa", "company-research")
+    with pytest.raises(ValueError, match="needs a research provider"):
+        databricks.bindings(
+            "workspace.example.org", "chat", 100_000, operations=operations
+        )
+    # What batten itself would do with the connection declared and nothing bound.
+    qa = databricks.bindings(
+        "workspace.example.org",
+        "chat",
+        100_000,
+        operations=operations,
+        web=RecordedWeb(),
+    )
+    with pytest.raises(EgressError, match="capability_unavailable"):
+        _composed(replace(qa, egress=None), declared)
 
 
 def test_the_turn_entry_limit_reaches_the_agent_store(tmp_path: Path) -> None:
     operations, _ = _released(tmp_path, "engagement-qa", "company-research")
     bound = databricks.bindings(
-        "workspace.example.org", "chat", 100_000, operations=operations
+        "workspace.example.org",
+        "chat",
+        100_000,
+        operations=operations,
+        web=RecordedWeb(),
     )
     assert bound.agents is not None
     limit = bound.agents.binding.client_limits
     assert limit.max_lookup_entries == limits.RESEARCH_TURN_ENTRIES
     # It is an explicit setting, so batten's store reads as many entries as it names.
     assert "max_lookup_entries" in limit.model_fields_set
-
-
-async def test_a_brief_is_refused_plainly_with_no_provider(tmp_path: Path) -> None:
-    operations, _ = _released(tmp_path, "engagement-qa", "company-research")
-    bound = databricks.bindings(
-        "workspace.example.org", "chat", 100_000, operations=operations
-    )  # starts: nothing is bound for the provider, and nothing refuses
-    assert bound.execution is not None and bound.egress is None
-    execution = bound.execution(cast("Any", _NoTables()), {})
-    call = OperationCall(
-        "propose_subject",
-        {"name": "Example Industries", "website": "example-industries.example"},
-        Actor("user:robin@example.org"),
-        "key-1",
-    )
-    outcome = await execution.invoke(call)
-    assert (outcome.status, outcome.code) == ("unavailable", "no_provider_configured")
-    assert outcome.result == {}
-
-
-class _NoTables:
-    """Refusing comes first, so the tables are never touched."""
-
-    def __getattr__(self, name: str) -> object:
-        raise AssertionError(name)
-
-
-async def test_a_brief_is_not_refused_with_a_provider() -> None:
-    execution = QuoinOperations(cast("Any", _NoTables()), provider=True)
-    call = OperationCall("propose_subject", {}, Actor("user:robin@example.org"), "k")
-    outcome = await execution.invoke(call)  # it went on, and found the inputs wanting
-    assert outcome.code != public_web.NO_PROVIDER
