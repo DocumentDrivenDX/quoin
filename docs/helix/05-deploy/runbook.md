@@ -32,6 +32,19 @@ people's sessions. The lock files at that commit have the digests of the proof r
 (`databricks-apps.json` `sha256:47d1b991b40b81e46969b4e91cfdffe81d5601f2879ca07cdbc4a1771f3db31f`). Everything
 the rehearsals created was deleted. A step marked **(waits)** cannot be done yet.
 
+A further run on 2026-12-25 used batten `main` at ffbec22c (pull request 318, which has 296 in it; its six lock
+files are byte-identical to those of e41cd13d) for a per-person installation of Quoin's own release, with steps
+1 to 5 and 7 as written and the step script of `deploy/job/`, and **without any certificate setting** in the App:
+the in-workspace steps passed (the role query, `stores-migrate`, `tables-migrate --install` and `--grant-batch`,
+and the approval of 21 permission requests by a script of the same job form); the App reached `RUNNING` and
+`/api/readiness` answered `ready` with `host` running, `audit` ready and `agent_store` open; the first page
+loaded; `load_fabricated_records` (11 records, 3 documents indexed) and `list_engagements` read rows; the deployed
+`app.yaml` has no `BATTEN_LAKEBASE_CA_FILE` or `SSL_CERT_FILE`, and the App's log (386 lines) has no certificate,
+TLS or `database_unavailable` line. The platform does not show an App's running environment, so the first of
+these rests on the deployed file. Not run: an engagement-qa question, the smoke test, a second person, and the
+shared person role (Quoin's release cannot use it, see below). The installation and everything it created were
+deleted.
+
 > **How the App installs (batten ADR-024).** Batten's Databricks host refuses to start unless every
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
 > Quoin ships one `requirements.txt` that the preparation script writes: binary-only, hash-pinned, with
@@ -75,8 +88,8 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
-export BATTEN_COMMIT=e41cd13d330d958f952de9cc3358b8c9af1afb59
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten pull request 296 as merged; no other commit has been run
+export BATTEN_COMMIT=ffbec22c3a0b92b7226f490041916022037696d1
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten pull request 318 as merged (it contains 296); no other commit has been run
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -342,9 +355,9 @@ install does this step for you.
 ### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. The batten wheels of step 2 must come from batten at `e41cd13d330d958f952de9cc3358b8c9af1afb59` (`$BATTEN_COMMIT`):
-before that, the App's lock did not hold `umf-codegen`, and the App stopped at start with `ModuleNotFoundError: No
-module named 'umf_codegen'`.
+and the batch role is granted. The batten wheels of step 2 must come from batten at `ffbec22c3a0b92b7226f490041916022037696d1` (`$BATTEN_COMMIT`):
+before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
+`ModuleNotFoundError: No module named 'umf_codegen'`; before 318 an App needed `BATTEN_LAKEBASE_CA_FILE` to reach Lakebase.
 
 Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
 
@@ -729,7 +742,6 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens everyone together may use in a day, input and output. Batten keeps the count in the database and refuses more. Each call first reserves its input and 16,384 tokens of output, so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_LAKEBASE_CA_FILE` | `/etc/ssl/certs/ca-certificates.crt`. **Temporary:** remove it (and its line in `deploy/app.yaml`) once the batten commit you deploy from contains batten pull request 318, which makes batten verify the database's certificate against the bundle it ships. With psycopg 3.3.10 (batten pull request 299) an App without it stopped at start with `database_unavailable (no SQLSTATE)` at its first store connection; with it the same deployment started. Only the per-person binding reads it: the shared person role's connection string carries its own certificate setting |
 | `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
