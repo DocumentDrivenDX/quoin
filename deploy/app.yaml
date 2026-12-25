@@ -14,6 +14,3 @@ env:
   - {name: BATTEN_AUDIT_DIRECTORY, value: /tmp/batten-audit}
   - {name: BATTEN_LEDGER_KEY, valueFrom: ledger-key}
   - {name: BATTEN_HOST_MATERIAL, valueFrom: host-material}
-  # Temporary: remove once the batten commit deployed contains batten pull request 318 (it verifies the database's
-  # certificate against the bundle batten ships). See runbook, Settings.
-  - {name: BATTEN_LAKEBASE_CA_FILE, value: /etc/ssl/certs/ca-certificates.crt}
