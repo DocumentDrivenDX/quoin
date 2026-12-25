@@ -380,13 +380,29 @@ refuses to run while one is pending.
 
 ### 7. Approve the permissions
 
-The approver runs these inside the workspace. `permissions` never runs the start check (it reads and writes the ledger only), so it needs no particular environment; the operator venv of the job is fine, with `BATTEN_LEDGER_KEY` and with `BATTEN_DATABASE_URL`, a
-connection string of their own database role that checks the server's certificate:
+**This is a stopgap.** Batten (at `ffbec22c`) has `permissions approve <request>` for one request and no command for
+all the pending requests of one release; the coordinator asks batten for it. Until it exists, run
+`deploy/job/approve_release.py` through the step script (`script` key). It reads the release's id and digest from
+`deployment/environment.umf.json`, approves only the pending requests with that `application` and `revision`, prints
+each request it approves, leaves every other pending request untouched and lists those at the end, and stops with an
+error if a request of the release is still pending afterwards. Settings of the job (the volume must hold
+`deployment/` and `approve_release.py`):
 
-```sh
-python -P -m batten.hosting.databricks permissions list --status pending
-python -P -m batten.hosting.databricks permissions approve <request id> --as user:<approver's email>
+```json
+{
+  "volume": "/Volumes/<catalog>/<schema>/<volume>",
+  "endpoint": "projects/<name>/branches/production/endpoints/primary",
+  "host": "<endpoint host>",
+  "scope": "<name>",
+  "script": "approve_release.py",
+  "credential": "BATTEN_DATABASE_URL",
+  "ledger": true,
+  "env": {"APPROVER": "user:<approver's email>"}
+}
 ```
+
+The approver is whoever runs the job. To approve one request by hand, with the same job form and `args`:
+`permissions list --status pending`, then `permissions approve <request id> --as user:<approver's email>`.
 
 Approve only what this table lists, and report anything else:
 
@@ -723,8 +739,7 @@ or read by the script at run time, from the keys below, and are never put in the
 }
 ```
 
-**Step 7** is supported (`credential`, `ledger`) and its environment is unit-tested, but it has **not been run
-through the step script on a workspace**.
+**Step 7** (`credential`, `ledger`, `script`: `approve_release.py`) is described in step 7 above.
 
 ## Settings
 

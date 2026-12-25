@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -94,3 +95,56 @@ def test_env_may_not_replace_the_credential_variable() -> None:
     named = {**SETTINGS, "credential": "BATTEN_DATABASE_URL"}
     with pytest.raises(SystemExit):
         step.refuse_unusable({**named, "env": {"BATTEN_DATABASE_URL": "x"}})
+
+
+def test_step_7_approves_only_the_requests_of_the_release(tmp_path, capsys) -> None:
+    source = SOURCE.parent / "approve_release.py"
+    spec = importlib.util.spec_from_file_location("approve_release", source)
+    approve = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(approve)
+    document = {
+        "extensions": {
+            "batten.environment": {
+                "release": {"id": "quoin.engagements", "sha256": "r1"}
+            }
+        }
+    }
+    path = tmp_path / "environment.umf.json"
+    path.write_text(json.dumps(document))
+    assert approve.release(path) == ("quoin.engagements", "r1")
+
+    def row(request: str, key: str, application: str, revision: str) -> str:
+        fields = {
+            "request": request,
+            "key": key,
+            "application": application,
+            "revision": revision,
+        }
+        return json.dumps(fields)
+
+    state = {
+        "a": row("a", "agent/session/x", "quoin.engagements", "r1"),
+        "b": row("b", "model/alias/assistant", "quoin.engagements", "r1"),
+        "c": row("c", "agent/session/x", "quoin.engagements", "old"),
+        "d": row("d", "agent/session/y", "other.app", "r1"),
+    }
+    calls: list[list[str]] = []
+
+    def fake(arguments: list[str]) -> str:
+        calls.append(arguments)
+        if arguments[0] == "approve":
+            state.pop(arguments[1])
+            return json.dumps({"request": arguments[1], "status": "approved"})
+        return "\n".join(state.values())
+
+    approved, left = approve.approve_release(
+        fake, "quoin.engagements", "r1", "user:a@example.invalid"
+    )
+    assert approved == ["agent/session/x", "model/alias/assistant"]
+    assert left == ["quoin.engagements agent/session/x", "other.app agent/session/y"]
+    assert [c[1] for c in calls if c[0] == "approve"] == ["a", "b"]
+    assert all(
+        c[2:4] == ["--as", "user:a@example.invalid"] for c in calls if c[0] == "approve"
+    )
+    assert set(state) == {"c", "d"}
+    assert "approved agent/session/x" in capsys.readouterr().out
