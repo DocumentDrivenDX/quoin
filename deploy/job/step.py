@@ -1,6 +1,7 @@
 """One database step of the runbook, run as a one-time serverless job.
 
-The settings file is documented in the runbook, "Running a database step inside the workspace"."""
+The settings file is documented in the runbook, "Running a database step inside the workspace".
+The child always gets `APPROVER=user:<the job identity's user name>`; a settings file cannot set it."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import subprocess
 import sys
 import urllib.parse
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 PYTHON = "/tmp/v/bin/python"
 WORK = Path("/tmp/w")
@@ -39,7 +40,7 @@ KEYS = frozenset(
         "host_login",
     }
 )
-RESERVED = ("PATH", "HOME")
+RESERVED = ("PATH", "HOME", "APPROVER")
 WRONG_ARCHITECTURE = (
     "wrong architecture: this attempt runs on {}; the lock is for x86_64, and the platform "
     "repeats the attempt. Nothing was installed or run."
@@ -48,7 +49,7 @@ WRONG_ARCHITECTURE = (
 
 def refuse_unusable(settings: dict[str, Any]) -> None:
     """Stops on a settings file that holds a key this script does not read, or an `env` that would replace
-    the child's own PATH, HOME or credential variable, and one that does not give exactly one of `args` and
+    the child's own PATH, HOME, APPROVER or credential variable, and one that does not give exactly one of `args` and
     `script`. Nothing is ignored."""
     unknown = sorted(set(settings) - KEYS)
     if unknown:
@@ -75,16 +76,21 @@ def connection(settings: dict[str, Any], user: str, token: str) -> str:
 
 
 def child_environment(
-    settings: dict[str, Any], dsn: str, extra: dict[str, str]
+    settings: dict[str, Any],
+    dsn: str,
+    extra: dict[str, str],
+    user: str | None = None,
 ) -> dict[str, str]:
     """The child's whole environment: nothing of the job's own, so that its PYTHONPATH cannot reach the
-    start check. `extra` holds the secrets read for this step."""
+    start check. `extra` holds the secrets read for this step. `user` is the job identity's user name; it
+    becomes `APPROVER`, which no settings file can set."""
     return {
         "PATH": "/usr/bin:/bin",
         "HOME": "/tmp",
         settings.get("credential", CREDENTIAL): dsn,
         **settings.get("env", {}),
         **extra,
+        **({"APPROVER": f"user:{user}"} if user else {}),
     }
 
 
@@ -161,16 +167,22 @@ def main() -> None:
     client = WorkspaceClient()
     if not Path(PYTHON).exists():
         build_venv(WORK)
-    token = client.api_client.do(
-        "POST", "/api/2.0/postgres/credentials", body={"endpoint": settings["endpoint"]}
-    )["token"]
+    credentials = cast(
+        "dict[str, Any]",
+        client.api_client.do(
+            "POST",
+            "/api/2.0/postgres/credentials",
+            body={"endpoint": settings["endpoint"]},
+        ),
+    )
+    token = credentials["token"]
     hidden = [token]
     extra = secrets_for(client, settings)
     password = extra.get("NEW_PASSWORD")
     hidden += [value for key, value in extra.items() if key != "HOST_LOGIN"]
     user = client.current_user.me().user_name
     environment = child_environment(
-        settings, connection(settings, user or "", token), extra
+        settings, connection(settings, user or "", token), extra, user
     )
     if "args" in settings:
         command = [PYTHON, "-P", "-m", "batten.hosting.databricks", *settings["args"]]
