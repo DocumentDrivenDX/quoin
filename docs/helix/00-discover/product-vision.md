@@ -105,7 +105,7 @@ These strategic goals guide learning and priorities; they imply no delivery gate
 
 | Metric | Target |
 |--------|--------|
-| Audit completeness | Hypothesis: 100% of sessions pass the completeness check over the joined trace. |
+| Audit completeness | Hypothesis: 100% of sessions pass the completeness check over the audit record. |
 | Praxis parity | Every praxis capability carried, retired into batten or Tether, or dropped with a reason (parity matrix SD-001). |
 | Quoin-owned mechanism | Count of host mechanisms Quoin implements that batten or Tether provide; trend to zero. |
 | Workflow lead time | Observe time from a workflow declaration to its eval suite passing in CI. |

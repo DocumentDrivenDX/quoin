@@ -215,7 +215,8 @@ a release gate, not a merge gate.
 
 ## Diagnostic Test Strategy
 
-Audit is OTel (ADR-010; batten feature request BFR-04). Locally, tests read spans from an
-in-memory exporter. Each test asserts attributes, one record per call, a carried
-`traceparent`, and no document text before the sink. Real OTLP receiver proof, and the join
-with AI Gateway inference tables, are Stage 3 tests on Databricks.
+The audit record is the batten host's table (ADR-010); the OTel trace is a copy (batten
+feature request BFR-04). Locally, tests read spans from an in-memory exporter. Each test
+asserts attributes, one record per call, a carried `traceparent`, and no document text
+before the sink. A read of the AI Gateway inference tables, joined by session id if the
+gateway keeps the request tags (ADR-010, open question), is a Stage 3 test on Databricks.
