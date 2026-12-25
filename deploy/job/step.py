@@ -49,7 +49,8 @@ WRONG_ARCHITECTURE = (
 
 def refuse_unusable(settings: dict[str, Any]) -> None:
     """Stops on a settings file that holds a key this script does not read, or an `env` that would replace
-    the child's own PATH, HOME, APPROVER or credential variable. Nothing is ignored."""
+    the child's own PATH, HOME, APPROVER or credential variable, and one that does not give exactly one of `args` and
+    `script`. Nothing is ignored."""
     unknown = sorted(set(settings) - KEYS)
     if unknown:
         sys.exit("settings: unknown key " + ", ".join(repr(key) for key in unknown))
@@ -59,6 +60,8 @@ def refuse_unusable(settings: dict[str, Any]) -> None:
         sys.exit(
             "settings: env may not set " + ", ".join(clash) + "; the script sets them"
         )
+    if ("args" in settings) == ("script" in settings):
+        sys.exit("settings: give exactly one of args and script")
 
 
 def connection(settings: dict[str, Any], user: str, token: str) -> str:

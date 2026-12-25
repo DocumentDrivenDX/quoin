@@ -336,9 +336,8 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    in hooks, because only a hook gets the egress, model, jobs and notification clients. The
    coordinator reports that `batten-databricks job` takes no operator bindings and therefore
    refuses a release that declares hooks. Closed: batten PR 126 lets the application start its jobs
-   from an entry point with its own bindings. Quoin's entry point for them is not written: it needs
-   the research provider (D3) and the mail channel (D4). Scheduled watches run on the local host
-   only. Quoin has not tried either command.
+   from an entry point with its own bindings. Quoin's entry point for them, `jobs.py`, is written and tested on the local host; it
+   still needs the research provider (D3) and the mail channel (D4) to run on a workspace. Quoin has not tried either command.
 13. **An application's own operations on Databricks.** Closed. Both Databricks hosts took their operations
    from the release alone, so none of Quoin's 33 operations could be deployed: preparing Quoin's
    model refused a hook, a grant or a job that names an operation of Quoin. With batten PR 130 (SD-012)
@@ -346,13 +345,13 @@ Topic watch (FEAT-014), on the same host and the same fabricated public web.
    the local host. PR 131 lets `authorize` and `attributes` read as the
    session's person. PR 133 runs jobs on such a release, and its preparation script accepts
    Quoin's documents for all three workflows.
-   `databricks.py` is the App's entry point for engagement-qa.
+   `databricks.py` is the App's entry point for engagement-qa and company-research.
 14. **The size of a turn on Databricks.** Tether reads a turn's entries at once. The local host
    allows 5,000, because a company research turn of fifteen steps made about 1,000. Batten's
    Databricks host opens the agent store itself. It allowed 1,000 when `limits.py` was written, so that
    is what Quoin asks for. That is enough
    for engagement-qa, which takes at most eight steps. Company research needs more. Since batten PR 142
-   the host allows 2,000 and the operator can set it; Quoin does not ask for that yet.
+   the host allows 2,000 and the operator can set it; `databricks.py` asks for 2,000 for a release with company-research (`limits.RESEARCH_TURN_ENTRIES`).
 
 **Found while building.** A table command that changes no row is committed and reported as applied;
 `records.py` reads the receipt's count and refuses it as `not_found`.

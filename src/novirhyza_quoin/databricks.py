@@ -4,8 +4,10 @@ The directory holds `quoin.bab`, `page/` and `deployment/` (docs/helix/05-deploy
 Batten's embedded host does the sign-in checks, permissions, audit, database and agents; this
 gives it Quoin's code and serves the page.
 
-It binds what engagement-qa needs. The other workflows need a research provider, a mail channel
-and the jobs' entry point, and batten refuses to start a release that declares what is not bound.
+It binds what the release declares, for engagement-qa and for company-research, in one path.
+Batten refuses to start a release that declares what is not bound, so a release with company
+research needs a research provider's transport, and this refuses it at once, in words, when none
+is given. The topic watch needs a mail channel and the jobs' entry point, which are not bound here.
 """
 
 from __future__ import annotations
@@ -15,18 +17,20 @@ import os
 import zipfile
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
-from batten.capabilities import ModelBindingConfig
-from batten.contracts import OperationOutcome
+from batten.capabilities import ModelBindingConfig, SecretsBinding
+from batten.contracts import Execution, OperationOutcome
 from batten.hosting.databricks.embedded import (
     AgentOperator,
     DatabricksBindings,
     EmbeddedHost,
     serving_alias,
 )
-from batten.model import Budget
+from batten.model import AliasBinding, Budget
+from batten.network.egress import Transport
 from batten.tables import TablePort
 from batten.tether import AgentCall, AgentRequest
 from starlette.applications import Starlette
@@ -35,11 +39,30 @@ from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import about, fabricated, search, sessions, workflows
-from .access import CHANGE, REFRESH, AccessHooks
-from .app import QuoinOperations
-from .limits import DEFAULT_TURN_ENTRIES, agent_binding, model_limits
+from . import (
+    about,
+    collect,
+    fabricated,
+    public_web,
+    research,
+    search,
+    sessions,
+    workflows,
+)
+from .access import CHANGE, REFRESH
+from .app import Hooks
+from .limits import (
+    DEFAULT_TURN_ENTRIES,
+    RESEARCH_TURN_ENTRIES,
+    agent_binding,
+    model_limits,
+)
 
+NO_PROVIDER = (
+    "this release declares the public-web connection (company-research or topic-watch), which"
+    " needs a research provider's host and transport, and none is configured: bind the"
+    " transport in main(), or build the release without those workflows"
+)
 ENDPOINT = "QUOIN_MODEL_ENDPOINT"
 TOKENS = "QUOIN_MODEL_TOKENS"  # a day, for everyone together; batten refuses more
 MODEL_SECONDS = 120.0  # one model call; a long answer is streamed within it
@@ -60,6 +83,22 @@ async def _ask(
     return await of.query(operation, inputs)
 
 
+@dataclass(frozen=True)
+class Scheduled:
+    """What a job adds to the bindings the App has: the jobs API, the secrets for the mail
+    channel, and whether a run may ask that its owner is still on the roster (decision D8)."""
+
+    api: object
+    secrets: SecretsBinding
+    owner_check: bool = False
+
+
+def _no_definitions(_name: str, _function: str) -> dict[str, object]:
+    """Batten wants a task binding to start jobs; only `job-definitions` makes the definitions,
+    from the operator's machine, naming the jobs' entry point (`jobs.py`)."""
+    raise ValueError("a job does not define jobs")
+
+
 def bindings(
     workspace: str,
     endpoint: str,
@@ -67,37 +106,69 @@ def bindings(
     *,
     operations: frozenset[str] = frozenset({*search.HOOKS, CHANGE.id, REFRESH.id}),
     transport: Any = None,
+    web: Transport | None = None,
+    scheduled: Scheduled | None = None,
 ) -> DatabricksBindings:
-    """Quoin's code and its model. `workspace` is the bare host name, `tokens` the model's
-    budget for a day, and `transport` replaces the network in a test. `operations`
-    are the release's: batten wants exactly the hooks that it declares."""
+    """Quoin's code and its model, for the App and for its jobs: one builder, so that they cannot
+    differ in what they bind. `workspace` is the bare host name, `tokens` the model's budget for
+    a day, and `transport` replaces the network in a test. `operations` are the release's: batten
+    wants exactly the hooks that it declares. `web` is the research provider's transport, which a
+    release that declares the public-web connection must have. `scheduled` is given by a job."""
+    parts = Hooks(scheduled.owner_check if scheduled else False)
     searches = operations >= set(search.HOOKS)
+    researching = {o.id for o in research.OPERATIONS} <= operations
+    # The hooks that call the public-web connection are the release's sign that it declares it.
+    web_declared = bool(operations & {*parts.web.hooks(), *parts.watch.hooks()})
+    if web_declared and web is None:
+        raise ValueError(NO_PROVIDER)
     loader = fabricated.Loader(indexes=searches)
-    access = AccessHooks()  # it knows no team: a host cannot list a group's members yet
     version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
-    hooks = {**search.HOOKS, **access.hooks(), **loader.hooks()}
+    hooks = {**parts.hooks(), **loader.hooks()}
 
-    def execution(tables: TablePort, people: Mapping[str, str]) -> QuoinOperations:
-        loader.people = access.people = people
-        return QuoinOperations(tables)
+    def execution(tables: TablePort, people: Mapping[str, str]) -> Execution:
+        loader.people = people
+        return parts.execution(tables, people)
 
-    assistant = serving_alias(
-        endpoint,
-        Budget(tokens),
-        model_limits(MODEL_SECONDS),
-        workspace=workspace,
-        identity="caller",  # the person's own token, never the App's
-        transport=transport,
-    )
-    return DatabricksBindings(
+    def alias(identity: Literal["application", "caller"]) -> AliasBinding:
+        return serving_alias(
+            endpoint,
+            Budget(tokens),
+            model_limits(MODEL_SECONDS),
+            workspace=workspace,
+            identity=identity,
+            transport=transport,
+        )
+
+    # A release with scheduled work declares the screening alias too, so batten wants it bound,
+    # here and in a job alike. The assistant is the person's: it runs on the person's own token,
+    # never the App's, and with nobody present (a job) batten refuses every call to it. Screening
+    # is the application's, and only scheduled code calls it.
+    aliases = {workflows.ALIAS: alias("caller")}
+    if {o.id for o in collect.OPERATIONS} <= operations:
+        aliases[workflows.SCREENING] = alias("application")
+    model = ModelBindingConfig(aliases)
+    shared = DatabricksBindings(
         execution=execution,
         hooks={name: hook for name, hook in hooks.items() if name in operations},
-        model=ModelBindingConfig({workflows.ALIAS: assistant}),
+        model=model,
+        egress=public_web.binding(web) if web_declared and web is not None else None,
+    )
+    if scheduled is not None:
+        return replace(
+            shared,
+            secrets=scheduled.secrets,
+            jobs_api=scheduled.api,
+            jobs_task=_no_definitions,
+        )
+    return replace(
+        shared,
         agents=AgentOperator(
             agent_binding(
                 endpoint,
                 model_seconds=MODEL_SECONDS,
-                turn_entries=DEFAULT_TURN_ENTRIES,
+                turn_entries=RESEARCH_TURN_ENTRIES
+                if researching
+                else DEFAULT_TURN_ENTRIES,
             ),
             about.FACTS,
             about.authorize(_ask),
@@ -165,6 +236,7 @@ def main() -> None:
             os.environ[ENDPOINT],
             int(os.environ[TOKENS]),
             operations=declared(source / "quoin.bab"),
+            web=None,  # the research provider's transport goes here once one is chosen (D3)
         ),
     )
     batten.serve(create_app(batten, source / "page"))

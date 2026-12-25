@@ -51,8 +51,8 @@ from .workflows import AGENT as ENGAGEMENT_QA
 from .workflows import MODEL_SETTINGS, SCREENING, WITHOUT_SEARCH
 
 MEMBER = (
-    "member"  # the role of every person; the row rules decide which records they see
-)
+    collect.MEMBER
+)  # the role of every person; the row rules decide which records they see
 # The role of the identity that scheduled runs have. The manifest marks their operations as jobs,
 # and batten still wants that identity to hold one of their roles.
 RUNNERS = "watch_runner"
@@ -80,7 +80,7 @@ class Workflow:
     administered: tuple[Operation, ...] = ()
 
 
-WEB = {"connections": public_web.SETTINGS}
+WEB = {"connections": ()}  # `write` declares them from `public_web.settings()`
 WORKFLOWS = {
     str(part.agent["id"]): part
     for part in (
@@ -100,6 +100,7 @@ WORKFLOWS = {
             {
                 **WEB,
                 "channels": alerts.SETTINGS,
+                "people": collect.PEOPLE,
                 "batch_tables": collect.BATCH_TABLES,
             },
             ("notify",),
@@ -249,7 +250,22 @@ def write(
     names = set(chosen)
     if not names or not names <= set(WORKFLOWS):
         raise ValueError(f"choose from {', '.join(WORKFLOWS)}")
-    parts = [part for name, part in WORKFLOWS.items() if name in names]
+    parts = [
+        replace(part, settings={**part.settings, "connections": public_web.settings()})
+        if "connections" in part.settings
+        else part
+        for name, part in WORKFLOWS.items()
+        if name in names
+    ]
+    if (
+        any("connections" in part.settings for part in parts)
+        and public_web.HOST == public_web.PLACEHOLDER_HOST
+        and not loads
+    ):
+        raise ValueError(
+            "no research provider is chosen, so company-research and topic-watch cannot be "
+            "released; --fabricated builds them for a test deployment"
+        )
     if not searches:
         parts = [without_search(part) for part in parts]
     documents: dict[str, object] = {

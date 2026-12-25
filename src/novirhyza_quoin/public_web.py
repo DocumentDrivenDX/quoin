@@ -22,10 +22,24 @@ from .brief import shortened
 from .records import Refused
 
 CONNECTION = "public-web"
-HOST = "public-web.example"
-SETTINGS: list[dict[str, object]] = [
-    {"id": CONNECTION, "host": HOST, "methods": ["GET"]}
-]
+PLACEHOLDER_HOST = "public-web.example"  # a name for tests; it is no provider's address
+HOST = PLACEHOLDER_HOST  # the provider's host: set it where the provider is bound
+TIMEOUT_MS = 10_000  # one call to the provider
+RESPONSE_BYTES = 1_048_576  # of one answer, which holds a page of MAX_PAGE characters
+
+
+def settings() -> list[dict[str, object]]:
+    """The connection a release declares, for the provider host as it is now."""
+    return [
+        {
+            "id": CONNECTION,
+            "host": HOST,
+            "methods": ["GET"],
+            "limits": {"timeout_ms": TIMEOUT_MS, "response_bytes": RESPONSE_BYTES},
+        }
+    ]
+
+
 MAX_RESULTS = 10
 MAX_ITEMS = 20  # of one source that are read at a time
 MAX_PAGE = 20_000  # characters of a page that are archived
@@ -33,7 +47,8 @@ SITE = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
 def binding(transport: Transport) -> EgressBinding:
-    return EgressBinding(transport, Caps(approved_hosts=frozenset({HOST})))
+    caps = Caps(TIMEOUT_MS, RESPONSE_BYTES, approved_hosts=frozenset({HOST}))
+    return EgressBinding(transport, caps)
 
 
 def site(value: object) -> str:
