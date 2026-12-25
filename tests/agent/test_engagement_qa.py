@@ -237,6 +237,32 @@ async def test_model_calls_name_the_engagement_and_workflow(quoin: Quoin) -> Non
         }, frame
 
 
+async def test_a_document_read_names_its_engagement(quoin: Quoin) -> None:
+    """The call names only the document; the frame of a read that succeeded names the engagement
+    its record belongs to."""
+    mark = len(frames(quoin))
+    ident = await session(quoin, "analyst", HARBOR)
+    await ask(
+        quoin, "analyst", ident, f"About {HARBOR}: what does the cost summary say?"
+    )
+    reads = [
+        f
+        for f in frames(quoin)[mark:]
+        if f["operation"] == "read_document" and f["status"] == "succeeded"
+    ]
+    assert len(reads) == 1
+    attributes = reads[0]["attributes"]
+    assert isinstance(attributes, dict)
+    assert attributes["document"] == "doc-harbor-costs"
+    assert attributes["engagement"] == HARBOR
+    # A refused read invokes nothing, so it leaves no frame of the operation: the refusal names it.
+    mark = len(frames(quoin))
+    ident = await session(quoin, "reviewer", HARBOR)
+    script = Script(("read_document", {"document_id": "doc-harbor-costs"}))
+    await ask(quoin, "reviewer", ident, "Read it", script)
+    assert not [f for f in frames(quoin)[mark:] if f["operation"] == "read_document"]
+
+
 async def test_no_document_text_is_recorded(quoin: Quoin) -> None:
     ident = await session(quoin, "analyst", HARBOR)
     await ask(
