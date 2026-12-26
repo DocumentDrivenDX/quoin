@@ -24,7 +24,7 @@ ddx:
 
 **Status**: Accepted as amended, by the owner, 2026-12-25. The amendment replaces the
 earlier decision (the joined OpenTelemetry trace is the record) with what the deployment runs. The
-table, its write path and the attributes are built in batten 0.1.0a5; the requirements marked
+table, its write path and the attributes are built in batten 0.1.0a6; the requirements marked
 "before real client records" are not.
 
 Depends on: batten CONTRACT-033 audit frames and batten's durable audit store (in the pinned release);
@@ -134,7 +134,7 @@ log.
 
 ## Sources
 
-- batten 0.1.0a5 as installed: `batten/postgres/audit.py` (table, insert, readiness probe),
+- batten 0.1.0a6 as installed: `batten/postgres/audit.py` (table, insert, readiness probe),
   `batten/postgres/_migrate.py` (append-only triggers, SELECT and INSERT grant),
   `batten/hosting/local/_observations.py` (`capture`), `batten/runtime/__init__.py` (start and end
   rows), `batten/tether/_audit.py` (agent entries written in the background),

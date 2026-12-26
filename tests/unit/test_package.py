@@ -14,13 +14,13 @@ def test_every_batten_package_is_pinned_to_one_published_release() -> None:
     pins = set(
         re.findall(r"novirhyza-batten[\w-]*(?:\[[^\]]*\])?==([\w.]+)", str(PROJECT))
     )
-    assert pins == {"0.1.0a5"}
+    assert pins == {"0.1.0a6"}
     locked = {
         package["name"]: package["version"]
         for package in tomllib.loads((ROOT / "uv.lock").read_text())["package"]
         if package["name"].startswith("novirhyza-batten")
     }
-    assert set(locked.values()) == {"0.1.0a5"}
+    assert set(locked.values()) == {"0.1.0a6"}
 
 
 def test_every_downloaded_file_is_locked_to_a_hash() -> None:

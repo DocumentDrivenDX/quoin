@@ -24,7 +24,7 @@ What a run is bound to, and where each comes from:
   `host-material`), because a serverless task cannot carry them as parameters.
 
 The settings that are not secrets are read from `quoin-settings.json` in the deployment folder,
-where an operator can read them back. Batten 0.1.0a5 takes job settings only for its own fixed
+where an operator can read them back. Batten 0.1.0a6 takes job settings only for its own fixed
 names, so this is a stopgap until batten lets an application declare its own:
 
     {"model_endpoint": "...", "model_tokens": 100000,

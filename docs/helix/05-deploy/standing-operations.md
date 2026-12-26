@@ -565,8 +565,8 @@ the code) and **[read]** for the App and the person (see "What was run" below):
 adds nothing, and approving it is refused with `approval_conflict` **[run on the local host]**. Only a **new request
 id** is pending: a new model digest (any release that changes the model, section 3) asks again for every request, and
 the new approvals get a new end date, 90 days on or the `--expires` time **[run on the local host]**. The operator
-venv's `permissions` has the commands `list`, `approve`, `reject`, `revoke`, `check`, `orphans` and `prune`, and no
-command that renews in place **[run on the local host]**: `permissions --help` of batten 0.1.0a5 built at the pinned
+venv's `permissions` has the commands `list`, `approve`, `reject`, `approve-release`, `revoke`, `check`, `orphans` and `prune`, and no
+command that renews in place **[run on the local host]**: `permissions --help` of batten 0.1.0a6 built at the pinned
 commit. So the way to renew is a release that changes the model, or batten adding a command; and nothing renews on
 its own. Because a model change asks for everything again (section 3), the 90 days are a reason to plan a release,
 not a small step.
