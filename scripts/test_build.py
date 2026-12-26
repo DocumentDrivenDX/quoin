@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from contextlib import chdir
 
-from check_build import errors, forbidden
+from check_build import GATE_COMMAND, SUITE_COMMAND, errors, forbidden
 
 
 class BuildGate(unittest.TestCase):
@@ -40,18 +40,30 @@ class BuildGate(unittest.TestCase):
             check = {"steps": [{"run": "uv run scripts/check_build.py"}]}
             workflow = {"on": ["pull_request"], "jobs": {"check": check}}
             paths = [test, config]
-            self.assertEqual(len(list(errors(paths, workflow))), 2)
+            self.assertEqual(len(list(errors(paths, workflow))), 3)
             workflow["jobs"] = {
                 "check": check,
+                "native-suite": {
+                    "strategy": {"matrix": {"suite": ["access"]}},
+                    "steps": [{"run": SUITE_COMMAND}],
+                },
                 "native": {
-                    "steps": [{"run": "uv run pytest -m integration tests/access"}]
+                    "needs": "native-suite",
+                    "if": "${{ always() }}",
+                    "steps": [{"run": GATE_COMMAND}],
                 },
                 "web": {
                     "steps": [{"run": "bun run tsc --noEmit -p tsconfig.app.json"}]
                 },
             }
             self.assertEqual(list(errors(paths, workflow)), [])
-            workflow["jobs"]["native"]["if"] = "false"
+            workflow["jobs"]["native-suite"]["if"] = "false"
+            self.assertEqual(len(list(errors(paths, workflow))), 1)
+            del workflow["jobs"]["native-suite"]["if"]
+            workflow["jobs"]["native"]["if"] = "${{ success() }}"
+            self.assertEqual(len(list(errors(paths, workflow))), 1)
+            workflow["jobs"]["native"]["if"] = "${{ always() }}"
+            workflow["jobs"]["native-suite"]["strategy"]["matrix"]["suite"] = ["x"]
             self.assertEqual(len(list(errors(paths, workflow))), 1)
 
 

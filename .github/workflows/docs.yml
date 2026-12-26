@@ -46,23 +46,32 @@ jobs:
       - name: Build the wheel
         run: uv build --wheel
 
-  native:
+  # The five integration suites each start their own PostgreSQL server per test module and
+  # spend nearly all their time there, so they run side by side, one job each.
+  native-suite:
+    name: native (${{ matrix.suite }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [engagements, agent, research, watch, deploy]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
-      - name: Engagement access on PostgreSQL
-        run: uv run pytest -m integration tests/engagements
-      - name: Agent workflow on PostgreSQL
-        run: uv run pytest -m integration tests/agent
-      - name: Company research on PostgreSQL
-        run: uv run pytest -m integration tests/research
-      - name: Topic watch on PostgreSQL
-        run: uv run pytest -m integration tests/watch
-      - name: Workspace smoke test against the local host
-        run: uv run pytest -m integration tests/deploy
+      - name: Integration tests on PostgreSQL (${{ matrix.suite }})
+        run: uv run pytest -m integration tests/${{ matrix.suite }}
+
+  # One check named "native", as before: it passes only when every suite passed.
+  native:
+    if: ${{ always() }}
+    needs: native-suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every suite passed
+        run: test "${{ needs.native-suite.result }}" = success
 
   web:
     runs-on: ubuntu-24.04

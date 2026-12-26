@@ -81,6 +81,43 @@ def commands(workflow, job):
     }
 
 
+SUITE_COMMAND = "uv run pytest -m integration tests/${{ matrix.suite }}"
+GATE_COMMAND = 'test "${{ needs.native-suite.result }}" = success'
+
+
+def blocking(spec, command):
+    return any(
+        step.get("run", "").strip() == command
+        and "if" not in step
+        and "continue-on-error" not in step
+        for step in spec.get("steps", [])
+    )
+
+
+def suites(workflow):
+    """The test directories the native-suite matrix runs, if it runs them as a blocking
+    step on pull requests, and whether the job named native waits for all of them."""
+    if "pull_request" not in workflow["on"]:
+        return set(), False
+    jobs = workflow["jobs"]
+    spec = jobs.get("native-suite", {})
+    matrix = spec.get("strategy", {}).get("matrix", {})
+    runs = (
+        "if" not in spec
+        and "continue-on-error" not in spec
+        and set(matrix) == {"suite"}
+        and blocking(spec, SUITE_COMMAND)
+    )
+    gate = jobs.get("native", {})
+    gated = (
+        gate.get("needs") == "native-suite"
+        and gate.get("if") == "${{ always() }}"
+        and "continue-on-error" not in gate
+        and blocking(gate, GATE_COMMAND)
+    )
+    return (set(matrix["suite"]) if runs else set()), gated
+
+
 def errors(paths, workflow):
     if "uv run scripts/check_build.py" not in commands(workflow, "check"):
         yield "missing build gate in check job"
@@ -101,10 +138,12 @@ def errors(paths, workflow):
         ):
             native.add(path.parent)
 
+    listed, gated = suites(workflow)
     for directory in sorted(native):
-        command = f"uv run pytest -m integration {directory}"
-        if command not in commands(workflow, "native"):
-            yield f"missing native step: {command}"
+        if directory.relative_to("tests").as_posix() not in listed:
+            yield f"missing native suite: {directory}"
+    if native and not gated:
+        yield "the native job must wait for every native suite and fail unless all passed"
     for config in sorted(configs):
         command = f"bun run tsc --noEmit -p {config}"
         if command not in commands(workflow, "web"):
