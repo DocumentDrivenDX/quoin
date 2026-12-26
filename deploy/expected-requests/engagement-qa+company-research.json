@@ -1,0 +1,94 @@
+{
+  "requests": [
+    {
+      "key": "agent/session/company-research"
+    },
+    {
+      "key": "agent/session/engagement-qa"
+    },
+    {
+      "key": "agent/tool/company-research/fetch_page"
+    },
+    {
+      "key": "agent/tool/company-research/propose_subject"
+    },
+    {
+      "key": "agent/tool/company-research/public_filings"
+    },
+    {
+      "key": "agent/tool/company-research/read_source"
+    },
+    {
+      "key": "agent/tool/company-research/render_brief"
+    },
+    {
+      "key": "agent/tool/company-research/save_brief_draft"
+    },
+    {
+      "key": "agent/tool/company-research/site_map"
+    },
+    {
+      "key": "agent/tool/company-research/verify_citations"
+    },
+    {
+      "key": "agent/tool/company-research/web_search"
+    },
+    {
+      "key": "agent/tool/engagement-qa/list_documents"
+    },
+    {
+      "key": "agent/tool/engagement-qa/list_engagements"
+    },
+    {
+      "key": "agent/tool/engagement-qa/read_document"
+    },
+    {
+      "key": "agent/tool/engagement-qa/search_documents"
+    },
+    {
+      "key": "egress/host/<resource>"
+    },
+    {
+      "key": "model/alias/assistant"
+    },
+    {
+      "key": "tables/batch/add_document_reader"
+    },
+    {
+      "key": "tables/batch/add_engagement_reader"
+    },
+    {
+      "key": "tables/batch/add_entitlement"
+    },
+    {
+      "key": "tables/batch/add_expiring_entitlement"
+    },
+    {
+      "key": "tables/batch/list_document_readers"
+    },
+    {
+      "key": "tables/batch/list_documents"
+    },
+    {
+      "key": "tables/batch/list_engagement_entitlements"
+    },
+    {
+      "key": "tables/batch/list_engagement_readers"
+    },
+    {
+      "key": "tables/batch/list_engagements"
+    },
+    {
+      "key": "tables/batch/remove_document_reader"
+    },
+    {
+      "key": "tables/batch/remove_engagement_reader"
+    },
+    {
+      "key": "tables/batch/remove_entitlement"
+    },
+    {
+      "key": "vector/resource/documents"
+    }
+  ]
+}

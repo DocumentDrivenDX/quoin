@@ -6,7 +6,7 @@ command: [python, -P, -m, novirhyza_quoin.databricks]
 env:
   - {name: BATTEN_APP_ORIGIN, value: "fill in: the App's exact https address"}
   - {name: BATTEN_ENVIRONMENT_SHA256, value: "fill in: the digest the preparation script printed"}
-  - {name: BATTEN_MANIFEST_AUTHORS, value: "fill in: user:<email> of each author of the release"}
+  - {name: BATTEN_MANIFEST_AUTHORS, value: "fill in: run scripts/prepare_app_yaml.py, which writes the authors (or says there are none)"}
   - {name: QUOIN_MODEL_ENDPOINT, value: databricks-gpt-5-4-mini}
   - {name: QUOIN_MODEL_TOKENS, value: "100000"}
   - {name: BATTEN_POSTGRES_RESOURCE, value: "postgres:quoin"}

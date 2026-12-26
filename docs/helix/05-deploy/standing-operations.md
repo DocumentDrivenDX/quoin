@@ -54,10 +54,13 @@ operator's own notes.
 | On call | One named person; no rotation | Read the App's log (`databricks apps logs`), restart the App, and reach the operator | |
 
 1. Write the names, and how to reach each, in the operator's own notes, outside this repository.
-2. Put the release's real authors into `BATTEN_MANIFEST_AUTHORS` in `app.yaml`, as `user:<email>` each, in the
-   form of `deploy/app.yaml` **[read]**: `deploy/app.yaml`. The first deployment used an invented author, so
-   nothing showed that an author is kept from approving; with real ones, check it once: have an author run
-   `permissions approve` for a pending request and expect a refusal **[unverified]**.
+2. Give the release's real authors to `scripts/prepare_app_yaml.py` (`--author user:<workspace user name>`, once for
+   each, the name exactly as the workspace reports it), which writes them into `app.yaml`
+   ([runbook step 3](runbook.md#3-prepare-and-review-the-deployment-documents), item 5); never edit the line by
+   hand. The App and the jobs refuse to start without the authors or the script's `--no-authors --settings` statement; a job gets the authors from `job-definitions --setting BATTEN_MANIFEST_AUTHORS=...`.
+   The first deployment used an invented author, so nothing showed that an author is kept from approving; with real
+   ones, check it once: have an author run `permissions approve` for a pending request and expect a refusal
+   **[unverified]**.
 3. **A request that names a secret needs two approvers** **[read]**: runbook step 7. How the second approval is
    given (the second approver runs `approve` on the same request id) **[unverified]**. Before a release that asks
    for one, name the second approver.
@@ -443,11 +446,11 @@ binding were refused before anything ran. **10: the run paused after step 6 and 
 script must treat 10 as "not finished".
 
 **The pause after step 6.** Step 6 submits the job with `--no-wait` and the script stops with status 10, because its result is
-not known and the first attempt may land on the wrong architecture and be repeated.
+not known: the job has one attempt, and when the step stops on the wrong architecture (`wrong architecture`, exit 3) nothing was done and the step is run again.
 
 1. The run id is in the output of `databricks jobs submit` above the message.
-2. List the attempts: `databricks jobs get-run <run id>`. Read the output of the **last** attempt's task run id:
-   `databricks jobs get-run-output <task run id>`.
+2. Read the result: `databricks jobs get-run <run id>` gives the task run id, then
+   `databricks jobs get-run-output <task run id>`. The job has one attempt and nothing repeats it.
 3. Success is one JSON line from `tables-migrate` whose `status` is `added`, `unchanged` or `repaired`.
 4. State at the pause: the App is **not** redeployed, so nobody has new access in the App. The endpoint grant is made;
    `identities.json`, `app.yaml` and the volume's `deployment/` hold the new person.

@@ -104,6 +104,8 @@ def test_dry_run_prints_every_command_and_changes_nothing(env: dict[str, str]) -
         "prepare_databricks_app.py",
         "BATTEN_ENVIRONMENT_SHA256 becomes",
         "databricks jobs submit",
+        '"max_retries": 0',
+        '"disable_auto_optimization": true',
         "databricks apps deploy quoin-test-1",
         "--add-person",
         "--user-id",
