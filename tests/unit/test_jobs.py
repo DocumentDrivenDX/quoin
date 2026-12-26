@@ -230,3 +230,57 @@ def test_the_entry_refuses_plainly_when_a_secret_is_missing(
 def test_the_entry_needs_its_arguments() -> None:
     with pytest.raises(jobs.Missing, match="bundle and the deployment"):
         jobs.configured(["only-one"])
+
+
+@pytest.fixture(autouse=True)
+def release_authors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", "user:author@example.invalid")
+
+
+@pytest.mark.parametrize(
+    ("authors", "statement"),
+    [
+        ("fill in: run scripts/prepare_app_yaml.py, which writes the authors", None),
+        (None, None),  # neither
+        ("author@example.invalid", None),  # a bare address
+        ("user:a@example.invalid", True),  # both
+        (None, "yes"),
+    ],
+)
+def test_the_job_entry_without_real_authors_is_refused_before_anything_is_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    authors: str | None,
+    statement: bool | str | None,
+) -> None:
+    folder = made(tmp_path / "release")
+    extra = {} if statement is None else {"release_has_no_authors": statement}
+    argv = surroundings(monkeypatch, folder, SECRETS, SETTINGS | extra)
+    monkeypatch.delenv("BATTEN_MANIFEST_AUTHORS")
+    if authors is not None:
+        monkeypatch.setenv("BATTEN_MANIFEST_AUTHORS", authors)
+    with pytest.raises(jobs.Missing, match="scripts/prepare_app_yaml.py"):
+        jobs.configured(argv)
+
+
+def test_the_job_entry_with_the_authors_as_batten_passes_them_proceeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `job-definitions --setting BATTEN_MANIFEST_AUTHORS=...` puts the variable into the job.
+    folder = made(tmp_path / "release")
+    argv = surroundings(monkeypatch, folder, SECRETS, SETTINGS)
+    monkeypatch.setenv(
+        "BATTEN_MANIFEST_AUTHORS", "user:a@example.invalid,user:B@example.invalid"
+    )
+    assert jobs.configured(argv).model is not None
+
+
+def test_the_job_entry_with_the_statement_in_quoins_settings_proceeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = made(tmp_path / "release")
+    argv = surroundings(
+        monkeypatch, folder, SECRETS, SETTINGS | {"release_has_no_authors": True}
+    )
+    monkeypatch.delenv("BATTEN_MANIFEST_AUTHORS")
+    assert jobs.configured(argv).model is not None

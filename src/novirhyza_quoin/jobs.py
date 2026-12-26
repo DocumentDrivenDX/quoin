@@ -57,7 +57,7 @@ from batten.hosting.databricks.embedded import (
 from batten.network.egress.https import HttpsTransport
 from batten.secrets import SecretSource
 
-from . import databricks, public_web
+from . import authors, databricks, public_web
 
 SETTINGS = "quoin-settings.json"
 SECRETS = {"BATTEN_LEDGER_KEY": "ledger-key", "BATTEN_HOST_MATERIAL": "host-material"}
@@ -149,6 +149,11 @@ def configured(argv: Sequence[str]) -> DatabricksBindings:
             "the job needs the bundle and the deployment folder as its arguments"
         )
     bundle, found = Path(argv[0]), _settings(Path(argv[1]))
+    try:
+        # before anything is submitted: batten records the authors for good
+        authors.check(os.environ, found)
+    except ValueError as error:
+        raise Missing(str(error)) from None
     endpoint, tokens = (
         _need(found, "model_endpoint", str),
         _need(found, "model_tokens", int),

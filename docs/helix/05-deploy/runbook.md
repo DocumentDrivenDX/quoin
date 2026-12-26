@@ -34,7 +34,7 @@ the rehearsals created was deleted. A step marked **(waits)** cannot be done yet
 
 A second run on 2026-12-25, from the branch that adds step 7's script, used the same batten (`ffbec22c`) for a
 per-person installation of Quoin's own release, with steps 1 to 8 as written and **step 7 done the committed way,
-in two runs**, by `deploy/job/approve_release.py` through the step script. (An earlier run of the same day used
+in two runs**, by `deploy/job/approve_release.py` through the step script (a stopgap since replaced by batten's command, step 7 above; the records below describe the step 7 of their own time). (An earlier run of the same day used
 the first form of that script, which approved every pending request of the release in one run and took its
 approver from the settings file; this record replaces that run's, and describes the code as it is.) The run took 30
 minutes from the first resource to the start of the deletion, the restart included, which took about ten of them
@@ -103,8 +103,8 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the commit below (ADR-024), for its wheels and scripts
-export BATTEN_COMMIT=ffbec22c3a0b92b7226f490041916022037696d1
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten pull request 318 as merged (it contains 296); no other commit has been run
+export BATTEN_COMMIT=0f4595d02b9a890f8d51391adfb213292e68b5f6
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # batten main with 327 (approve-release), 329 (authors from the variable) and 336 (approve-release reads one listing; shortened options refused), after 318 and 296
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -149,6 +149,20 @@ that is filled in.
 1. Check out Quoin at the release commit, with its CI green. Development and CI use batten 0.1.0a5 from
    PyPI; the App runs wheels built from batten at `$BATTEN_COMMIT`. Both say 0.1.0a5 but the code differs,
    and it stays so until a batten release carries the same code.
+   **Two tests are therefore not held at the pinned commit**: the test that compares `APPROVING` in `deploy/job/step.py`
+   with the `permissions` subcommands whose parser requires `--as` is skipped in CI (0.1.0a5 has no `approve-release`), and
+   `deploy/expected-requests/` is compared with 0.1.0a5's `permission_drafts`. Until the tests run at the pin, the run
+   record below says the two checks were made by hand at the pinned commit. From the Quoin checkout, with `$BATTEN` at `$BATTEN_COMMIT`:
+
+   ```sh
+   PP=$(ls -d "$BATTEN"/packages/*/src | tr '\n' ':')
+   PYTHONPATH=$PP uv run python -c "import batten.permissions as p; print(p.__file__)"   # must name $BATTEN, not a site-packages
+   PYTHONPATH=$PP uv run pytest tests/unit/test_job_step.py -q          # must show no `skipped`
+   PYTHONPATH=$PP uv run python scripts/expected_requests.py            # must print nothing
+   ```
+
+   Both also look like success when the path is wrong: with 0.1.0a5 the pytest run ends `39 passed, 1 skipped` (the
+   test of `APPROVING` skips) and the script prints nothing. So read the first line, and look for `skipped`.
 2. Build Quoin's wheel and batten's four from `$BATTEN` at `$BATTEN_COMMIT` (from 0.1.0a6 on, these four come
    from PyPI at the pinned release and this loop goes). Remove any wheel left from an earlier build first:
    the preparation refuses a directory that holds more than these five.
@@ -267,6 +281,37 @@ install file other than the declared one. Run the preparation again after any ch
    operator lock, and the operator check refuses it if anything else is installed (the application's own
    wheel included). Both targets are locked: macOS 14 or later on arm64, and Linux x86_64, with CPython 3.11.
 
+5. **Name the authors of the release.** Decide, before the App first starts, who counts as an author: everyone who
+   wrote or changed this release's documents, code or permission list, or who built it. **No author may approve the
+   release's requests**; batten refuses it (`approval_self`). The authors are a required input of
+   `scripts/prepare_app_yaml.py`, which writes `app.yaml` from the committed template (the committed files hold a
+   marked placeholder that batten would take for an author who matches nobody, so the script always replaces it, and
+   refuses to finish without the authors):
+
+   ```sh
+   python3 scripts/prepare_app_yaml.py deploy/app.yaml "$SRC/app.yaml" \
+     --origin https://<the App's address> --digest <the SHA-256 the preparation printed> \
+     --endpoint projects/$NAME/branches/production/endpoints/primary \
+     --author user:<workspace user name> [--author user:<workspace user name> ...]
+   ```
+
+   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space or control character, `<`, `>` or comma, at most 128 characters) or `quoin-settings.json` of the deployment folder says `"release_has_no_authors": true` with the authors line absent (`--no-authors --settings` writes both); both together are refused. That file is the one place for the statement on both entries: the App reads it from its `deployment/` folder, a job from the deployment folder it is given. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
+   letter case included: the person signs in, or you read it with `databricks current-user me` on their profile
+   (`userName`), or in the workspace's user list. Batten at the pin (`0f4595d0`) compares the entries with letter case kept (from its pull request 338 it compares
+   without case, and refuses an entry that is not `user:` in lower case plus a name without white space or control
+   characters, at most 128 characters), and the step script builds `--as` from the name the same way, so **at the pin an
+   author written with another spelling is not stopped**; the exact spelling is right under both.
+   Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors --settings "$SRC/deployment/quoin-settings.json"`, which writes the statement into that file (other
+   keys kept), takes the authors line out of `app.yaml` and prints that the stop on self-approval is off for this
+   release (a one-person rehearsal needs it); without either the script writes nothing. Given `--author` and `--settings`, it takes
+   the statement out of the file. The local host and development runs do not need the variable; the check is Quoin's Databricks
+   entries only. On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
+   The authors are fixed when the App first submits this revision's requests, which is its first start: a list set
+   later changes nothing for that revision, and a mistake needs a new release revision. Quoin passes batten no list
+   of its own, so the variable is the only source (batten refuses to start when both are set and differ), and for
+   scheduled jobs (step 9) the same value goes to each job as `--setting BATTEN_MANIFEST_AUTHORS=<the value of app.yaml>` of `job-definitions` (step 9); batten hands a job only the names of its own list, and this is one. The host logs a warning at start when the
+   configured authors are not the ones recorded for its revision.
+
 ### 4. Provision the stores
 
 As the provisioning identity, inside the workspace. Every command of this step and the next needs
@@ -375,11 +420,11 @@ install does this step for you.
 ### 6. Deploy the App
 
 This step needs step 5: the App stops at start with `tables are not installed` until the tables are installed
-and the batch role is granted. The batten wheels of step 2 must come from batten at `ffbec22c3a0b92b7226f490041916022037696d1` (`$BATTEN_COMMIT`):
+and the batch role is granted. The batten wheels of step 2 must come from batten at `0f4595d02b9a890f8d51391adfb213292e68b5f6` (`$BATTEN_COMMIT`):
 before batten pull request 296 the App's lock did not hold `umf-codegen`, and the App stopped at start with
 `ModuleNotFoundError: No module named 'umf_codegen'`; before 318 an App needed `BATTEN_LAKEBASE_CA_FILE` to reach Lakebase.
 
-Copy `deploy/app.yaml` to `$SRC` and fill in the [settings](#settings), then:
+Write `$SRC/app.yaml` with `scripts/prepare_app_yaml.py` (step 3, item 5; the other [settings](#settings) are in the template), then:
 
 ```sh
 databricks sync "$SRC" "/Workspace/Users/<you>/$NAME" --full
@@ -400,60 +445,92 @@ refuses to run while one is pending.
 
 ### 7. Approve the permissions
 
-**This is a stopgap.** Batten (at `ffbec22c`) has `permissions approve <request>` for one request and no command for
-all the pending requests of one release; the coordinator asks batten for it. Until it exists, run
-`deploy/job/approve_release.py` through the step script (`script` key), **in two runs**, so that a person compares
-what is pending with the table below before anything is approved. The script reads the release's id and digest from
-`deployment/environment.umf.json` (it refuses an empty one) and only ever looks at the pending requests with that
-`application` and `revision`.
+Batten's `permissions approve-release` approves the pending requests of one release whose keys are on a list the
+operator agreed to. **That list is committed in this repository**, one file for each set of workflows
+(`deploy/expected-requests/`), in the format of `permissions check --manifest` (`{"requests": [{"key": ...}]}`),
+and a unit test fails when a file differs from what the release declares. The control is "approve only what the
+list holds": the list is reviewed with the release, not typed at the keyboard, and batten's command approves nothing
+outside it.
 
-1. **List.** The settings below, without `EXPECT_COUNT` and `EXPECT_DIGEST`. The run approves nothing. It prints
-   `pending <key>` for every pending request of the release, in sorted order; `left pending (not this release): <application> <key>`
-   for those of other releases, which no run touches; and a last line with the count and the digest, for example
-   `21 pending request(s) of quoin.engagements; digest <64 hex>`. The digest is the SHA-256 of the sorted keys, each
-   followed by a newline: with the keys one to a line in a file, `LC_ALL=C sort keys.txt | shasum -a 256` gives it.
-   If nothing of the release is pending, it says so and why: the App has not submitted its requests (start it once,
-   step 6), the release file is not the deployed one, or everything is approved already.
-2. **Compare** the printed keys with the table. Approve only what the table lists, and report anything else.
-3. **Approve.** Add `EXPECT_COUNT` and `EXPECT_DIGEST` from the list run to `env` and run the job again. It approves
-   only if the requests it finds now have that count and digest; if not, it approves nothing, says what differs and
-   fails. It prints `approved <key>` for each one, then `approved N request(s) of <application>`, and fails if
-   nothing of the release is pending, if an approval is refused (the ones before it stand, the ones after it are not
-   tried) or if a request of the release is still pending afterwards, which is usually one that needs a second approver:
-   the message names its key. There is no way to approve without both values.
+1. **Choose the file.** Copy the file named for the workflows of the release, `engagement-qa.json`,
+   `engagement-qa+topic-watch.json` and so on, with `.fabricated` before `.json` for a release built with
+   `--fabricated`, to the volume as `expected-requests.json`. A release variant that has no committed list (one
+   built with `--no-document-search`, for example) cannot go through step 7 until its list has been committed
+   through review: generated by `scripts/expected_requests.py` and covered by its test. The key
+   `egress/host/<resource>` is the research provider's host, given with `--resource`.
+2. **Run the command through the step script**, as one job with these settings (the volume holds `quoin.bab`,
+   `deployment/` and `expected-requests.json`):
 
-```json
-{
-  "volume": "/Volumes/<catalog>/<schema>/<volume>",
-  "endpoint": "projects/<name>/branches/production/endpoints/primary",
-  "host": "<endpoint host>",
-  "scope": "<name>",
-  "script": "approve_release.py",
-  "credential": "BATTEN_DATABASE_URL",
-  "ledger": true,
-  "env": {"EXPECT_COUNT": "<count of the list run>", "EXPECT_DIGEST": "<digest of the list run>"}
-}
-```
+   ```json
+   {
+     "volume": "/Volumes/<catalog>/<schema>/<volume>",
+     "endpoint": "projects/<name>/branches/production/endpoints/primary",
+     "host": "<endpoint host>",
+     "scope": "<name>",
+     "credential": "BATTEN_DATABASE_URL",
+     "ledger": true,
+     "env": {"BATTEN_ENVIRONMENT_SHA256": "<digest>", "BATTEN_POSTGRES_RESOURCE": "postgres:<name>"},
+     "args": ["permissions", "approve-release", "quoin.bab", "deployment",
+              "--expect", "expected-requests.json"]
+   }
+   ```
 
-The volume must hold `deployment/` and `approve_release.py`. **The approver is the identity that runs the job:** the
-step script gives the script `APPROVER=user:<the job identity's user name>`, and a settings file cannot set it
-(`env` may not name `APPROVER`). The person who runs step 7 must not be an author of the release; nothing checks that
-yet. To approve one request by hand, with the same job form and `args`: `permissions list --status pending`, then
-`permissions approve --as user:<the person's address> -- <request id>`.
+   Add `"--resource", "<provider host>"` when the list has `egress/host/<resource>`. Adding `"--dry-run"` first is an
+   optional look with the same settings: it decides nothing and does not promise the real run. The command prints one
+   JSON line for each pending request of the release, then a summary line; its exit status is the step's.
+3. **What the command does in each case**, at batten `0f4595d0` (336 is in it), and what the operator does:
 
-| Request | Why | For |
+   | Case | The command | The operator |
+   |---|---|---|
+   | A pending request of the release is not on the list | The listed ones are approved; this one stays pending (`left`, `not_expected`); exit 1 | Stop. Find out why the release asks for it and the list does not. Never choose a wider list to make the failure go away: change the release or have the list changed through review |
+   | A key on the list was not requested | The pending, listed requests are approved first; the key is printed as `not_requested`, counted in the summary's `not_requested`, and the exit is 1 (`complete` is false) | Stop. See the paragraph below the table |
+   | A request changed while the command ran (someone else decided it) | `failed`, `approval_conflict`; exit 1 (when the approver had already decided it, `left`, `needs_second_approver`) | Read the ledger state, then run the step again; nothing is forced |
+   | A key on the list was denied, revoked, expired or withdrawn | A line with its status and reason `ended`; exit 1 | Stop and find out why |
+   | The approver is the requester or an author of the release | `failed`, `approval_self`; nothing after it is tried | Have someone who is not an author run the step |
+   | A request that needs a second approver (a credential) | `left`, `needs_second_approver`; exit 1 | A second, different person runs the step |
+   | An approval fails | The run stops there; what was approved stands, the rest are `not_attempted`; exit 1 | Read the code, fix the cause, run the step again |
+   | The release has no request at all | Exit 1 | Start the App once (step 6), or check the documents are the deployed ones |
+   | Everything on the list is approved already | Exit 0, counted as `already_approved` | Nothing to do. Running the step again is the normal way on after a second approver or a stopped attempt |
+   | The documents are not the deployed ones, or the arguments are wrong | Refused, exit 2 | Fix the settings |
+
+   **A `not_requested` or `not_expected` line means stop.** Either the list in the repository is wrong or the release is.
+   Nothing on the volume is edited by hand to make the step pass: regenerate the list in the repository with
+   `scripts/expected_requests.py` at the pinned batten and have it reviewed like any other change, then copy the
+   reviewed file again. **Only the list for the fabricated `engagement-qa` release has been compared with what a real host
+   requests** (two runs, 21 requests for 21 keys, nothing else); the first install of any other set is that comparison,
+   and a line like these in it is a finding about the list, not an operator mistake.
+
+4. **The approver is the job's run-as identity, and the settings decide nothing about it.** The step script itself puts
+   `--as user:<that identity's user name>` right after the name of `approve`, `approve-release`, `reject`,
+   `revoke` and `prune` (the subcommands whose parser requires `--as`; a test compares the list with batten's), and refuses a settings file that holds an argument `--a` or `--as` (or either with `=`), so that no
+   abbreviation can choose another approver. The identity is the one who submits the job, or the `run_as` of the
+   submit settings. The ledger key goes only to batten's `permissions` command (`ledger: true` is refused with
+   `script`, and with any other command). Batten takes `--as` as given and refuses it only when it is the requester
+   or one of the release's authors, so **the person who runs step 7 must not be an author of the release**: who
+   counts as an author is [step 3](#3-prepare-and-review-the-deployment-documents), item 5. To approve one request
+   by hand, with the same job form: `permissions list --status pending`, then `permissions approve -- <request id>`.
+
+   The `args` child, the only one that holds the ledger key, runs isolated (`python -I`), so that no `PYTHON*`
+   variable and no user site can load code into it; a settings `env` key that starts with `PYTHON` is refused. **Write
+   access to the volume is the boundary:** whoever can write the volume controls the wheels and
+   `operator-requirements.txt` the environment is built from, and these rules guard against a wrong settings file, not
+   against that person.
+
+What each group of requests is for. The keys are in the files, not here; a test fails when this column and the files
+disagree about a group:
+
+| Keys beginning | Why | For |
 |---|---|---|
-| `agent/session/<agent>`, `agent/tool/<agent>/<tool>` | The agent and each of its tools | Every workflow |
-| `model/alias/assistant` | The model, called as the person | Every workflow |
-| `vector/resource/documents` | Document search | engagement-qa, unless the release leaves the search out |
-| `egress/host/<provider host>` | Public pages, through the research provider | Research, watch |
-| `model/alias/screening` | The model, called as the application | Watch |
-| `jobs/run-as/run-watch`, `.../start-daily-watches`, `.../start-weekly-watches` | Scheduled runs | Watch |
-| `notify/channel/watch-alerts` | Mail about new findings | Watch |
-| `people/read/roster` | Whether a watch's owner is still on the roster, asked by every scheduled run. The owner's decision on it (D8) is open; without it every run fails | Watch |
-| `tables/batch/<command>`, for the seven writes and five reads of `BATCH_TABLES` in `access.py` | Who may read an engagement, when that changes | engagement-qa |
-| `tables/batch/<command>` | What a scheduled run reads and writes | Watch |
-| `tables/batch/add_engagement`, `.../add_document` | The fabricated records | `--fabricated` only |
+| `agent/session/`, `agent/tool/` | The agent and each of its tools | Every workflow |
+| `model/alias/` (`assistant`; with the watch also `screening`, the model called as the application) | The model, called as the person | Every workflow |
+| `vector/resource/` | Document search | engagement-qa, unless the release leaves the search out |
+| `egress/host/` | Public pages, through the research provider | Research, watch |
+| `jobs/run-as/` | Scheduled runs | Watch |
+| `notify/channel/` | Mail about new findings | Watch |
+| `people/read/` | Whether a watch's owner is still on the roster, asked by every scheduled run. The owner's decision on it (D8) is open; without it every run fails | Watch |
+| `tables/batch/` for engagement-qa: the writes and reads of `BATCH_TABLES` in `access.py` | Who may read an engagement, when that changes | engagement-qa |
+| `tables/batch/` for the watch | What a scheduled run reads and writes | Watch |
+| `tables/batch/` (`add_engagement`, `add_document`) | The fabricated records | `--fabricated` only |
 
 **How an approver tells a fabricated release.** A fabricated release has the requests marked `--fabricated`
 only in the table above (`tables/batch/add_engagement` and `.../add_document`, the loader's writes). If
@@ -569,9 +646,15 @@ login, the App's, and step 5 let that login act as the batch role.
 
    ```sh
    python -P -m batten.hosting.databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
+     --setting BATTEN_MANIFEST_AUTHORS=<the value in app.yaml, the same as the App's> \
      --task-template task.json --bundle-path <path> --deployment-path <path> \
      --entry-point novirhyza-quoin:novirhyza-quoin-job
    ```
+
+   **Authors reach a job only this way.** A job refuses to start without them. Batten gives a job only the settings
+   named on `--setting`, and `BATTEN_MANIFEST_AUTHORS` is one of its names. A release with no authors (`--no-authors`) passes no
+   `--setting` for it; the job reads `"release_has_no_authors": true` from `quoin-settings.json` in the deployment folder
+   (below), which `prepare_app_yaml.py --no-authors --settings` wrote. A job given both, or neither, refuses.
 
 2. Create each one with `databricks jobs create --json @<file>`. Whoever does it needs
    `servicePrincipal.user` on the App's service principal, which the jobs run as. Pause both
@@ -622,7 +705,7 @@ Run the steps of [First deployment](#first-deployment) as written, except as lis
 | 3 | Fill in `deploy/shared/data-binding.json` (it names no endpoint: the connection string is in the App's secret). The roster, `identities.json`, is as before and still names who may sign in. There is no `people.json`: use `deploy/shared/roles.json`, which is `{"people": {}, "memberships": {}}`. |
 | 4 | `stores-migrate ... --login "$LOGIN"` in place of the App's application id. The stores' runtime login is the host login. |
 | 5 | Use `deploy/shared/table-configuration.json`. The model's names come from the release, and `identityHostLogin` is `$LOGIN`. Skip the check that the roster and people agree, and the `people.json` copy. Install with `--config roles.json --identity-key-secret "$NAME/identity-key"`, and `--login "$LOGIN"`; `--grant-batch` is not needed, because the host login may act as the batch role. The install writes the key to the installation and to the secret in one transaction, and prints the key's id and a fingerprint, never the key. |
-| 6 | Copy `deploy/shared/app.yaml`, which adds `BATTEN_IDENTITY_KEY` and `BATTEN_DATABASE_URL` and drops `ENDPOINT_NAME`. |
+| 6 | Write `app.yaml` from `deploy/shared/app.yaml` with `scripts/prepare_app_yaml.py`; the template adds `BATTEN_IDENTITY_KEY` and `BATTEN_DATABASE_URL` and drops `ENDPOINT_NAME`. |
 | 7 | As written: `permissions` runs no start check. A job of the deployment (step 9) needs the same two secrets. |
 | 8 | Use the checks of [B](#b-check-it-with-two-people) in place of the smoke test's two-person checks. |
 
@@ -765,14 +848,14 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
       `certificate verify failed`);
    3. for step 7, reads the ledger key with `WorkspaceClient().secrets.get_secret(<scope>, "ledger-key")`
       (the value comes back base64-encoded);
-   4. runs the command in a child process of the venv, `/tmp/v/bin/python -P -m
+   4. runs the command in a child process of the venv, `/tmp/v/bin/python -I -m
       batten.hosting.databricks <command> ...`, with the connection string in `BATTEN_PROVISION_DATABASE_URL`
       (steps 4 and 5; do not also set `BATTEN_PROVISION_USER`, which batten then refuses) or in
       `BATTEN_DATABASE_URL` (step 7; the setting `credential`), and `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for
       steps 4 and 5. A child process cannot sign in to the workspace by itself, which is why the job
       passes it the connection string and no more. **Give the child an environment of its own** (`PATH`, `HOME`
       and these variables): the job's own `PYTHONPATH` makes the start check refuse it with `dependency_unapproved:
-      ... sys.path entry ... is not the standard library`. `-P` is required by the start check;
+      ... sys.path entry ... is not the standard library`. `-I` (isolated: it implies the `-P` that the start check requires, and ignores every `PYTHON*` variable and the user site) is used for `args`, and `-P` for `script`;
 
    **Never print the credential or the ledger key, and never put one in a job parameter.**
 3. Run it with `databricks jobs submit --no-wait --json @step.json`:
@@ -783,6 +866,8 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
      "tasks": [{
        "task_key": "step",
        "environment_key": "step",
+       "max_retries": 0,
+       "disable_auto_optimization": true,
        "spark_python_task": {
          "python_file": "/Workspace/Users/<you>/quoin-test-1-steps/step.py",
          "parameters": ["/Volumes/<catalog>/<schema>/<volume>/<step>.json"]
@@ -794,17 +879,20 @@ The database commands that reach Lakebase run as one-time serverless jobs, in a 
 
    The job installs nothing itself: `databricks-sdk` is already in the environment, and everything else
    comes from the venv.
-4. Read the result with `databricks jobs get-run-output <task run id>`; the command's own output is in
-   `logs`, after the pip output. The platform repeats a failed attempt by itself, so a run can have two
-   tasks: read the last one. On 2026-12-25 the first attempt of every job landed on aarch64 compute and stopped
-   at pip (`THESE PACKAGES DO NOT MATCH THE HASHES`, a `manylinux2014_aarch64` wheel); the second ran on x86_64 and
-   passed. That is expected, and `jobs submit` without `--no-wait` reports it as `INTERNAL_ERROR` before the second
-   task is read: use `--no-wait` and poll. The script itself checks the architecture first and stops an attempt on anything but x86_64
-   with its own message and exit 3, before pip: nothing was installed or run. On 2026-12-16 the first attempt of
-   step 4 aborted with `SIGABRT` and the second passed; on 2026-12-24 step 4 passed at the first attempt. If an
-   attempt of `--install` aborts with `SIGABRT` (not the architecture stop, which comes before any database work),
-   find out whether it installed before anything else: look for the schema `quoin_app`. Delete the run afterwards with
-   `databricks jobs delete-run <run id>`.
+   **Set both `max_retries: 0` and `disable_auto_optimization: true` on every job.** With the platform's defaults the
+   first attempt landed on aarch64 compute in 21 of 21 runs, stopped at pip
+   (`THESE PACKAGES DO NOT MATCH THE HASHES`, a `manylinux2014_aarch64` wheel), and the platform repeated it once on
+   x86_64. With both settings every observed run (51 of 51) was on x86_64, but Databricks' documentation promises no
+   architecture. With `max_retries: 0` alone the platform still repeated the job once, and the command line drops
+   `max_retries: 0` unless the other setting is there. **Nothing repeats a job by itself any more**: a job has one
+   attempt, and when it fails, the operator runs the step again.
+4. Read the result with `databricks jobs get-run <run id>`, which gives the task run id, and
+   `databricks jobs get-run-output <task run id>`; the command's own output is in `logs`, after the pip output. Use
+   `--no-wait` and poll. The script itself checks the architecture first and stops on anything but x86_64 with
+   `wrong architecture` and exit 3, before pip: nothing was installed or run, so run the step again. On 2026-12-16
+   the first attempt of step 4 aborted with `SIGABRT`. If an attempt of `--install` aborts with `SIGABRT` (not the
+   architecture stop, which comes before any database work), find out whether it installed before anything
+   else: look for the schema `quoin_app`. Delete the run afterwards with `databricks jobs delete-run <run id>`.
 
 The same job answers the queries of step 5 (the platform's role names and the database's number) when the
 script runs a short `psycopg` query in the venv in place of the batten command (`script`: `roles.py`); `deploy/job/audit.py` runs the query of step 8.4 that way.
@@ -813,7 +901,7 @@ script runs a short `psycopg` query in the venv in place of the batten command (
 
 `deploy/job/step.py` reads one JSON file, the only form: its path is the job's one parameter. A key not named here
 stops the script before anything runs, with the key's name in the message: nothing is ignored. So does an `env`
-that sets `PATH`, `HOME`, `APPROVER` or the variable named by `credential`, which the script sets itself. The job identity's user name goes to the child as `APPROVER=user:<name>`.
+that sets `PATH`, `HOME` or the variable named by `credential`, which the script sets itself (or any `PYTHON*` variable); `ledger` with `script` or with any command but batten's `permissions`; and an `--a` or `--as` in `args`, which the script adds itself, as `user:<the job's run-as identity>`, to `permissions approve`, `approve-release`, `reject`, `revoke` and `prune`; and a `PYTHON*` name in `env`, which the isolated child would ignore.
 
 **A settings file never holds a secret.** It sits on the volume and `env` is copied to the child as written. The
 credential, the ledger key, the host login's connection string, the new password and the job's token are made
@@ -828,10 +916,10 @@ or read by the script at run time, from the keys below, and are never put in the
 | `database` | no | Default `databricks_postgres`: the platform's default database; set it if the project's differs |
 | `args` | exactly one of the two | The arguments of `python -P -m batten.hosting.databricks`, e.g. `["stores-migrate", "release.bab", "deployment", "--login", "<login>"]` |
 | `script` | exactly one of the two | A Python file of the volume, run in the venv instead (`login.py`, `roles.py`). Giving both, or neither, stops the script before anything runs |
-| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME`, `APPROVER` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5. `QUOIN_THROWAWAY_INSTALLATION` with the value `database-project-deleted-at-the-end` is read by `login.py` only, for a throwaway installation (see [A](#a-the-host-login)) |
+| `env` | no | More variables for the child (never a secret; never `PATH`, `HOME` or the `credential` variable), e.g. `BATTEN_ENVIRONMENT_SHA256` and `BATTEN_POSTGRES_RESOURCE` for steps 4 and 5. `QUOIN_THROWAWAY_INSTALLATION` with the value `database-project-deleted-at-the-end` is read by `login.py` only, for a throwaway installation (see [A](#a-the-host-login)) |
 | `credential` | no | The variable that gets the database connection string. Default `BATTEN_PROVISION_DATABASE_URL`; `BATTEN_DATABASE_URL` for step 7 |
 | `scope` | with `ledger`, `host_dsn` or `host_login` | The secret scope of the deployment |
-| `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7) |
+| `ledger` | no | `true` puts `<scope>/ledger-key` in `BATTEN_LEDGER_KEY` (step 7). Only with `args` starting `permissions`: a script never gets the key |
 | `workspace_auth` | no | `true` gives the child `DATABRICKS_HOST` and `DATABRICKS_TOKEN`, the job identity's full token, masked in the output: needed for `--identity-key-secret` and `--add-key` with a secret |
 | `host_dsn` | no | `true` puts `<scope>/database-url` in `HOST_DSN`, for a check script |
 | `host_login` | no | A login name: the child gets `HOST_LOGIN` and a new `NEW_PASSWORD`, and on success the script writes `<scope>/database-url` with the login's connection string |
@@ -847,7 +935,7 @@ or read by the script at run time, from the keys below, and are never put in the
 }
 ```
 
-**Step 7** (`credential`, `ledger`, `script`: `approve_release.py`, run twice) is described in step 7 above.
+**Step 7** (`credential`, `ledger`, and the approver the script adds) is described in step 7 above.
 
 ## Settings
 
@@ -865,7 +953,8 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call to `assistant` first reserves its input and 16,384 tokens of output (`screening` reserves 1,024), so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_MANIFEST_AUTHORS` | The release's authors, who then cannot approve its requests. In the first deployment `user:author@example.invalid` (decision D6) |
+| `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<workspace user name>`, comma-separated, who then cannot approve its requests. Written by `scripts/prepare_app_yaml.py` from a required input ([step 3](#3-prepare-and-review-the-deployment-documents), item 5); the file in this repository holds a marked placeholder, never an author |
+| `release_has_no_authors` (key of `quoin-settings.json` in the deployment folder, not a variable) | Optional: `true`, written by `scripts/prepare_app_yaml.py --no-authors --settings`: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS`; read by the App and by every job |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |

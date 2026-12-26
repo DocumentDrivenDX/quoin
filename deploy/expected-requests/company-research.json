@@ -1,0 +1,40 @@
+{
+  "requests": [
+    {
+      "key": "agent/session/company-research"
+    },
+    {
+      "key": "agent/tool/company-research/fetch_page"
+    },
+    {
+      "key": "agent/tool/company-research/propose_subject"
+    },
+    {
+      "key": "agent/tool/company-research/public_filings"
+    },
+    {
+      "key": "agent/tool/company-research/read_source"
+    },
+    {
+      "key": "agent/tool/company-research/render_brief"
+    },
+    {
+      "key": "agent/tool/company-research/save_brief_draft"
+    },
+    {
+      "key": "agent/tool/company-research/site_map"
+    },
+    {
+      "key": "agent/tool/company-research/verify_citations"
+    },
+    {
+      "key": "agent/tool/company-research/web_search"
+    },
+    {
+      "key": "egress/host/<resource>"
+    },
+    {
+      "key": "model/alias/assistant"
+    }
+  ]
+}
