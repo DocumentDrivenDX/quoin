@@ -12,10 +12,10 @@ license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]
 authors = [{name = "Synaptiq"}]
 dependencies = [
-  "novirhyza-batten==0.1.0a5",
-  "novirhyza-batten-storage==0.1.0a5",
-  "novirhyza-batten-local==0.1.0a5",
-  "novirhyza-batten-tether[postgres]==0.1.0a5",
+  "novirhyza-batten==0.1.0a6",
+  "novirhyza-batten-storage==0.1.0a6",
+  "novirhyza-batten-local==0.1.0a6",
+  "novirhyza-batten-tether[postgres]==0.1.0a6",
   "psycopg==3.3.10",
   "umf-access==0.10.24",
 ]
@@ -25,17 +25,17 @@ dependencies = [
 novirhyza-quoin-job = "novirhyza_quoin.jobs:main"
 
 [project.optional-dependencies]
-databricks = ["novirhyza-batten-local[lakebase,serving]==0.1.0a5"]
+databricks = ["novirhyza-batten-local[lakebase,serving]==0.1.0a6"]
 
 [dependency-groups]
-build = ["novirhyza-batten-local[authoring]==0.1.0a5"]
-dev = [{include-group = "build"}, "httpx2==2.18.1", "markdown-it-py==4.0.0", "novirhyza-batten-local[lakebase,serving]==0.1.0a5", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml==6.0.3", "ruff==0.17.3", "ty==1.0.0"]
+build = ["novirhyza-batten-local[authoring]==0.1.0a6"]
+dev = [{include-group = "build"}, "httpx2==2.18.1", "markdown-it-py==4.0.0", "novirhyza-batten-local[lakebase,serving]==0.1.0a6", "pytest==9.2.0", "pytest-asyncio==1.4.1.post1", "pyyaml==6.0.3", "ruff==0.17.3", "ty==1.0.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/novirhyza_quoin"]
 
 [tool.uv]
-# Third-party versions of batten's databricks-apps lock (0.1.0a5), so Quoin's tests run on what the
+# Third-party versions of batten's databricks-apps lock (0.1.0a6), so Quoin's tests run on what the
 # App runs. Move them with the batten pin: `scripts/host_locks.py requirements databricks-apps`.
 constraint-dependencies = [
   "annotated-types==0.8.0",

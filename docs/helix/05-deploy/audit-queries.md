@@ -28,7 +28,7 @@ cannot answer. It is not a policy: where a rule is not decided, the page says wh
 
 ## What one row holds
 
-**[read]** in batten 0.1.0a5 (`postgres/audit.py`) and **[ran]** locally. One row for every frame the host
+**[read]** in batten 0.1.0a6 (`postgres/audit.py`) and **[ran]** locally. One row for every frame the host
 writes. For the host's own entries (an operation's `started` and end rows, a model call's rows) the row is
 written in the call, and the host refuses the call when the row cannot be written. **The agent's entries are
 not all like that.** Provider refusals, `agent:state` and `session_started` are written in the call and fail it.
@@ -206,7 +206,7 @@ This is a fact and not a policy.
 `tests/deploy/test_audit_queries.py` runs each question on a table in batten's local PostgreSQL server, filled
 by real turns (an answered question, two refused document reads, a scheduled run): the frames the local host
 wrote are appended the way batten's `PostgresAudit` appends them. The table is made by statements copied from
-batten 0.1.0a5, because Quoin's application cannot run batten's shared mode, which makes batten's own table
+batten 0.1.0a6, because Quoin's application cannot run batten's shared mode, which makes batten's own table
 (its model has group roles) and because Quoin may not import batten's stores. A test reads the copied statements
 against the text of batten's installed `postgres/audit.py`, `_migrate.py` and `_model.py` (no import), and
 another fails when the pin moves. The test checks each answer; that nothing printed holds the question, a

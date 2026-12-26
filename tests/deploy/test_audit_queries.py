@@ -33,7 +33,7 @@ found.loader.exec_module(queries)
 LOGIN = "audit_test_login"
 RUNTIME = "batten_store_runtime"  # the role batten gives the rights of a schema
 PINNED = (
-    "0.1.0a5"  # the batten release whose `postgres/audit.py` the statements below copy
+    "0.1.0a6"  # the batten release whose `postgres/audit.py` the statements below copy
 )
 TABLE = (
     "CREATE TABLE batten_store.audit_events ("

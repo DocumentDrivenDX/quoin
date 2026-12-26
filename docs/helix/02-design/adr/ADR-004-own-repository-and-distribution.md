@@ -36,7 +36,7 @@ Options were a new repository, a package inside praxis-harness, or batten `examp
 4. Quoin depends on batten and Tether as released wheels, never as path or git dependencies in
    a release.
 5. Until batten published its wheels, the prototype took the four batten packages it uses from
-   one commit of batten main. Since 2026-12-24 they come from PyPI at 0.1.0a5, pinned with `==` in
+   one commit of batten main. Since 2026-12-24 they come from PyPI (0.1.0a5, and 0.1.0a6 since 2026-12-26), pinned with `==` in
    `pyproject.toml` and with hashes in `uv.lock`; the git sources are gone. Tether comes from
    PyPI at the version batten pins.
 

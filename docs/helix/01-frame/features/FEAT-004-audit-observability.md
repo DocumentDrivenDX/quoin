@@ -42,7 +42,7 @@ and no agent entry is lost silently (not yet met: ADR-010, open question).
 ## Problem Statement
 
 - **Current situation**: praxis emits spans through its own tracing module. Batten
-  0.1.0a5 writes every frame to its append-only table in the application's database,
+  0.1.0a6 writes every frame to its append-only table in the application's database,
   with Quoin's attributes and denial codes, and sends the gateway a `traceparent` and
   request tags on every model call. No query reads the gateway's side.
 - **Pain points**: App disk is not durable on Databricks Apps; a document read names no
