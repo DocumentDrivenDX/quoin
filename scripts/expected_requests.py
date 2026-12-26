@@ -22,7 +22,9 @@ from novirhyza_quoin import alerts, public_web, release
 
 FOLDER = Path(__file__).resolve().parents[1] / "deploy" / "expected-requests"
 PROVIDER = "provider.example"  # a name for the derivation only; the real host comes with --resource
-MAIL = {"channels": {alerts.CHANNEL: {"templates": {}, "backend": {}}}}
+MAIL = {
+    "channels": {alerts.CHANNEL: {"templates": {alerts.TEMPLATE: {}}, "backend": {}}}
+}
 
 
 def sets() -> list[tuple[str, ...]]:
