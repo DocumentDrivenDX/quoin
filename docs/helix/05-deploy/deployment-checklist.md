@@ -25,7 +25,7 @@ batten commit f0aa0984 (the head of batten pull request 296 before its squash me
 files are byte-identical, the run was not repeated on e41cd13d): the App started, readiness and the first page
 answered, and one engagement-qa question was answered. What remains is the [second sign-in](#what-the-second-test-person-does) and the recorded run with
 both people. A run on 2026-12-25 on batten at ffbec22c (pull request 318) started the App with no certificate
-setting and read rows; steps 1 to 6 ran as written, step 7 by a loop script that is not committed, run by the operator who ran the job. A second run the same day did step 7 with the first form of the committed `deploy/job/approve_release.py`, and a third run did it in two runs (a listing that approves nothing, then an approval that needs its count and digest), ran the smoke test with one person's token (9 passed, 0 failed, 2 not run, the agent turn with a tool call among the passed), and found the audit rows from before an App restart still there; "no certificate setting" rests on the deployed file, as the platform does not show a running App's environment. A second person is still not shown ([runbook status](runbook.md)). [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
+setting and read rows; steps 1 to 6 ran as written, step 7 by a loop script that is not committed, run by the operator who ran the job. A second run the same day did step 7 with the first form of the committed `deploy/job/approve_release.py`, and a third run did it in two runs (a listing that approves nothing, then an approval that needs its count and digest), ran the smoke test with one person's token (9 passed, 0 failed, 2 not run, the agent turn with a tool call among the passed), and found the audit rows from before an App restart still there; "no certificate setting" rests on the deployed file, as the platform does not show a running App's environment. A fourth run the same day rehearsed three updates (code only, a workflow added, a nullable column added) on a throwaway installation; the return to a Lakebase branch and the expiry of an approval were not run ([runbook status](runbook.md)). A second person is still not shown ([runbook status](runbook.md)). [A rehearsal](#what-the-rehearsal-found) on 2026-12-16 ran the runbook on the workspace, before batten's start check.
 
 ## Release
 
@@ -76,6 +76,13 @@ workspace.
   `budget_exhausted` and nothing was sent to the endpoint.
 
 ### What the second test person does
+
+**Skipped for now.** The owner has said "Skip the two-person checks for now": the first deployment is done and
+checked with one person, and nothing in it waits for a second sign-in. The two checks that need a second person
+(the refused document and the other person's sessions) are not run on the workspace. The refused-document check
+was run on the local host with two fabricated people, a stand-in token verifier and made-up groups; the other
+person's sessions check has not been run anywhere. What follows is what to do when the
+owner lifts that.
 
 The second person, named by the owner, signs in themselves, at a time the owner arranges. The operator
 does not contact them, and no name or address goes into this repository.
