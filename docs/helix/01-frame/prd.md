@@ -69,7 +69,7 @@ documents carry client-specific text.
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|
 | Parity disposition | Every praxis capability has an owner and a direction | SD-001 parity matrix rows with no blank owner |
-| Sessions with a complete audit record | Hypothesis: 100% | Completeness check over the joined trace (FR-26) |
+| Sessions with a complete audit record | Hypothesis: 100% | Completeness check over the host's audit record (FR-26) |
 | Quoin-owned mechanism duplicating batten or Tether | Hypothesis: zero by convergence | Review of Quoin modules against plan A.2 ownership |
 | Catalog workflows with a passing eval suite | All in-scope workflows | CI eval job results |
 
@@ -236,9 +236,12 @@ contiguous per feature.
 - **FR-22** — The audit record holds no prompt, document or answer text.
 - **FR-23** — Reviewers can query the record by session, person, engagement, workflow and
   refusal.
-- **FR-24** — Trace context propagates to the model gateway and tool servers so their
-  records join the session's trace.
-- **FR-25** — Loss of the audit export is detected and reported in readiness.
+- **FR-24** — Trace context and the session's ids propagate to the model gateway, and
+  trace context to tool servers when they exist, so their records can be joined to the
+  session's record.
+- **FR-25** — A call whose host audit row cannot be written is refused; readiness
+  reports the record unavailable when the App cannot insert into it or reach it; no
+  agent entry is lost silently (not yet met: ADR-010, open question).
 - **FR-26** — A completeness check identifies any session whose record has a gap.
 
 ### Subsystem: Model access through batten
