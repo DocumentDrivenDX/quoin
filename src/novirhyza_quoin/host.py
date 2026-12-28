@@ -40,6 +40,7 @@ from tether.client.postgres import PostgresResources, StorageLimits
 from . import about, search
 from .app import AGENTS, QuoinApplication
 from .collect import JOB, STARTS
+from .grants import write_person_rows
 from .limits import TURN_ENTRIES, agent_binding
 from .model import SERVICE
 from .sessions import route
@@ -152,6 +153,8 @@ async def opened(
     application.access.teams = application.memberships
     await local.open()
     try:
+        # The seed holds no person row; they are written as the batch role now the host is open.
+        await write_person_rows(local.tables, application.people)
         async with _sessions(local, lease_seconds) as sessions:
             agents = await _agents(local, models, sessions)
             recovery = asyncio.create_task(_recover(local, sessions, lease_seconds))
