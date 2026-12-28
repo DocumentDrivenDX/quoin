@@ -19,7 +19,14 @@ from pathlib import Path
 from typing import Any
 
 from .policy import readers
-from .seed import DOCUMENTS, ENGAGEMENTS, ENTITLEMENTS, GROUPS, PEOPLE
+from .seed import (
+    DOCUMENTS,
+    ENGAGEMENTS,
+    ENTITLEMENTS,
+    GROUP_ENTITLEMENTS,
+    GROUPS,
+    PEOPLE,
+)
 
 MODULE = "quoin"
 PATH = Path(__file__).with_name("models") / "quoin.umf.json"
@@ -680,7 +687,8 @@ def _seed_set() -> dict[str, object]:
         "conflict": "error",
         "rows": [
             *(_seed_row(record, values) for record, values in seed_rows(PEOPLE)),
-            *(_seed_row("Entitlement", astuple(row)) for row in ENTITLEMENTS),
+            # Person rows are not seeded: they name a person by an id the host gives at open.
+            *(_seed_row("Entitlement", astuple(row)) for row in GROUP_ENTITLEMENTS),
         ],
     }
 

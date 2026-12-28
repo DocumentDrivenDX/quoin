@@ -27,6 +27,7 @@ from typing import Literal, cast
 from batten.capabilities import Context, Hook, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome, Resource
 
+from .grants import grant_subject, login_of
 from .model import EXPIRES
 from .policy import READING, Entitlement, readers
 from .policy import Resource as Record
@@ -140,7 +141,7 @@ def _requested(call: OperationCall) -> tuple[str, _Change]:
     return engagement, _Change(
         adds,
         "group" if person is None else "person",
-        line(team if person is None else person),
+        line(team) if person is None else grant_subject(line(person)),
         ("engagement", engagement)
         if document is None
         else ("document", ident(document)),
@@ -171,7 +172,10 @@ def _live(rows: Iterable[Row]) -> list[Entitlement]:
         Entitlement(
             row["ent_id"],
             cast("Literal['person', 'group']", row["ent_subject_kind"]),
-            row["ent_subject"],
+            # Readers are keyed by login: a person row's subject is translated before them.
+            login_of(row["ent_subject"])
+            if row["ent_subject_kind"] == "person"
+            else row["ent_subject"],
             row["ent_action"],
             cast("Literal['engagement', 'document']", row["ent_resource_kind"]),
             row["ent_resource_id"],
@@ -234,7 +238,10 @@ class AccessHooks:
         self, call: OperationCall, records: BatchRecords
     ) -> dict[str, object]:
         engagement, change = _requested(call)
-        if (change.subject_kind, change.subject) == ("person", call.actor.subject):
+        if (change.subject_kind, change.subject) == (
+            "person",
+            grant_subject(call.actor.subject),
+        ):
             # Batten asks for `manage` on the engagement and does not look at its documents, so
             # an administrator kept from one document could otherwise let themselves back in.
             raise Refused("precondition_failed", "own_access")
@@ -266,7 +273,11 @@ class AccessHooks:
             "readers": sum(kind == "engagement" for kind, _id, _role in settled),
             # False may be a misspelled name, or somebody who has not been here yet.
             "subject_known": change.subject
-            in (self.teams if change.subject_kind == "group" else self.people.values()),
+            in (
+                self.teams
+                if change.subject_kind == "group"
+                else [grant_subject(login) for login in self.people.values()]
+            ),
         }
 
     def _check(

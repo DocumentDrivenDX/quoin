@@ -18,6 +18,7 @@ from batten.contracts import Operation, OperationCall, OperationOutcome
 from batten.vector import VectorError, collection
 
 from . import search
+from .grants import grant_subject
 from .model import EXPIRES, NATIVE_PEOPLE, RECORDS, seed_rows
 from .policy import Entitlement
 from .records import BatchRecords, Refused, fields
@@ -50,7 +51,7 @@ def entitlements(principals: Mapping[str, str]) -> list[Entitlement]:
             row,
             id=f"{row.id}-{person}-{_short(principals[person])}",
             subject_kind="person",
-            subject=principals[person],
+            subject=grant_subject(principals[person]),
         )
         for row in ENTITLEMENTS
         for person in (

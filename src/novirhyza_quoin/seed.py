@@ -123,3 +123,8 @@ ENTITLEMENTS = (
         "deny",
     ),
 )
+
+# A seed installs before any person has an identity of record, so it holds the group rows only.
+# The person rows are written once the host is open (`grants.py`).
+GROUP_ENTITLEMENTS = tuple(row for row in ENTITLEMENTS if row.subject_kind == "group")
+PERSON_ENTITLEMENTS = tuple(row for row in ENTITLEMENTS if row.subject_kind == "person")
