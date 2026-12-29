@@ -256,6 +256,8 @@ async def test_every_question_has_a_test() -> None:
         "compare",
         "application",
         "size",
+        "completeness",
+        "retention",
     }
 
 
@@ -629,6 +631,132 @@ async def test_a_model_row_with_no_agent_entry_says_who_made_the_call(
     }
 
 
+async def test_the_completeness_check_lists_each_lead_and_says_none_when_clean(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    with psycopg.connect(quoin.local.tables.server.get_uri()) as db:
+        clean = queries.run(
+            db, "completeness", {**EVERYTHING, "AUDIT_QUERY": "completeness"}
+        )
+    assert clean[1] == 0
+    assert clean[0][-1] == "leads: 0, the table shows no gap"
+    frames = [
+        synthetic("analyst", "list_engagements", "started", "c1"),
+        synthetic(
+            "analyst",
+            "agent:turn:engagement-qa",
+            "turn_started source_turn_id=t1",
+            "lost-2",
+        ),
+        synthetic(
+            "analyst",
+            "agent:model_call:engagement-qa",
+            "model_call status=ok finish_reason=stop model_call_id=gone-1 usage_complete=true",
+            "lost-3",
+            minutes_ago=0,
+        ),
+        synthetic(
+            "analyst",
+            "model:stream:assistant",
+            "ok in=1 out=1",
+            "by-person",
+            minutes_ago=0,
+        ),
+        # The application's own model call has no agent entry by design: not a lead.
+        synthetic(
+            "watcher",
+            "model:stream:screening",
+            "ok in=1 out=1",
+            "by-app",
+            minutes_ago=0,
+        ),
+    ]
+    with psycopg.connect(quoin.local.tables.server.get_uri()) as db:
+        for age, frame in frames:
+            db.execute(
+                INSERT.replace("(application,", "(at, application,", 1).replace(
+                    "VALUES (", "VALUES (now() - %s::interval, ", 1
+                ),
+                (
+                    age,
+                    "quoin",
+                    frame["actor"],
+                    frame["operation"],
+                    frame["invocation"],
+                    frame["status"],
+                    frame["mutation"],
+                    json.dumps(frame),
+                ),
+            )
+        out, leads = queries.run(
+            db, "completeness", {**EVERYTHING, "AUDIT_QUERY": "completeness"}
+        )
+        db.rollback()
+    # a call with no end, a turn that never ended, a tool-count difference (the agent's tool
+    # call is not here, so none), a model call the host lacks, and one the agent lacks, as a person
+    assert leads == 4
+    assert out[-1] == "leads: 4"
+    text = "\n".join(out)
+    assert "by-person" in text and "by-app" not in text and "gone-1" in text
+
+
+async def test_the_completeness_step_fails_when_there_is_a_lead(
+    quoin: Quoin, record: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = quoin.local.tables.server.get_uri()
+    monkeypatch.setenv("BATTEN_PROVISION_DATABASE_URL", url)
+    monkeypatch.setenv("AUDIT_QUERY", "completeness")
+    monkeypatch.setenv("AUDIT_DAYS", "30")
+    queries.main()  # a clean record returns
+    with psycopg.connect(url) as db:
+        db.execute(
+            "INSERT INTO batten_store.audit_events "
+            "(at, application, actor, operation, invocation, status, mutation, frame) "
+            "VALUES (now() - interval '1 hour', 'quoin', 'analyst', 'list_engagements', "
+            "'lead-1', 'started', false, '{}')"
+        )
+        db.commit()
+    try:
+        with pytest.raises(SystemExit) as stopped:
+            queries.main()
+        assert stopped.value.code == 1
+    finally:
+        # the table refuses UPDATE and DELETE: the lead is closed by its end row
+        with psycopg.connect(url) as db:
+            db.execute(
+                "INSERT INTO batten_store.audit_events "
+                "(at, application, actor, operation, invocation, status, mutation, frame) "
+                "VALUES (now() - interval '59 minutes', 'quoin', 'analyst', 'list_engagements', "
+                "'lead-1', 'succeeded', false, '{}')"
+            )
+            db.commit()
+
+
+async def test_the_retention_question_counts_what_a_period_would_reach(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    with pytest.raises(SystemExit, match="AUDIT_RETENTION_DAYS is required"):
+        ask_record(quoin, "retention")
+    with pytest.raises(SystemExit, match="AUDIT_RETENTION_DAYS must be"):
+        ask_record(quoin, "retention", AUDIT_RETENTION_DAYS="0")
+    total = int(ask_record(quoin, "size")[1].split()[0])
+    # Everything is younger than a year: nothing is reached, everything is kept.
+    year = ask_record(quoin, "retention", AUDIT_RETENTION_DAYS="365")
+    assert year[0].endswith(": 1") and year[1].split()[0] == "0"
+    assert year[2].endswith(": 1") and year[3].split()[0] == str(total)
+    frames = [
+        synthetic("analyst", "list_engagements", "succeeded", "old-1", minutes_ago=0)
+    ]
+    old = ask_with(
+        quoin,
+        [(f"{400 * 24 * 60} minutes", frames[0][1])],
+        "retention",
+        AUDIT_RETENTION_DAYS="365",
+    )
+    assert old[1].split()[0] == "1"
+    assert old[-1].endswith(" 1") and old[-2].endswith(": 1")
+
+
 async def test_a_cut_list_says_how_long_it_is(
     quoin: Quoin, record: dict[str, str]
 ) -> None:
@@ -697,6 +825,7 @@ async def test_no_question_prints_a_question_a_document_or_an_answer(
     everything: list[str] = []
     for name in queries.NAMES:
         settings: dict[str, str] = {
+            "AUDIT_RETENTION_DAYS": "1",
             "AUDIT_ACTOR": "analyst",
             "AUDIT_SESSION": record["analyst"],
             "AUDIT_ENGAGEMENT": HARBOR,
@@ -707,6 +836,7 @@ async def test_no_question_prints_a_question_a_document_or_an_answer(
             "failures",
             "tools",
             "compare",
+            "completeness",
             "workflow",
         }:
             settings = {}

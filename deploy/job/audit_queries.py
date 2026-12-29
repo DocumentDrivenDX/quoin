@@ -11,8 +11,10 @@ connection is a read-only transaction, so a query cannot change a row.
 Settings, all in `env` and all text: AUDIT_QUERY (required), AUDIT_DAYS (look back this many days,
 default 7, at most 366), AUDIT_LIMIT (most rows printed, default 200, at most 1000), AUDIT_ACTOR,
 AUDIT_SESSION, AUDIT_ENGAGEMENT, AUDIT_DOCUMENT, AUDIT_WORKFLOW, AUDIT_REASON, and
-AUDIT_APPLICATION_ACTORS (more names, separated by commas, that the application runs as).
-A list longer than AUDIT_LIMIT says how many rows it holds in all."""
+AUDIT_APPLICATION_ACTORS (more names, separated by commas, that the application runs as), and
+AUDIT_RETENTION_DAYS (the `retention` question only: the age, in days, to count the rows beyond).
+The `completeness` question ends the step with exit status 1 when it lists a lead, so a scheduled
+run of it fails where an operator looks. A list longer than AUDIT_LIMIT says how many rows it holds in all."""
 
 from __future__ import annotations
 
@@ -370,11 +372,63 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
         ],
     ),
 }
+
+# The completeness check of ADR-010 decision 5, from the table alone: what the lists of `failures`
+# and `compare` show that points at a call or an entry with no counterpart. Every row of these lists
+# is a lead; the step exits 1 when there is one. A model call the host made for a name the application
+# runs as has no agent entry by design and is not a lead. The call count of the window is not a list.
+_COMPARE = QUESTIONS["compare"][1]
+COMPLETENESS: list[tuple[str, str]] = [
+    QUESTIONS["failures"][1][2],
+    _COMPARE[0],
+    _COMPARE[1],
+    _COMPARE[2],
+    (
+        "model calls the host says went through and the agent has no entry for, made as a person "
+        "(at, name, operation, model call)",
+        "SELECT at, actor, operation, invocation "
+        f"FROM {TABLE} h WHERE at >= now() - make_interval(days => %(days)s) "
+        f"AND {MODELS_HOST} AND NOT actor = ANY(%(application)s){{where}} "
+        f"AND NOT EXISTS (SELECT 1 FROM {TABLE} a "
+        "WHERE a.application = h.application AND a.at BETWEEN h.at - interval '1 minute' "
+        "AND h.at + interval '1 minute' AND a.operation LIKE 'agent:model_call:%%' "
+        "AND a.status LIKE '%%model_call_id=' || h.invocation || '%%') " + LAST,
+    ),
+]
+QUESTIONS["completeness"] = (None, COMPLETENESS)
+# The rows a retention period would reach, for the owner's choice of one: nothing is removed.
+QUESTIONS["retention"] = (
+    "AUDIT_RETENTION_DAYS",
+    [
+        (
+            "rows older than AUDIT_RETENTION_DAYS (rows, oldest, newest of them, bytes of frames)",
+            f"SELECT count(*), min(at), max(at), coalesce(sum(octet_length(frame::text)), 0) "
+            f"FROM {TABLE} WHERE at < now() - make_interval(days => %(retention)s)",
+        ),
+        (
+            "rows kept at that age (rows, oldest)",
+            f"SELECT count(*), min(at) FROM {TABLE} "
+            "WHERE at >= now() - make_interval(days => %(retention)s)",
+        ),
+        (
+            "rows older than that, a month at a time (month, rows)",
+            f"SELECT date_trunc('month', at)::date, count(*) FROM {TABLE} "
+            "WHERE at < now() - make_interval(days => %(retention)s) GROUP BY 1 ORDER BY 1",
+        ),
+    ],
+)
 NAMES = tuple(QUESTIONS)
 
 
 def answer(db: psycopg.Connection[Any], name: str, env: Mapping[str, str]) -> list[str]:
     """The lines of one question's answer. It reads and changes nothing."""
+    return run(db, name, env)[0]
+
+
+def run(
+    db: psycopg.Connection[Any], name: str, env: Mapping[str, str]
+) -> tuple[list[str], int]:
+    """The lines of an answer, and for `completeness` the number of leads in it (else 0)."""
     if name not in QUESTIONS:
         sys.exit("AUDIT_QUERY must be one of: " + ", ".join(NAMES))
     needs, lists = QUESTIONS[name]
@@ -385,9 +439,13 @@ def answer(db: psycopg.Connection[Any], name: str, env: Mapping[str, str]) -> li
         "days": number(env, "AUDIT_DAYS", 7, 366),
         "limit": number(env, "AUDIT_LIMIT", 200, 1000),
         "application": application_actors(env),
+        "retention": number(env, "AUDIT_RETENTION_DAYS", 365, 36500)
+        if name == "retention"
+        else 0,
         **values,
     }
     out: list[str] = []
+    leads = 0
     for header, text in lists:
         # The text is this file's constants and the narrowing above: no setting's value is in it.
         query = cast(LiteralString, text.replace("{where}", where))
@@ -400,14 +458,21 @@ def answer(db: psycopg.Connection[Any], name: str, env: Mapping[str, str]) -> li
                 shown = f"{len(found)} shown of {total[0]}, cut by AUDIT_LIMIT"
         out.append(f"{header}: {shown}")
         out.extend(line(row) for row in found)
-    return out
+        if name == "completeness":
+            leads += len(found)
+    if name == "completeness":
+        out.append(f"leads: {leads}" if leads else "leads: 0, the table shows no gap")
+    return out, leads
 
 
 def main() -> None:
     name = os.environ.get("AUDIT_QUERY", "")
     with psycopg.connect(os.environ["BATTEN_PROVISION_DATABASE_URL"]) as db:
         db.read_only = True
-        print("\n".join(answer(db, name, os.environ)))
+        lines, leads = run(db, name, os.environ)
+        print("\n".join(lines))
+    if leads:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
