@@ -260,15 +260,24 @@ This page's earlier statement that a lost agent entry is "logged and nothing mor
 
 Batten has no switch for it, so `src/novirhyza_quoin/audit.py` does it from what Quoin passes to batten's
 agent runtime. A wrapper around the host's `capture` sees a failed write of an `agent:*` frame. The session is
-then refused its next model call, tool call and dispatch by the `authorize` hook, which batten asks before each:
-the turn ends with `model_denied` / `policy_denied`, and a new turn in that session is refused the same way.
+refused model calls, tool calls and dispatches by the `authorize` hook, which batten asks before each, from the
+moment the failure is seen: the turn ends with `model_denied` / `policy_denied`, and a new turn in that session is
+refused the same way.
 Reading the session stays allowed. The session stays stopped for the life of the process: its record has a hole,
 and a later successful write does not close it. Other sessions run on.
 
 What this does not cover:
 
-- **The entry whose write failed has already happened.** A tool that ran has run; the turn stops before the
-  next model or tool call. When the lost entry is a turn's last, nothing is left to stop in that turn, and the
+- **The stop is not ordered against the next call.** Batten hands an agent entry to a background task (Quoin
+  always sets `attributes`), which waits for the attributes hook (up to 2 s) and the previous write, then writes
+  (up to 5 s). The wrapper learns of a failure only when that write returns, and nothing makes `authorize` wait for
+  a write still in flight. A write that fails late, such as a database timeout, lets the turn go on through more
+  model and tool calls until the failure is seen. The local test passes because its failure is instant. So the stop
+  is "from when the failure is seen", not "before the next call". Closing it needs batten to let the application wait
+  for a session's pending agent writes before `authorize` answers (a flush hook): batten request, item 504. Not built.
+
+- **The entry whose write failed has already happened.** A tool that ran has run; the turn stops from
+  the point the failure is seen (above). When the lost entry is a turn's last, nothing is left to stop in that turn, and the
   next turn of the session is the one refused.
 - **Entries Tether's queue drops** (queue full, record too large, queue closed) never reach batten's write and
   never reach the wrapper. ADR-010 decision 2's loss lines at a clean stop are still the only sign of those. Closing
