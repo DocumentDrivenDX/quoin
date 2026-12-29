@@ -12,9 +12,11 @@ Settings, all in `env` and all text: AUDIT_QUERY (required), AUDIT_DAYS (look ba
 default 7, at most 366), AUDIT_LIMIT (most rows printed, default 200, at most 1000), AUDIT_ACTOR,
 AUDIT_SESSION, AUDIT_ENGAGEMENT, AUDIT_DOCUMENT, AUDIT_WORKFLOW, AUDIT_REASON, and
 AUDIT_APPLICATION_ACTORS (more names, separated by commas, that the application runs as), and
-AUDIT_RETENTION_DAYS (the `retention` question only: the age, in days, to count the rows beyond).
-The `completeness` question ends the step with exit status 1 when it lists a lead, so a scheduled
-run of it fails where an operator looks. A list longer than AUDIT_LIMIT says how many rows it holds in all."""
+AUDIT_RETENTION_DAYS (the `retention` question only, and required: the age, in days, to count the rows beyond; no period is chosen here).
+The `completeness` question takes none of the narrowing settings, defaults AUDIT_DAYS to 366, and
+ends the step with exit status 1 when it lists a lead and 2 when it could not look at the whole table
+(a window that does not reach the table's first row, an empty table), so a scheduled run of it fails
+where an operator looks. A list longer than AUDIT_LIMIT says how many rows it holds in all."""
 
 from __future__ import annotations
 
@@ -171,6 +173,63 @@ TOOLS_HOST = "frame ->> 'via' = 'tether' AND status = 'succeeded' AND operation 
 MODEL_CALL_ID = "substring(status from 'model_call_id=(\\S+)')"
 MODELS_AGENT = "operation LIKE 'agent:model_call:%%' AND status LIKE '%%status=ok%%'"
 MODELS_HOST = "operation LIKE 'model:stream:%%' AND status LIKE 'ok%%'"
+UNFINISHED_LIST = (
+    UNFINISHED_HEADER,
+    f"SELECT {SHOWN} {UNFINISHED}{{where}} {LAST}",
+)
+TURNS_DIFFER = (
+    "sessions whose turn starts and ends differ (session, person, starts, ends)",
+    f"SELECT invocation, actor, count(*) FILTER (WHERE {TURN_STARTS}), "
+    f"count(*) FILTER (WHERE {TURN_ENDS}) {BASE}{{where}} AND operation LIKE 'agent:turn:%%' "
+    f"GROUP BY 1, 2 HAVING count(*) FILTER (WHERE {TURN_STARTS}) "
+    f"<> count(*) FILTER (WHERE {TURN_ENDS}) "
+    f"AND min(at) < now() - make_interval(mins => {GRACE_MINUTES}) ORDER BY max(seq) DESC",
+)
+TOOLS_DIFFER = (
+    "person and day where the agent's and the host's tool call counts differ "
+    "(day, person, tool calls of the agent, of the host)",
+    f"SELECT at::date, actor, count(*) FILTER (WHERE {TOOLS_AGENT}), "
+    f"count(*) FILTER (WHERE {TOOLS_HOST}) {BASE}{{where}} GROUP BY 1, 2 "
+    f"HAVING count(*) FILTER (WHERE {TOOLS_AGENT}) <> count(*) FILTER (WHERE {TOOLS_HOST}) "
+    "ORDER BY 1 DESC, 2",
+)
+AGENT_MODEL_NO_HOST = (
+    "model calls the agent says went through and the host has no row for "
+    "(at, person, session, model call)",
+    f"SELECT at, actor, invocation, {MODEL_CALL_ID} FROM {TABLE} a "
+    "WHERE at >= now() - make_interval(days => %(days)s) "
+    f"AND {MODELS_AGENT}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} h "
+    "WHERE h.application = a.application AND h.invocation = "
+    "substring(a.status from 'model_call_id=(\\S+)') "
+    "AND h.operation LIKE 'model:stream:%%' AND h.status LIKE 'ok%%') " + LAST,
+)
+
+
+def host_model_no_agent(people_only: bool) -> tuple[str, str]:
+    """Model calls the host says went through and the agent has no entry for. The list of `compare`
+    labels each one `application` (a name the application runs as, whose scheduled screening has no agent
+    entry by design) or `person`; the leads of `completeness` are the people's alone."""
+    if people_only:
+        head = "(at, name, operation, model call, made by) made as a person"
+        extra = " AND NOT actor = ANY(%(application)s)"
+    else:
+        head = (
+            "(at, name, operation, model call, made by: `application` for a name the application runs as, "
+            "whose scheduled screening has no agent entry by design, or `person`)"
+        )
+        extra = ""
+    return (
+        "model calls the host says went through and the agent has no entry for " + head,
+        "SELECT at, actor, operation, invocation, "
+        f"CASE WHEN actor = ANY(%(application)s) THEN 'application' ELSE 'person' END FROM {TABLE} h "
+        "WHERE at >= now() - make_interval(days => %(days)s) "
+        f"AND {MODELS_HOST}{extra}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} a "
+        "WHERE a.application = h.application AND a.at BETWEEN h.at - interval '1 minute' "
+        "AND h.at + interval '1 minute' AND a.operation LIKE 'agent:model_call:%%' "
+        "AND a.status LIKE '%%model_call_id=' || h.invocation || '%%') " + LAST,
+    )
+
+
 # Each question: the setting it needs, and its lists. A list is a heading, then the query, in which
 # {where} is the narrowing the settings ask for. What each question means is in the page.
 QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
@@ -182,7 +241,7 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
                 "frames of the person",
                 f"SELECT at, operation, status, {ENGAGEMENT}, {DOCUMENT} {WINDOW}{{where}} {LAST}",
             ),
-            (UNFINISHED_HEADER, f"SELECT {SHOWN} {UNFINISHED}{{where}} {LAST}"),
+            UNFINISHED_LIST,
             UNFINISHED_ALL,
         ],
     ),
@@ -297,47 +356,7 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
     # model call id, which is the host row's invocation and is named in the agent's entry.
     "compare": (
         None,
-        [
-            (
-                "sessions whose turn starts and ends differ (session, person, starts, ends)",
-                f"SELECT invocation, actor, count(*) FILTER (WHERE {TURN_STARTS}), "
-                f"count(*) FILTER (WHERE {TURN_ENDS}) {BASE}{{where}} AND operation LIKE 'agent:turn:%%' "
-                f"GROUP BY 1, 2 HAVING count(*) FILTER (WHERE {TURN_STARTS}) "
-                f"<> count(*) FILTER (WHERE {TURN_ENDS}) "
-                f"AND min(at) < now() - make_interval(mins => {GRACE_MINUTES}) ORDER BY max(seq) DESC",
-            ),
-            (
-                "person and day where the agent's and the host's tool call counts differ "
-                "(day, person, tool calls of the agent, of the host)",
-                f"SELECT at::date, actor, count(*) FILTER (WHERE {TOOLS_AGENT}), "
-                f"count(*) FILTER (WHERE {TOOLS_HOST}) {BASE}{{where}} GROUP BY 1, 2 "
-                f"HAVING count(*) FILTER (WHERE {TOOLS_AGENT}) <> count(*) FILTER (WHERE {TOOLS_HOST}) "
-                "ORDER BY 1 DESC, 2",
-            ),
-            (
-                "model calls the agent says went through and the host has no row for "
-                "(at, person, session, model call)",
-                f"SELECT at, actor, invocation, {MODEL_CALL_ID} FROM {TABLE} a "
-                "WHERE at >= now() - make_interval(days => %(days)s) "
-                f"AND {MODELS_AGENT}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} h "
-                "WHERE h.application = a.application AND h.invocation = "
-                "substring(a.status from 'model_call_id=(\\S+)') "
-                "AND h.operation LIKE 'model:stream:%%' AND h.status LIKE 'ok%%') "
-                + LAST,
-            ),
-            (
-                "model calls the host says went through and the agent has no entry for "
-                "(at, name, operation, model call, made by: `application` for a name the application runs as, "
-                "whose scheduled screening has no agent entry by design, or `person`)",
-                "SELECT at, actor, operation, invocation, "
-                f"CASE WHEN actor = ANY(%(application)s) THEN 'application' ELSE 'person' END FROM {TABLE} h "
-                "WHERE at >= now() - make_interval(days => %(days)s) "
-                f"AND {MODELS_HOST}{{where}} AND NOT EXISTS (SELECT 1 FROM {TABLE} a "
-                "WHERE a.application = h.application AND a.at BETWEEN h.at - interval '1 minute' "
-                "AND h.at + interval '1 minute' AND a.operation LIKE 'agent:model_call:%%' "
-                "AND a.status LIKE '%%model_call_id=' || h.invocation || '%%') " + LAST,
-            ),
-        ],
+        [TURNS_DIFFER, TOOLS_DIFFER, AGENT_MODEL_NO_HOST, host_model_no_agent(False)],
     ),
     # The names the application runs as, and no person's. A name that is not listed is a person,
     # or an identity the list does not know: the second list shows every name.
@@ -373,27 +392,26 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
     ),
 }
 
-# The completeness check of ADR-010 decision 5, from the table alone: what the lists of `failures`
-# and `compare` show that points at a call or an entry with no counterpart. Every row of these lists
-# is a lead; the step exits 1 when there is one. A model call the host made for a name the application
-# runs as has no agent entry by design and is not a lead. The call count of the window is not a list.
-_COMPARE = QUESTIONS["compare"][1]
+# The completeness check of ADR-010 decision 5, from the table alone: the lists of `failures` and
+# `compare` that point at a call or an entry with no counterpart. Every row of these lists is a lead;
+# a model call the host made for a name the application runs as has no agent entry by design and is
+# not one. It looks at the whole table or says it did not: no narrowing setting is taken, and the
+# window must reach the table's first row (see `run`).
+NARROWING = (
+    "AUDIT_ACTOR",
+    "AUDIT_SESSION",
+    "AUDIT_ENGAGEMENT",
+    "AUDIT_DOCUMENT",
+    "AUDIT_WORKFLOW",
+    "AUDIT_REASON",
+)
+COMPLETENESS_DAYS = 366  # the most AUDIT_DAYS allows, and the default of this question
 COMPLETENESS: list[tuple[str, str]] = [
-    QUESTIONS["failures"][1][2],
-    _COMPARE[0],
-    _COMPARE[1],
-    _COMPARE[2],
-    (
-        "model calls the host says went through and the agent has no entry for, made as a person "
-        "(at, name, operation, model call)",
-        "SELECT at, actor, operation, invocation "
-        f"FROM {TABLE} h WHERE at >= now() - make_interval(days => %(days)s) "
-        f"AND {MODELS_HOST} AND NOT actor = ANY(%(application)s){{where}} "
-        f"AND NOT EXISTS (SELECT 1 FROM {TABLE} a "
-        "WHERE a.application = h.application AND a.at BETWEEN h.at - interval '1 minute' "
-        "AND h.at + interval '1 minute' AND a.operation LIKE 'agent:model_call:%%' "
-        "AND a.status LIKE '%%model_call_id=' || h.invocation || '%%') " + LAST,
-    ),
+    UNFINISHED_LIST,
+    TURNS_DIFFER,
+    TOOLS_DIFFER,
+    AGENT_MODEL_NO_HOST,
+    host_model_no_agent(True),
 ]
 QUESTIONS["completeness"] = (None, COMPLETENESS)
 # The rows a retention period would reach, for the owner's choice of one: nothing is removed.
@@ -425,54 +443,106 @@ def answer(db: psycopg.Connection[Any], name: str, env: Mapping[str, str]) -> li
     return run(db, name, env)[0]
 
 
+COMPLETE, LEADS, NOT_CHECKED = (
+    0,
+    1,
+    2,
+)  # the exit status of `completeness`; other questions give 0
+
+
 def run(
     db: psycopg.Connection[Any], name: str, env: Mapping[str, str]
 ) -> tuple[list[str], int]:
-    """The lines of an answer, and for `completeness` the number of leads in it (else 0)."""
+    """The lines of an answer and the step's exit status. Only `completeness` gives another than 0:
+    1 when it lists a lead, else 2 when it could not look at the whole table, else 0."""
     if name not in QUESTIONS:
         sys.exit("AUDIT_QUERY must be one of: " + ", ".join(NAMES))
     needs, lists = QUESTIONS[name]
     if needs is not None:
         require(env, needs)
     where, values = filters(env)
+    if name == "completeness" and where:
+        sys.exit(
+            "completeness looks at the whole table: do not set " + ", ".join(NARROWING)
+        )
     values = {
-        "days": number(env, "AUDIT_DAYS", 7, 366),
+        "days": number(
+            env, "AUDIT_DAYS", COMPLETENESS_DAYS if name == "completeness" else 7, 366
+        ),
         "limit": number(env, "AUDIT_LIMIT", 200, 1000),
         "application": application_actors(env),
-        "retention": number(env, "AUDIT_RETENTION_DAYS", 365, 36500)
+        "retention": number(env, "AUDIT_RETENTION_DAYS", 0, 36500)
         if name == "retention"
         else 0,
         **values,
     }
     out: list[str] = []
     leads = 0
+    cut = False
     for header, text in lists:
         # The text is this file's constants and the narrowing above: no setting's value is in it.
         query = cast(LiteralString, text.replace("{where}", where))
         found = db.execute(query, values).fetchall()
         shown = f"{len(found)}"
+        rows = len(found)
         if query.endswith(LIMIT):
             counted = f"SELECT count(*) FROM ({query.removesuffix(LIMIT)}) counted"
             total = db.execute(counted, values).fetchone()
             if total is not None and total[0] > len(found):
                 shown = f"{len(found)} shown of {total[0]}, cut by AUDIT_LIMIT"
+                rows = total[0]
         out.append(f"{header}: {shown}")
         out.extend(line(row) for row in found)
         if name == "completeness":
-            leads += len(found)
-    if name == "completeness":
-        out.append(f"leads: {leads}" if leads else "leads: 0, the table shows no gap")
-    return out, leads
+            leads += rows
+            cut = cut or rows > len(found)
+    if name != "completeness":
+        return out, 0
+    verdict, code = completeness_verdict(db, values, leads, cut)
+    return [*out, *verdict], code
+
+
+def completeness_verdict(
+    db: psycopg.Connection[Any], values: Mapping[str, Any], leads: int, cut: bool
+) -> tuple[list[str], int]:
+    """The last lines of `completeness`: the leads, and whether the window reached the first row."""
+    first = db.execute(
+        f"SELECT min(at), now() - make_interval(days => %(days)s) FROM {TABLE}", values
+    ).fetchone()
+    assert first is not None
+    start, window = first
+    unchecked = None
+    if start is None:
+        unchecked = "the table holds no rows"
+    elif start < window:
+        unchecked = (
+            f"the window of {values['days']} days begins after the table's first row "
+            f"({cell(start)}): raise AUDIT_DAYS, at most 366"
+        )
+    if leads:
+        out = [
+            f"leads: {leads}"
+            + (", the newest of each list shown, cut by AUDIT_LIMIT" if cut else "")
+        ]
+    elif unchecked is None:
+        out = [
+            f"leads: 0 in the window of {values['days']} days, which reaches the table's first row"
+        ]
+    else:
+        out = ["leads: 0 in the window"]
+    if unchecked:
+        out.append(f"not checked: {unchecked}")
+    return out, LEADS if leads else NOT_CHECKED if unchecked else COMPLETE
 
 
 def main() -> None:
     name = os.environ.get("AUDIT_QUERY", "")
     with psycopg.connect(os.environ["BATTEN_PROVISION_DATABASE_URL"]) as db:
         db.read_only = True
-        lines, leads = run(db, name, os.environ)
+        lines, code = run(db, name, os.environ)
         print("\n".join(lines))
-    if leads:
-        sys.exit(1)
+    if code:
+        sys.exit(code)
 
 
 if __name__ == "__main__":

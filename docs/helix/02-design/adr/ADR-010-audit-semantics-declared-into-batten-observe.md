@@ -83,8 +83,10 @@ attributes and denial codes, which the earlier text said batten lacked, are all 
    run's output holds people's subjects and document ids, so the operator deletes the run once it is
    read. A retention period and any wider reading are decided before real client records.
 5. **Completeness.** For the first deployment the operator runs the queries by hand. The question
-   `completeness` is the table-only check (it exits 1 on a lead, so a scheduled run of it fails visibly); running it on
-   a schedule waits for scheduled work on a workspace. Before real
+   `completeness` is the table-only check: it exits 1 on a lead and 2 when it could not look at the whole table, so a
+   scheduled run of it fails visibly; running it on a schedule waits for scheduled work on a workspace. It cannot
+   compare by session, since the host's rows carry no session; it pairs model calls by id and compares tool calls
+   by person and day. Before real
    client records, an automatic check compares, from the table alone, each session's agent frames with
    the host's frames of the same calls and lists every call with no recorded end. A comparison with the
    gateway's records follows when those can be read.

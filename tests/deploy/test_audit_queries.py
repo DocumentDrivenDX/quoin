@@ -639,9 +639,10 @@ async def test_the_completeness_check_lists_each_lead_and_says_none_when_clean(
             db, "completeness", {**EVERYTHING, "AUDIT_QUERY": "completeness"}
         )
     assert clean[1] == 0
-    assert clean[0][-1] == "leads: 0, the table shows no gap"
+    assert clean[0][-1].startswith("leads: 0 in the window of 30 days, which reaches")
     frames = [
         synthetic("analyst", "list_engagements", "started", "c1"),
+        synthetic("analyst", "list_engagements", "started", "c1b"),
         synthetic(
             "analyst",
             "agent:turn:engagement-qa",
@@ -688,16 +689,61 @@ async def test_the_completeness_check_lists_each_lead_and_says_none_when_clean(
                     json.dumps(frame),
                 ),
             )
-        out, leads = queries.run(
-            db, "completeness", {**EVERYTHING, "AUDIT_QUERY": "completeness"}
+        out, leads = queries.run(db, "completeness", {"AUDIT_QUERY": "completeness"})
+        # A cut list still counts every lead and says it was cut.
+        cut, _ = queries.run(
+            db, "completeness", {"AUDIT_QUERY": "completeness", "AUDIT_LIMIT": "1"}
         )
         db.rollback()
+    assert cut[-1] == "leads: 5, the newest of each list shown, cut by AUDIT_LIMIT"
     # a call with no end, a turn that never ended, a tool-count difference (the agent's tool
     # call is not here, so none), a model call the host lacks, and one the agent lacks, as a person
-    assert leads == 4
-    assert out[-1] == "leads: 4"
+    assert leads == 1 and out[-1] == "leads: 5"
     text = "\n".join(out)
     assert "by-person" in text and "by-app" not in text and "gone-1" in text
+
+
+async def test_completeness_never_says_complete_when_it_could_not_look_at_everything(
+    quoin: Quoin, record: dict[str, str]
+) -> None:
+    with pytest.raises(SystemExit, match="looks at the whole table"):
+        ask_record(quoin, "completeness", AUDIT_ACTOR="analyst")
+    with pytest.raises(SystemExit, match="looks at the whole table"):
+        ask_record(quoin, "completeness", AUDIT_ENGAGEMENT=HARBOR)
+    # A row 10 days old, and a window of one day: the first row is out of reach.
+    old = [
+        (
+            f"{10 * 24 * 60} minutes",
+            synthetic("x", "list_engagements", "succeeded", "o")[1],
+        )
+    ]
+    with psycopg.connect(quoin.local.tables.server.get_uri()) as db:
+        db.execute(
+            INSERT.replace("(application,", "(at, application,", 1).replace(
+                "VALUES (", "VALUES (now() - %s::interval, ", 1
+            ),
+            (
+                old[0][0],
+                "quoin",
+                "x",
+                "list_engagements",
+                "o",
+                "succeeded",
+                False,
+                "{}",
+            ),
+        )
+        short, code = queries.run(
+            db, "completeness", {"AUDIT_QUERY": "completeness", "AUDIT_DAYS": "1"}
+        )
+        whole, whole_code = queries.run(
+            db, "completeness", {"AUDIT_QUERY": "completeness"}
+        )
+        db.rollback()
+    assert code == queries.NOT_CHECKED
+    assert short[-2] == "leads: 0 in the window"
+    assert short[-1].startswith("not checked: the window of 1 days begins after")
+    assert whole_code == queries.COMPLETE and "no gap" not in whole[-1]
 
 
 async def test_the_completeness_step_fails_when_there_is_a_lead(
@@ -708,6 +754,12 @@ async def test_the_completeness_step_fails_when_there_is_a_lead(
     monkeypatch.setenv("AUDIT_QUERY", "completeness")
     monkeypatch.setenv("AUDIT_DAYS", "30")
     queries.main()  # a clean record returns
+    monkeypatch.setenv("AUDIT_DAYS", "1")
+    monkeypatch.setenv("AUDIT_QUERY", "retention")
+    monkeypatch.setenv("AUDIT_RETENTION_DAYS", "36500")
+    queries.main()  # the retention question exits 0 whatever it counts
+    monkeypatch.setenv("AUDIT_QUERY", "completeness")
+    monkeypatch.setenv("AUDIT_DAYS", "30")
     with psycopg.connect(url) as db:
         db.execute(
             "INSERT INTO batten_store.audit_events "
