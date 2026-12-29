@@ -1095,10 +1095,16 @@ curl -sS "$APP/api/operations/change_access" -H @- -H "origin: $APP" \
 Leave out `document_id` for the whole engagement and `expires_at` for no end. `"change": "remove"` ends
 an exclusion. Excluding another administrator from the whole engagement also ends their right to manage it.
 
-- `succeeded` means that it is in force. A person row names the person's permanent id (batten 0.1.0a7), which
-  Quoin takes from the people installed on the host: `not_found` with `person_not_known` means that no installed
-  person signs in as that name (check the spelling, or add the person first). An exclusion of somebody not yet
-  installed cannot be recorded.
+- `succeeded` with `"pending": false` means that it is in force. A person row names the person's permanent id
+  (batten 0.1.0a7), which Quoin takes from the people installed on the host. `"pending": true` means that no
+  installed person signs in as that name (check the spelling, or the person is not yet added or the host not
+  yet started again): Quoin keeps the exclusion by login in its own record and it decides nothing yet. At the
+  person's first visit (the page calls `refresh_access` when it opens) it becomes an ordinary row on their id; an
+  end given with it still holds. Send `"change": "remove"` with the same person, engagement and document to
+  withdraw it while it waits. A pending grant adds the table `pending_grants`: an installation made before it
+  needs the table upgrade of the standing operations, and the release's expected requests gain five batch
+  commands to approve (`add_pending`, `add_expiring_pending`, `remove_pending`, `list_pending_for_login`,
+  `list_engagement_pending`).
 - After `uncertain` or `unavailable`, send the same call with the same key again.
 - `own_access`: it is about you, or it would close the engagement to you. Somebody else must do it.
 - `key_reused`: this key already belongs to another change. Make a new one.

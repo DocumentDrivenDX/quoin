@@ -63,6 +63,8 @@ async def quoin(host: Quoin) -> AsyncGenerator[Quoin]:
     yield host
     access.people = {r: person for r, person in access.people.items() if r != ROLE}
     for engagement in (HARBOR, MEADOW):
+        for row in await waiting(host, engagement):
+            await batch(host, "remove_pending", pg_id=row["pg_id"])
         answer = await batch(
             host, "list_engagement_entitlements", doc_engagement=engagement
         )
@@ -158,7 +160,7 @@ async def test_a_team_is_added_and_removed(quoin: Quoin) -> None:
     assert await everyone(quoin) == READS
     team = {"engagement_id": MEADOW, "team": "harbor_team"}
     result = await changed(quoin, change="add", **team)
-    assert result == {"engagement_id": MEADOW, "readers": 2}
+    assert result == {"engagement_id": MEADOW, "readers": 2, "pending": False}
     # The analyst is on that team as well, and their exclusion still wins.
     assert await everyone(quoin) == {
         **READS,
@@ -240,34 +242,120 @@ async def test_adding_again_replaces_the_end(quoin: Quoin) -> None:
     assert await reads(quoin, "analyst") == {}
 
 
-async def test_a_person_added_after_the_install_reads_what_their_rows_allow(
-    quoin: Quoin,
-) -> None:
-    """As with a spare role: they are on the harbor team, and excluded from one document."""
-    out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
-    # A grant names the permanent id, which only an installed person has.
-    unknown = await quoin.change("lead", CHANGE, change="add", **out)
-    assert (unknown.status, unknown.code) == ("not_found", "person_not_known")
-    assert await reads(quoin, "newcomer") == {}
-    early = await quoin.change("newcomer", REFRESH)
-    assert (early.status, early.code) == ("precondition_failed", "no_role")
+async def waiting(quoin: Quoin, engagement: str = HARBOR) -> list[Mapping[str, str]]:
+    """The grants that wait for somebody to sign in."""
+    answer = await batch(quoin, "list_engagement_pending", doc_engagement=engagement)
+    table = cast("Mapping[str, list[Mapping[str, str]]]", answer["table"])
+    return table["rows"]
 
+
+async def deny_rows(quoin: Quoin, subject: str) -> list[str]:
+    """The ids of the entitlement rows of the harbor engagement that name this subject."""
+    answer = await batch(quoin, "list_engagement_entitlements", doc_engagement=HARBOR)
+    table = cast("Mapping[str, list[Mapping[str, str]]]", answer["table"])
+    return [r["ent_id"] for r in table["rows"] if r["ent_subject"] == subject]
+
+
+def install_newcomer(quoin: Quoin) -> None:
+    """The host starts again with the newcomer installed: they now have a role and an id."""
     access = hooks(quoin)
     access.people = {
         **access.people,
         ROLE: InstalledPerson(person_id(quoin, "newcomer"), "newcomer"),
     }
+
+
+async def test_a_grant_for_somebody_not_signed_in_waits_and_decides_nothing(
+    quoin: Quoin,
+) -> None:
+    out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
+    result = await changed(quoin, change="add", **out)
+    assert result == {"engagement_id": HARBOR, "readers": 3, "pending": True}
+    (kept,) = await waiting(quoin)
+    # By login, in its own record: no entitlement row names the login or anyone's id yet.
+    assert (kept["pg_login"], kept["pg_resource_id"], kept["pg_effect"]) == (
+        "newcomer",
+        COSTS,
+        "deny",
+    )
+    assert await deny_rows(quoin, "newcomer") == []
+    assert await deny_rows(quoin, person_id(quoin, "newcomer")) == []
+    assert await everyone(quoin) == READS
     assert await reads(quoin, "newcomer") == {}
-    for changes in (True, False):  # the second visit finds nothing to do
-        visit = await quoin.change("newcomer", REFRESH)
-        assert (visit.status, visit.result) == ("succeeded", {"changed": changes})
-    assert await reads(quoin, "newcomer") == {HARBOR: {PLAN, COSTS}}
-    await changed(quoin, change="add", **out)  # now that they are known, the exclusion
+
+
+async def test_a_waiting_grant_can_be_withdrawn(quoin: Quoin) -> None:
+    out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
+    await changed(quoin, change="add", **out)
+    again = await changed(quoin, change="add", **out)  # a new key: replaces, adds none
+    assert again["pending"] is True and len(await waiting(quoin)) == 1
+    gone = await changed(quoin, change="remove", **out)
+    assert gone["pending"] is True and await waiting(quoin) == []
+    install_newcomer(quoin)
+    await quoin.change("newcomer", REFRESH)
+    assert await reads(quoin, "newcomer") == {HARBOR: {PLAN, COSTS}}  # nothing to apply
+
+
+async def test_a_waiting_grant_becomes_a_grant_on_the_id_at_first_sign_in(
+    quoin: Quoin,
+) -> None:
+    """As with a spare role: they are on the harbor team, and excluded from one document."""
+    out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
+    await changed(quoin, change="add", **out)
+    assert await reads(quoin, "newcomer") == {}
+    early = await quoin.change("newcomer", REFRESH)
+    assert (early.status, early.code) == ("precondition_failed", "no_role")
+    assert len(await waiting(quoin)) == 1  # nothing happens before they are installed
+
+    install_newcomer(quoin)
+    assert await reads(quoin, "newcomer") == {}
+    assert len(await waiting(quoin)) == 1  # installed is not yet signed in
+    first = await quoin.change("newcomer", REFRESH)
+    assert (first.status, first.result) == ("succeeded", {"changed": True})
+    second = await quoin.change(
+        "newcomer", REFRESH
+    )  # the second visit finds nothing to do
+    assert (second.status, second.result) == ("succeeded", {"changed": False})
+    # Now an ordinary row on the id, and nothing waits any more.
+    assert await waiting(quoin) == []
+    assert len(await deny_rows(quoin, person_id(quoin, "newcomer"))) == 1
+    assert await deny_rows(quoin, "newcomer") == []
     assert await reads(quoin, "newcomer") == {HARBOR: {PLAN}}
     assert await everyone(quoin) == READS
-    # From here on they are in every later change.
+    # From here on they are in every later change, and by login it is a row on the id.
     await changed(quoin, change="add", engagement_id=MEADOW, team="harbor_team")
     assert await reads(quoin, "newcomer") == {HARBOR: {PLAN}, MEADOW: {NOTES}}
+    done = await changed(quoin, change="remove", **out)
+    assert done["pending"] is False
+    assert await deny_rows(quoin, person_id(quoin, "newcomer")) == []
+
+
+async def test_a_grant_that_ended_while_it_waited_is_not_applied(
+    quoin: Quoin,
+) -> None:
+    ends = datetime.now(UTC) + timedelta(seconds=2)
+    out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
+    await changed(quoin, change="add", **out, expires_at=ends.isoformat())
+    assert len(await waiting(quoin)) == 1
+    await ended(ends)
+    install_newcomer(quoin)
+    await quoin.change("newcomer", REFRESH)
+    assert await waiting(quoin) == []
+    assert await deny_rows(quoin, person_id(quoin, "newcomer")) == []
+    assert await reads(quoin, "newcomer") == {HARBOR: {PLAN, COSTS}}
+
+
+async def test_removing_by_login_ends_a_grant_that_waits_for_an_installed_person(
+    quoin: Quoin,
+) -> None:
+    """Installed since the grant was made, and not yet signed in: the later word counts."""
+    out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
+    await changed(quoin, change="add", **out)
+    install_newcomer(quoin)
+    await changed(quoin, change="remove", **out)
+    assert await waiting(quoin) == []
+    await quoin.change("newcomer", REFRESH)
+    assert await reads(quoin, "newcomer") == {HARBOR: {PLAN, COSTS}}
 
 
 async def test_only_an_administrator_of_the_engagement_changes_access(
