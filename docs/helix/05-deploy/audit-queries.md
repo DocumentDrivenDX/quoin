@@ -250,3 +250,32 @@ another fails when the pin moves. The test checks each answer; that nothing prin
 document's text or an answer; that the connection cannot write; that the table refuses a change or a removal;
 and, on frames written in batten's form for cases a local turn cannot make, the answers for a call with no end,
 a model outage and a difference in `compare`. It does not check anything on a workspace.
+
+## A lost agent entry stops the turn (local host only)
+
+**Status**: the owner decided that an agent entry that cannot be written stops the turn, the same rule as the
+host's rows. Built and **run locally only** (`tests/agent/test_audit_stop.py`, `tests/unit/test_audit_gate.py`).
+This page's earlier statement that a lost agent entry is "logged and nothing more" is still true of batten
+0.1.0a7 itself, and of a Databricks deployment (below); the local host no longer behaves that way.
+
+Batten has no switch for it, so `src/novirhyza_quoin/audit.py` does it from what Quoin passes to batten's
+agent runtime. A wrapper around the host's `capture` sees a failed write of an `agent:*` frame. The session is
+then refused its next model call, tool call and dispatch by the `authorize` hook, which batten asks before each:
+the turn ends with `model_denied` / `policy_denied`, and a new turn in that session is refused the same way.
+Reading the session stays allowed. The session stays stopped for the life of the process: its record has a hole,
+and a later successful write does not close it. Other sessions run on.
+
+What this does not cover:
+
+- **The entry whose write failed has already happened.** A tool that ran has run; the turn stops before the
+  next model or tool call. When the lost entry is a turn's last, nothing is left to stop in that turn, and the
+  next turn of the session is the one refused.
+- **Entries Tether's queue drops** (queue full, record too large, queue closed) never reach batten's write and
+  never reach the wrapper. ADR-010 decision 2's loss lines at a clean stop are still the only sign of those. Closing
+  that needs a change in Tether.
+- **A restart** forgets which sessions were stopped (kept in memory).
+- **Databricks.** There the runtime and its `capture` are batten's (`batten/hosting/databricks/_agents.py`
+  passes its own log), and Quoin's `AgentOperator` takes the hooks but not the capture. The stop is not in force
+  on a workspace until batten takes it, or lets the application pass a capture.
+- Batten still counts the failed write and fails the host's close with `agent audit records were lost: failed=<n>`;
+  that is unchanged.

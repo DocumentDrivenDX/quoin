@@ -39,6 +39,7 @@ from tether.client.postgres import PostgresResources, StorageLimits
 
 from . import about, search
 from .app import AGENTS, QuoinApplication
+from .audit import AuditGate
 from .collect import JOB, STARTS
 from .grants import write_person_rows
 from .limits import TURN_ENTRIES, agent_binding
@@ -111,6 +112,7 @@ class Host:
     local: LocalRuntime
     agents: AgentRuntime
     sessions: PostgresResources
+    audit: AuditGate
 
 
 async def run_watches(host: Host, cadence: str) -> dict[str, int]:
@@ -161,10 +163,11 @@ async def opened(
         }
         await write_person_rows(local.tables, ids)
         async with _sessions(local, lease_seconds) as sessions:
-            agents = await _agents(local, models, sessions)
+            audit = AuditGate(local.observations)
+            agents = await _agents(local, models, sessions, audit)
             recovery = asyncio.create_task(_recover(local, sessions, lease_seconds))
             try:
-                yield Host(local, agents, sessions)
+                yield Host(local, agents, sessions, audit)
             finally:
                 recovery.cancel()
                 with suppress(asyncio.CancelledError):
@@ -175,7 +178,10 @@ async def opened(
 
 
 async def _agents(
-    local: LocalRuntime, models: ModelBindingConfig, sessions: PostgresResources
+    local: LocalRuntime,
+    models: ModelBindingConfig,
+    sessions: PostgresResources,
+    audit: AuditGate,
 ) -> AgentRuntime:
     aliases = parse_aliases(MODEL_SETTINGS)
     runtime = await AgentRuntime.open(
@@ -185,7 +191,7 @@ async def _agents(
         settings=AGENTS,
         model=models,
         aliases=aliases,
-        capture=local.observations,
+        capture=audit,
         binding=replace(
             agent_binding("demo", model_seconds=30, turn_entries=TURN_ENTRIES),
             storage=sessions.storage,
@@ -193,7 +199,7 @@ async def _agents(
         guard=local.capabilities.permissions.operation_guard
         or declared_grants(parse_agents(AGENTS), aliases),
         facts=about.FACTS,
-        authorize=about.authorize(_ask(local)),
+        authorize=audit.authorize(about.authorize(_ask(local))),
         attributes=about.attributes(_ask(local)),
     )
 
