@@ -27,7 +27,7 @@ from typing import Literal, cast
 from batten.capabilities import Context, Hook, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome, Resource
 
-from .grants import grant_subject, login_of
+from .grants import Installed, UnknownPerson, grant_subject, login_of
 from .model import EXPIRES
 from .policy import READING, Entitlement, readers
 from .policy import Resource as Record
@@ -122,7 +122,7 @@ class _Found:
     written: frozenset[Reader]
 
 
-def _requested(call: OperationCall) -> tuple[str, _Change]:
+def _requested(call: OperationCall, people: Installed) -> tuple[str, _Change]:
     given = fields(
         replace(call, inputs={**dict.fromkeys(OPTIONAL), **call.inputs}),
         "engagement_id",
@@ -138,10 +138,18 @@ def _requested(call: OperationCall) -> tuple[str, _Change]:
         raise Refused("invalid", "invalid")
     if (document is not None and person is None) or (ends is not None and not adds):
         raise Refused("invalid", "invalid")  # a team is for a whole engagement
+    if person is None:
+        subject = line(team)
+    else:
+        try:
+            subject = grant_subject(people, line(person))
+        except UnknownPerson:
+            # A grant names the permanent id, which only an installed person has.
+            raise Refused("not_found", "person_not_known") from None
     return engagement, _Change(
         adds,
         "group" if person is None else "person",
-        line(team) if person is None else grant_subject(line(person)),
+        subject,
         ("engagement", engagement)
         if document is None
         else ("document", ident(document)),
@@ -165,7 +173,7 @@ def _read_end(value: object) -> str:
     return str(value["timestamp"]) if isinstance(value, Mapping) else ""
 
 
-def _live(rows: Iterable[Row]) -> list[Entitlement]:
+def _live(rows: Iterable[Row], people: Installed) -> list[Entitlement]:
     """The rows that hold now, by the same clock and rule as batten's own decision."""
     now = datetime.now(UTC)
     return [
@@ -173,7 +181,7 @@ def _live(rows: Iterable[Row]) -> list[Entitlement]:
             row["ent_id"],
             cast("Literal['person', 'group']", row["ent_subject_kind"]),
             # Readers are keyed by login: a person row's subject is translated before them.
-            login_of(row["ent_subject"])
+            login_of(people, row["ent_subject"])
             if row["ent_subject_kind"] == "person"
             else row["ent_subject"],
             row["ent_action"],
@@ -207,11 +215,11 @@ Work = Callable[[OperationCall, BatchRecords], Awaitable[dict[str, object]]]
 
 
 class AccessHooks:
-    """`people` is the host's own map of database role to person, read at each call, so that it
-    may change while the host runs. `teams` gives the members of each team the host knows."""
+    """`people` is the host's own map of database role to installed person (id and login), read at
+    each call, because the host fills it when it opens. `teams` gives the members of each team the host knows."""
 
     def __init__(self) -> None:
-        self.people: Mapping[str, str] = {}
+        self.people: Installed = {}
         self.teams: Mapping[str, Sequence[str]] = {}
 
     def hooks(self) -> dict[str, Hook]:
@@ -237,11 +245,12 @@ class AccessHooks:
     async def _change(
         self, call: OperationCall, records: BatchRecords
     ) -> dict[str, object]:
-        engagement, change = _requested(call)
-        if (change.subject_kind, change.subject) == (
-            "person",
-            grant_subject(call.actor.subject),
-        ):
+        engagement, change = _requested(call, self.people)
+        if (
+            call.person_id is None
+        ):  # the host names every person here; refuse what it does not
+            raise Refused("precondition_failed", "own_access")
+        if (change.subject_kind, change.subject) == ("person", call.person_id):
             # Batten asks for `manage` on the engagement and does not look at its documents, so
             # an administrator kept from one document could otherwise let themselves back in.
             raise Refused("precondition_failed", "own_access")
@@ -271,13 +280,6 @@ class AccessHooks:
         return {
             "engagement_id": engagement,
             "readers": sum(kind == "engagement" for kind, _id, _role in settled),
-            # False may be a misspelled name, or somebody who has not been here yet.
-            "subject_known": change.subject
-            in (
-                self.teams
-                if change.subject_kind == "group"
-                else [grant_subject(login) for login in self.people.values()]
-            ),
         }
 
     def _check(
@@ -285,7 +287,7 @@ class AccessHooks:
     ) -> None:
         """Refuse, before anything is written, what would be worked out wrongly or could not
         be undone by the person who does it."""
-        rows = _live(after)
+        rows = _live(after, self.people)
         for row in rows:
             if (
                 row.action in READING
@@ -301,7 +303,7 @@ class AccessHooks:
         self, call: OperationCall, records: BatchRecords
     ) -> dict[str, object]:
         fields(call)
-        mine = [r for r, person in self.people.items() if person == call.actor.subject]
+        mine = [r for r, p in self.people.items() if p.login == call.actor.subject]
         if not mine:
             raise Refused("precondition_failed", "no_role")
         return {"changed": await self.expand(call, records, mine[0])}
@@ -348,10 +350,10 @@ class AccessHooks:
         )
 
     def _wanted(self, found: _Found) -> frozenset[Reader]:
-        rows = _live(found.rows)
+        rows = _live(found.rows, self.people)
         top: Record = ("engagement", found.engagement)
         chains = [(top,), *((("document", doc), top) for doc in found.documents)]
-        people = dict(self.people)
+        people = {role: p.login for role, p in self.people.items()}
         return frozenset(
             (*chain[0], role)
             for chain in chains

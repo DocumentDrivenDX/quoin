@@ -154,7 +154,12 @@ async def opened(
     await local.open()
     try:
         # The seed holds no person row; they are written as the batch role now the host is open.
-        await write_person_rows(local.tables, application.people)
+        ids = {
+            login: found
+            for login in application.people
+            if (found := local.person_id(login)) is not None
+        }
+        await write_person_rows(local.tables, ids)
         async with _sessions(local, lease_seconds) as sessions:
             agents = await _agents(local, models, sessions)
             recovery = asyncio.create_task(_recover(local, sessions, lease_seconds))

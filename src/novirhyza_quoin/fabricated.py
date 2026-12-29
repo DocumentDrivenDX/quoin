@@ -14,11 +14,16 @@ from collections.abc import Mapping
 from dataclasses import astuple, replace
 
 from batten.capabilities import Context, Hook, Proceed
-from batten.contracts import Operation, OperationCall, OperationOutcome
+from batten.contracts import (
+    InstalledPerson,
+    Operation,
+    OperationCall,
+    OperationOutcome,
+)
 from batten.vector import VectorError, collection
 
 from . import search
-from .grants import grant_subject
+from .grants import Installed
 from .model import EXPIRES, NATIVE_PEOPLE, RECORDS, seed_rows
 from .policy import Entitlement
 from .records import BatchRecords, Refused, fields
@@ -42,31 +47,32 @@ def _short(principal: str) -> str:
     return hashlib.sha256(principal.encode()).hexdigest()[:12]
 
 
-def entitlements(principals: Mapping[str, str]) -> list[Entitlement]:
-    """The seed's rows about these people. A workspace has none of the seed's groups, so a
+def entitlements(people: Mapping[str, InstalledPerson]) -> list[Entitlement]:
+    """The seed's rows about these people (fabricated name to installed person), each naming the
+    person by their permanent id. A workspace has none of the seed's groups, so a
     group's row becomes one for each member. The id depends on who that is: when a fabricated
     person is later somebody else, they get a row of their own. It does not show the address."""
     return [
         replace(
             row,
-            id=f"{row.id}-{person}-{_short(principals[person])}",
+            id=f"{row.id}-{person}-{_short(people[person].login)}",
             subject_kind="person",
-            subject=grant_subject(principals[person]),
+            subject=people[person].id,
         )
         for row in ENTITLEMENTS
         for person in (
             [row.subject] if row.subject_kind == "person" else GROUPS[row.subject]
         )
-        if person in principals
+        if person in people
     ]
 
 
-def rows(principals: Mapping[str, str]) -> list[Row]:
-    """Every row, as (record, values), in the order to write them. `principals` gives the
-    person of the workspace who stands in for each fabricated one that has somebody."""
-    policy = sorted(entitlements(principals), key=lambda row: row.effect != "deny")
+def rows(people: Mapping[str, InstalledPerson]) -> list[Row]:
+    """Every row, as (record, values), in the order to write them. `people` gives the person of
+    the workspace who stands in for each fabricated one that has somebody."""
+    policy = sorted(entitlements(people), key=lambda row: row.effect != "deny")
     found: list[Row] = [
-        *seed_rows(principals),
+        *seed_rows(people),
         *(("Entitlement", astuple(row)) for row in policy),
     ]
     order = list(COMMANDS)
@@ -79,7 +85,7 @@ class Loader:
 
     def __init__(self, *, indexes: bool = True) -> None:
         self._indexes = indexes
-        self.people: Mapping[str, str] = {}  # set when the host opens the tables
+        self.people: Installed = {}  # the host's map, set when it opens the tables
 
     def hooks(self) -> dict[str, Hook]:
         return {OPERATION.id: self._load}

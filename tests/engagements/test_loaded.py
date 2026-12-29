@@ -40,7 +40,7 @@ async def empty(tmp_path_factory: pytest.TempPathFactory) -> AsyncGenerator[Quoi
     def execution(
         tables: TablePort, people: Mapping[str, InstalledPerson]
     ) -> Execution:
-        loader.people = {role: person.login for role, person in people.items()}
+        loader.people = people
         return execute(tables, people)
 
     batch = cast("dict[str, list[str]]", app.capability_settings["batch_tables"])

@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
-from batten.contracts import OperationOutcome
+from batten.contracts import InstalledPerson, OperationOutcome
 from batten.notify.memory import Outbox
 from batten.tether import RecordingPort
 from conftest import Quoin, Switch, installation
@@ -71,15 +71,26 @@ async def quoin(host: Quoin) -> AsyncGenerator[Quoin]:
             await batch(host, "remove_entitlement", ent_id=row["ent_id"])
     names = [name for name in RECORDS["Entitlement"][1] if name != EXPIRES]
     for row in ENTITLEMENTS:
+        # A person row names the person's permanent id, as the host minted it.
+        if row.subject_kind == "person":
+            row = replace(row, subject=person_id(host, row.subject))
         values = dict(zip(names, astuple(row), strict=True))
         await batch(host, "add_entitlement", **values)
     for engagement in (HARBOR, MEADOW):  # any change settles the whole engagement
-        nobody = {"engagement_id": engagement, "person": "nobody"}
+        # Removing a row nobody holds writes nothing and settles the access rows.
+        nobody = {"engagement_id": engagement, "person": "guest"}
         await changed(host, change="remove", **nobody)
 
 
 def hooks(quoin: Quoin) -> AccessHooks:
     return cast("QuoinApplication", quoin.local.application).access
+
+
+def person_id(quoin: Quoin, login: str) -> str:
+    """The permanent id the host minted for a fixture person: what a person row names."""
+    found = quoin.local.person_id(login)
+    assert found is not None
+    return found
 
 
 async def batch(quoin: Quoin, command: str, **inputs: str) -> Mapping[str, object]:
@@ -147,7 +158,7 @@ async def test_a_team_is_added_and_removed(quoin: Quoin) -> None:
     assert await everyone(quoin) == READS
     team = {"engagement_id": MEADOW, "team": "harbor_team"}
     result = await changed(quoin, change="add", **team)
-    assert result == {"engagement_id": MEADOW, "readers": 2, "subject_known": True}
+    assert result == {"engagement_id": MEADOW, "readers": 2}
     # The analyst is on that team as well, and their exclusion still wins.
     assert await everyone(quoin) == {
         **READS,
@@ -234,17 +245,24 @@ async def test_a_person_added_after_the_install_reads_what_their_rows_allow(
 ) -> None:
     """As with a spare role: they are on the harbor team, and excluded from one document."""
     out = {"engagement_id": HARBOR, "person": "newcomer", "document_id": COSTS}
-    assert (await changed(quoin, change="add", **out))["subject_known"] is False
+    # A grant names the permanent id, which only an installed person has.
+    unknown = await quoin.change("lead", CHANGE, change="add", **out)
+    assert (unknown.status, unknown.code) == ("not_found", "person_not_known")
     assert await reads(quoin, "newcomer") == {}
     early = await quoin.change("newcomer", REFRESH)
     assert (early.status, early.code) == ("precondition_failed", "no_role")
 
     access = hooks(quoin)
-    access.people = {**access.people, ROLE: "newcomer"}
+    access.people = {
+        **access.people,
+        ROLE: InstalledPerson(person_id(quoin, "newcomer"), "newcomer"),
+    }
     assert await reads(quoin, "newcomer") == {}
     for changes in (True, False):  # the second visit finds nothing to do
         visit = await quoin.change("newcomer", REFRESH)
         assert (visit.status, visit.result) == ("succeeded", {"changed": changes})
+    assert await reads(quoin, "newcomer") == {HARBOR: {PLAN, COSTS}}
+    await changed(quoin, change="add", **out)  # now that they are known, the exclusion
     assert await reads(quoin, "newcomer") == {HARBOR: {PLAN}}
     assert await everyone(quoin) == READS
     # From here on they are in every later change.
@@ -282,7 +300,7 @@ async def test_an_administrator_does_not_change_their_own_exclusion(
         "add_entitlement",
         ent_id="ent-lead-exclusion",
         ent_subject_kind="person",
-        ent_subject="lead",
+        ent_subject=person_id(quoin, "lead"),
         ent_action="*",
         ent_resource_kind="document",
         ent_resource_id=COSTS,

@@ -24,6 +24,7 @@ from batten.tables import TablePort
 from . import access, alerts, collect, operations, public_web, research, search, watch
 from .access import AccessHooks, merged
 from .collect import CollectHooks
+from .grants import Logins
 from .model import DATABASE, NATIVE_PEOPLE, PATH, SERVICE
 from .operations import EngagementOperations
 from .records import Records
@@ -86,11 +87,10 @@ class Hooks:
     def execution(
         self, tables: TablePort, installed: Mapping[str, InstalledPerson]
     ) -> QuoinOperations:
-        # Batten hands over each role's person id and login; Quoin's readers are keyed by login.
-        people = {role: person.login for role, person in installed.items()}
+        # The host's own map, filled when it opens: kept as it is, read when a call runs.
         found = QuoinOperations(tables)
-        self.access.people = people
-        self.collecting.admission.people = people
+        self.access.people = installed
+        self.collecting.admission.people = Logins(installed)
         # A hook gets no table port from batten, and these read the withheld terms first.
         self.web.records = self.watch.records = found.records
         return found

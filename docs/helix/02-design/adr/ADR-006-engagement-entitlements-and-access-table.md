@@ -119,8 +119,9 @@ only declarations and data.
    could not undo it: batten finds an engagement as the caller. An administrator **can** exclude
    another administrator. An exclusion from the whole engagement is from every action, so it takes
    `manage` away from that person too, until somebody else ends it. It refuses a team whose members the host does
-   not know (`team_not_known`). An exclusion of somebody Quoin has not seen is accepted, and the
-   answer says so (`subject_known`).
+   not know (`team_not_known`). A person row names the permanent id (batten SD-042), which Quoin takes from the
+   people installed on the host, so a change about somebody who is not installed is refused (`person_not_known`);
+   the answer no longer says whether the subject is known.
 4. **Refusals by surface** (CONTRACT-035 error semantics and Tether binding):
 
    | Surface | Condition | Refusal |

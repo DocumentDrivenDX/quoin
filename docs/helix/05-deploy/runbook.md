@@ -135,7 +135,7 @@ export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no 
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the release tag below, for its scripts (the wheels come from PyPI)
 export BATTEN_COMMIT=ab269caa073967152cf6c7501e0644fda9be08f4   # tag v0.1.0a7
-git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # the release; it carries 327 (approve-release), 329 (authors from the variable) and 336 (approve-release reads one listing; shortened options refused), after 318 and 296
+git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # the release; it carries 327 (approve-release), 329 (authors from the variable; replaced in 0.1.0a7 by the preparation's `--authors`) and 336 (approve-release reads one listing; shortened options refused), after 318 and 296
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
 ```
@@ -265,7 +265,8 @@ that is filled in.
    "$REL/prep-venv/bin/python" "$BATTEN/scripts/prepare_databricks_app.py" "$SRC/quoin.bab" "$SRC/deployment" \
      "$REL/identities.json" postgres:quoin --capabilities "$REL/capabilities.json" \
      --data-binding "$REL/data-binding.json" --embedded --wheels "$SRC/wheels" \
-     --operator-install "$REL/operator-requirements.txt"
+     --operator-install "$REL/operator-requirements.txt" \
+     --authors user:<address>[,user:<address>...]   # or, deliberately, --no-authors (item 5)
      # with jobs: --jobs "$REL/jobs.json"
    ```
 
@@ -274,7 +275,7 @@ that is filled in.
 `umf-migration-runtime`, with the hashes of Batten's four wheels. Quoin's own wheel is left out: the operator
 check refuses it. It must be outside `$SRC`.
 
-It prints the environment SHA-256 and names every operation that nobody may call. Read the documents
+It prints the environment SHA-256 and the authors it wrote (or that none are named), and names every operation that nobody may call. Read the documents
 it wrote. Record the SHA-256; it goes into `app.yaml`, and the host refuses documents that differ.
 It also writes `$SRC/requirements.txt` and declares its hash and the five wheels' names, versions and
 hashes in `deployment/application.umf.json`. Ship that file unchanged. At start the host refuses an
@@ -302,36 +303,28 @@ install file other than the declared one. Run the preparation again after any ch
    operator lock, and the operator check refuses it if anything else is installed (the application's own
    wheel included). Both targets are locked: macOS 14 or later on arm64, and Linux x86_64, with CPython 3.11.
 
-5. **Name the authors of the release.** Decide, before the App first starts, who counts as an author: everyone who
-   wrote or changed this release's documents, code or permission list, or who built it. **No author may approve the
-   release's requests**; batten refuses it (`approval_self`). The authors are a required input of
-   `scripts/prepare_app_yaml.py`, which writes `app.yaml` from the committed template (the committed files hold a
-   marked placeholder that batten would take for an author who matches nobody, so the script always replaces it, and
-   refuses to finish without the authors):
+5. **The release's authors, and `app.yaml`.** Decide, before the preparation of item 3, who counts as an author:
+   everyone who wrote or changed this release's documents, code or permission list, or who built it. **No author may
+   approve the release's requests**; batten refuses it (`approval_self`). Since batten 0.1.0a7 the authors are part of
+   the environment document: the preparation of item 3 writes them from `--authors user:<address>[,user:<address>...]`
+   (the principal form that the approver gives with `--as`; batten refuses an entry that is not well formed, and compares
+   authors and approver without letter case), prints them beside the digest, and **refuses to run with neither
+   `--authors` nor `--no-authors`**. An empty list is possible only by saying so with `--no-authors`, which prints that
+   the stop on an author approving their own release is off for this deployment (a one-person rehearsal needs it; a standing
+   deployment names its authors). The authors are part of what the digest covers: a change of authors is a new digest and
+   a new release to approve, and the first submit of a revision fixes its authors for good.
+   **`BATTEN_MANIFEST_AUTHORS` is gone**: an App or job that finds it set refuses to start, so it must be in neither
+   `app.yaml` nor a job's settings (the committed templates do not have it), and a job gets its authors from the
+   same document as the App. Then write `app.yaml` from the committed template with the digest the preparation printed
+   (`scripts/prepare_app_yaml.py` refuses to finish while a value marked "fill in" is left):
 
    ```sh
    python3 scripts/prepare_app_yaml.py deploy/app.yaml "$SRC/app.yaml" \
      --origin https://<the App's address> --digest <the SHA-256 the preparation printed> \
-     --endpoint projects/$NAME/branches/production/endpoints/primary \
-     --author user:<workspace user name> [--author user:<workspace user name> ...]
+     --endpoint projects/$NAME/branches/production/endpoints/primary
    ```
 
-   The App and every job **refuse to start**, before anything is submitted, unless `BATTEN_MANIFEST_AUTHORS` holds one or more entries of that form (no space or control character, `<`, `>` or comma, at most 128 characters) or `quoin-settings.json` of the deployment folder says `"release_has_no_authors": true` with the authors line absent (`--no-authors --settings` writes both); both together are refused. That file is the one place for the statement on both entries: the App reads it from its `deployment/` folder, a job from the deployment folder it is given. A hand-edited line is checked the same way. Each entry is `user:` plus the workspace user name **exactly as the workspace reports it for that person**,
-   letter case included: the person signs in, or you read it with `databricks current-user me` on their profile
-   (`userName`), or in the workspace's user list. Batten at the pin (`0f4595d0`) compares the entries with letter case kept (from its pull request 338 it compares
-   without case, and refuses an entry that is not `user:` in lower case plus a name without white space or control
-   characters, at most 128 characters), and the step script builds `--as` from the name the same way, so **at the pin an
-   author written with another spelling is not stopped**; the exact spelling is right under both.
-   Quoin does not change the case. An empty list is possible only by saying so, with `--no-authors --settings "$SRC/deployment/quoin-settings.json"`, which writes the statement into that file (other
-   keys kept), takes the authors line out of `app.yaml` and prints that the stop on self-approval is off for this
-   release (a one-person rehearsal needs it); without either the script writes nothing. Given `--author` and `--settings`, it takes
-   the statement out of the file. The local host and development runs do not need the variable; the check is Quoin's Databricks
-   entries only. On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
-   The authors are fixed when the App first submits this revision's requests, which is its first start: a list set
-   later changes nothing for that revision, and a mistake needs a new release revision. Quoin passes batten no list
-   of its own, so the variable is the only source (batten refuses to start when both are set and differ), and for
-   scheduled jobs (step 9) the same value goes to each job as `--setting BATTEN_MANIFEST_AUTHORS=<the value of app.yaml>` of `job-definitions` (step 9); batten hands a job only the names of its own list, and this is one. The host logs a warning at start when the
-   configured authors are not the ones recorded for its revision.
+   On the shared person role use `deploy/shared/app.yaml` as the template (it has no `--endpoint`).
 
 ### 4. Provision the stores
 
@@ -669,15 +662,13 @@ login, the App's, and step 5 let that login act as the batch role.
 
    ```sh
    python -P -m batten.hosting.databricks job-definitions "$SRC/quoin.bab" "$SRC/deployment" \
-     --setting BATTEN_MANIFEST_AUTHORS=<the value in app.yaml, the same as the App's> \
      --task-template task.json --bundle-path <path> --deployment-path <path> \
      --entry-point novirhyza-quoin:novirhyza-quoin-job
    ```
 
-   **Authors reach a job only this way.** A job refuses to start without them. Batten gives a job only the settings
-   named on `--setting`, and `BATTEN_MANIFEST_AUTHORS` is one of its names. A release with no authors (`--no-authors`) passes no
-   `--setting` for it; the job reads `"release_has_no_authors": true` from `quoin-settings.json` in the deployment folder
-   (below), which `prepare_app_yaml.py --no-authors --settings` wrote. A job given both, or neither, refuses.
+   **A job's authors are in the environment document**, the one the App reads, which item 3 of step 3 wrote with
+   `--authors` (or `--no-authors`). A job that finds `BATTEN_MANIFEST_AUTHORS` set refuses to start, so give it no
+   `--setting` for it.
 
 2. Create each one with `databricks jobs create --json @<file>`. Whoever does it needs
    `servicePrincipal.user` on the App's service principal, which the jobs run as. Pause both
@@ -981,8 +972,6 @@ In `app.yaml`. A value marked *secret* comes from a resource of the App, never f
 | `QUOIN_MODEL_TOKENS` | How many tokens each alias may use in a day, input and output (Quoin has one alias for people, `assistant`, and one for scheduled work, `screening`, each with this ceiling). Batten keeps the count in the database and refuses more. Each call to `assistant` first reserves its input and 16,384 tokens of output (`screening` reserves 1,024), so a value below about 20,000 refuses every question |
 | `BATTEN_LEDGER_KEY` | *Secret* `ledger-key` |
 | `BATTEN_HOST_MATERIAL` | *Secret* `host-material` |
-| `BATTEN_MANIFEST_AUTHORS` | The release's authors as `user:<workspace user name>`, comma-separated, who then cannot approve its requests. Written by `scripts/prepare_app_yaml.py` from a required input ([step 3](#3-prepare-and-review-the-deployment-documents), item 5); the file in this repository holds a marked placeholder, never an author |
-| `release_has_no_authors` (key of `quoin-settings.json` in the deployment folder, not a variable) | Optional: `true`, written by `scripts/prepare_app_yaml.py --no-authors --settings`: the deliberate statement that the release has no authors, so nobody is stopped from approving its requests. Never together with `BATTEN_MANIFEST_AUTHORS`; read by the App and by every job |
 | `BATTEN_DATABASE_CONNECTIONS` | Optional; at least 3 with agents |
 | `BATTEN_IDENTITY_KEY` | Optional: only [on the shared person role](#the-shared-person-role). *Secret* `identity-key` |
 | `BATTEN_DATABASE_URL` | Optional: only on the shared person role. *Secret* `database-url` |
@@ -1106,8 +1095,10 @@ curl -sS "$APP/api/operations/change_access" -H @- -H "origin: $APP" \
 Leave out `document_id` for the whole engagement and `expires_at` for no end. `"change": "remove"` ends
 an exclusion. Excluding another administrator from the whole engagement also ends their right to manage it.
 
-- `succeeded` means that it is in force. `"subject_known": false` means that Quoin has no such person:
-  check the spelling.
+- `succeeded` means that it is in force. A person row names the person's permanent id (batten 0.1.0a7), which
+  Quoin takes from the people installed on the host: `not_found` with `person_not_known` means that no installed
+  person signs in as that name (check the spelling, or add the person first). An exclusion of somebody not yet
+  installed cannot be recorded.
 - After `uncertain` or `unavailable`, send the same call with the same key again.
 - `own_access`: it is about you, or it would close the engagement to you. Somebody else must do it.
 - `key_reused`: this key already belongs to another change. Make a new one.

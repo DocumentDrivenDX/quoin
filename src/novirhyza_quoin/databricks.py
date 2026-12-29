@@ -41,7 +41,6 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import (
     about,
-    authors,
     collect,
     fabricated,
     public_web,
@@ -129,7 +128,7 @@ def bindings(
     def execution(
         tables: TablePort, people: Mapping[str, InstalledPerson]
     ) -> Execution:
-        loader.people = {role: person.login for role, person in people.items()}
+        loader.people = people
         return parts.execution(tables, people)
 
     def alias(identity: Literal["application", "caller"]) -> AliasBinding:
@@ -242,8 +241,6 @@ def provider(operations: frozenset[str]) -> Transport | None:
 
 def main() -> None:
     source = Path.cwd()
-    # before anything is submitted: batten records the authors for good
-    authors.check(os.environ, authors.read_settings(source / "deployment"))
     # Apps sets DATABRICKS_HOST, with or without the scheme.
     workspace = os.environ["DATABRICKS_HOST"].removeprefix("https://").rstrip("/")
     operations = declared(source / "quoin.bab")
