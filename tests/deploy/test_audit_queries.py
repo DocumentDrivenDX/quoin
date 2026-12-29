@@ -710,6 +710,9 @@ async def test_completeness_never_says_complete_when_it_could_not_look_at_everyt
         ask_record(quoin, "completeness", AUDIT_ACTOR="analyst")
     with pytest.raises(SystemExit, match="looks at the whole table"):
         ask_record(quoin, "completeness", AUDIT_ENGAGEMENT=HARBOR)
+    # A person's name given as one the application runs as would exempt their model calls.
+    with pytest.raises(SystemExit, match="AUDIT_APPLICATION_ACTORS"):
+        ask_record(quoin, "completeness", AUDIT_APPLICATION_ACTORS="analyst")
     # A row 10 days old, and a window of one day: the first row is out of reach.
     old = [
         (

@@ -128,7 +128,7 @@ stop says nothing was lost through the queue; one without a clean stop says noth
 
 - **`completeness`**: every row it prints is a lead and not a verdict (the same caveats as `compare` and the call with
   no end below). It is the table-only half of ADR-010 decision 5. **It says "complete" only when it looked at
-  everything**: it refuses `AUDIT_ACTOR`, `AUDIT_SESSION`, `AUDIT_ENGAGEMENT`, `AUDIT_DOCUMENT`, `AUDIT_WORKFLOW` and
+  everything**: it refuses `AUDIT_APPLICATION_ACTORS` (a name listed there is exempt from the model-call leads, which narrows the check) and `AUDIT_ACTOR`, `AUDIT_SESSION`, `AUDIT_ENGAGEMENT`, `AUDIT_DOCUMENT`, `AUDIT_WORKFLOW` and
   `AUDIT_REASON`, and when its window (`AUDIT_DAYS`, default and most 366) does not reach the table's first row, or the
   table is empty, it prints `not checked: <why>` and exits 2, even with no lead. `leads: N` counts every lead; when
   `AUDIT_LIMIT` cut a list it says so, and the lists show only the newest rows. It cannot compare each session's
@@ -139,6 +139,9 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   and is not a lead. It cannot find a lost entry with no host counterpart (ADR-010, open question), and does not
   compare the gateway's side. Nothing schedules it: running it by hand, or as a job step once scheduled work exists on
   a workspace, is the operator's.
+- **Against ADR-010 decision 5**, which says the automatic check compares each session's agent frames with the host's frames
+  of the same calls: `completeness` cannot do that, because the host's rows carry no session. It pairs model calls by id
+  (only those that went through) and compares tool calls by person and day. Decision 5 is not changed by this page.
 - **`retention`**: it counts and decides nothing. The period is the owner's (ADR-010, open question), and no
   command of batten or Quoin removes a row (below).
 
@@ -204,6 +207,13 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   what the gateway recorded (batten sends the gateway the session id, the turn id and a `traceparent` with every
   model call, so the key to join on is there, **if the gateway keeps those tags** (not checked); nothing reads the gateway's side); a person's groups at the time; whether a turn
   has all its records (the completeness check of ADR-010 is not built).
+
+## Open points of the record
+
+ADR-010 and FEAT-004 leave the retention period and any reader besides the operator to the owner, before real client
+records, and the loss of agent entries to a later decision. This page records what is true today (below, and "Who can
+read it"); the owner's questions, each with a recommendation, are in the description of pull request 63. Nothing here
+decides them.
 
 ## Retention, as it is today
 

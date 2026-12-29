@@ -82,11 +82,7 @@ attributes and denial codes, which the earlier text said batten lacked, are all 
    deleted, and only the operator reads it, through the reviewed audit queries run as a job step. The
    run's output holds people's subjects and document ids, so the operator deletes the run once it is
    read. A retention period and any wider reading are decided before real client records.
-5. **Completeness.** For the first deployment the operator runs the queries by hand. The question
-   `completeness` is the table-only check: it exits 1 on a lead and 2 when it could not look at the whole table, so a
-   scheduled run of it fails visibly; running it on a schedule waits for scheduled work on a workspace. It cannot
-   compare by session, since the host's rows carry no session; it pairs model calls by id and compares tool calls
-   by person and day. Before real
+5. **Completeness.** For the first deployment the operator runs the queries by hand. Before real
    client records, an automatic check compares, from the table alone, each session's agent frames with
    the host's frames of the same calls and lists every call with no recorded end. A comparison with the
    gateway's records follows when those can be read.
@@ -120,11 +116,7 @@ log.
 ## Open questions
 
 - Retention period and who besides the operator may read the record. Owner, before real client
-  records. What is settled: batten 0.1.0a7 has no retention command and its table refuses every delete, so
-  any period needs a batten change as well as the owner's number; and its approvers and entitlements do not
-  guard the table, so a wider reader is a database grant outside both products or a new batten route
-  (`audit-queries.md`). Quoin's `retention` question shows what a candidate period would reach; it decides
-  nothing.
+  records.
 - **No agent entry may be lost silently.** This is the requirement to meet before real client
   records; how is the owner's then. Recommended: as strict as the host's own rows (the turn stops when
   an entry cannot be written), because one rule for the whole record is the simplest to state to a

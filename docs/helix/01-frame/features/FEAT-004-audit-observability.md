@@ -148,7 +148,7 @@ None yet.
 ## Open Questions
 
 - Retention period of the record, and who besides the operator may read it. Owner,
-  before real client records. Batten has no retention command and no reader role for the table (ADR-010).
+  before real client records.
 - How no agent entry is lost silently (recommended: the turn stops, as for host rows).
   Owner, before real client records (ADR-010).
 - Does the gateway keep the request tags? Not checked (ADR-010).

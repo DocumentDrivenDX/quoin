@@ -398,6 +398,7 @@ QUESTIONS: dict[str, tuple[str | None, list[tuple[str, str]]]] = {
 # not one. It looks at the whole table or says it did not: no narrowing setting is taken, and the
 # window must reach the table's first row (see `run`).
 NARROWING = (
+    "AUDIT_APPLICATION_ACTORS",  # names exempted from the model-call leads: a narrowing in effect
     "AUDIT_ACTOR",
     "AUDIT_SESSION",
     "AUDIT_ENGAGEMENT",
@@ -461,7 +462,7 @@ def run(
     if needs is not None:
         require(env, needs)
     where, values = filters(env)
-    if name == "completeness" and where:
+    if name == "completeness" and (where or env.get("AUDIT_APPLICATION_ACTORS")):
         sys.exit(
             "completeness looks at the whole table: do not set " + ", ".join(NARROWING)
         )
