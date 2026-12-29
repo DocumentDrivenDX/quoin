@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 import pytest
-from batten.contracts import Execution
+from batten.contracts import Execution, InstalledPerson
 from batten.hosting.local import LocalRuntime
 from batten.notify.memory import Outbox
 from batten.tables import TablePort
@@ -37,7 +37,9 @@ async def empty(tmp_path_factory: pytest.TempPathFactory) -> AsyncGenerator[Quoi
     model.write_bytes(deployed())
     loader, execute = fabricated.Loader(), app.execution
 
-    def execution(tables: TablePort, people: Mapping[str, str]) -> Execution:
+    def execution(
+        tables: TablePort, people: Mapping[str, InstalledPerson]
+    ) -> Execution:
         loader.people = people
         return execute(tables, people)
 

@@ -9,7 +9,13 @@ from pathlib import Path
 
 from batten.asgi import AppListing
 from batten.capabilities import Hook, ModelBindingConfig, VectorBindingConfig
-from batten.contracts import ArtifactRef, Operation, OperationCall, OperationOutcome
+from batten.contracts import (
+    ArtifactRef,
+    InstalledPerson,
+    Operation,
+    OperationCall,
+    OperationOutcome,
+)
 from batten.hosting.local import LocalApplication
 from batten.network.egress import Transport
 from batten.notify import Backend
@@ -18,6 +24,7 @@ from batten.tables import TablePort
 from . import access, alerts, collect, operations, public_web, research, search, watch
 from .access import AccessHooks, merged
 from .collect import CollectHooks
+from .grants import Logins
 from .model import DATABASE, NATIVE_PEOPLE, PATH, SERVICE
 from .operations import EngagementOperations
 from .records import Records
@@ -78,11 +85,12 @@ class Hooks:
         self.collecting, self.access = CollectHooks(), AccessHooks()
 
     def execution(
-        self, tables: TablePort, people: Mapping[str, str]
+        self, tables: TablePort, installed: Mapping[str, InstalledPerson]
     ) -> QuoinOperations:
+        # The host's own map, filled when it opens: kept as it is, read when a call runs.
         found = QuoinOperations(tables)
-        self.access.people = people
-        self.collecting.admission.people = people
+        self.access.people = installed
+        self.collecting.admission.people = Logins(installed)
         # A hook gets no table port from batten, and these read the withheld terms first.
         self.web.records = self.watch.records = found.records
         return found

@@ -37,6 +37,12 @@
       "key": "tables/batch/add_expiring_entitlement"
     },
     {
+      "key": "tables/batch/add_expiring_pending"
+    },
+    {
+      "key": "tables/batch/add_pending"
+    },
+    {
       "key": "tables/batch/list_document_readers"
     },
     {
@@ -46,10 +52,16 @@
       "key": "tables/batch/list_engagement_entitlements"
     },
     {
+      "key": "tables/batch/list_engagement_pending"
+    },
+    {
       "key": "tables/batch/list_engagement_readers"
     },
     {
       "key": "tables/batch/list_engagements"
+    },
+    {
+      "key": "tables/batch/list_pending_for_login"
     },
     {
       "key": "tables/batch/remove_document_reader"
@@ -59,6 +71,9 @@
     },
     {
       "key": "tables/batch/remove_entitlement"
+    },
+    {
+      "key": "tables/batch/remove_pending"
     },
     {
       "key": "vector/resource/documents"

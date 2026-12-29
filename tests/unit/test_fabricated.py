@@ -6,6 +6,7 @@ import json
 from typing import Any, cast
 
 import pytest
+from batten.contracts import InstalledPerson
 from umf_access.build.migrations import prepare_table_migrations
 from umf_access.lifecycle import CatalogError
 from umf_codegen import compile_table_deployment, compile_table_migration
@@ -15,7 +16,11 @@ from novirhyza_quoin.model import DATABASE, RECORDS, build, deployed
 from novirhyza_quoin.seed import DOCUMENTS, ENGAGEMENTS
 
 ROBIN, SAM = "user:robin@example.org", "user:sam@example.org"
-PAIR = {"analyst": ROBIN, "reviewer": SAM}
+ROBIN_ID, SAM_ID = "workspace-user:1001", "workspace-user:1002"
+PAIR = {
+    "analyst": InstalledPerson(ROBIN_ID, ROBIN),
+    "reviewer": InstalledPerson(SAM_ID, SAM),
+}
 
 
 def plan(model: str) -> dict[str, Any]:
@@ -60,11 +65,11 @@ def test_each_row_names_the_person_who_stands_in() -> None:
     assert len({row.id for row in found}) == len(found)
     assert {row.subject_kind for row in found} == {"person"}
     assert {(row.subject, row.resource_id, row.effect) for row in found} == {
-        (ROBIN, "eng-harbor", "allow"),
-        (SAM, "eng-harbor", "allow"),
-        (ROBIN, "eng-meadow", "allow"),
-        (ROBIN, "eng-meadow", "deny"),
-        (SAM, "doc-harbor-costs", "deny"),
+        (ROBIN_ID, "eng-harbor", "allow"),
+        (SAM_ID, "eng-harbor", "allow"),
+        (ROBIN_ID, "eng-meadow", "allow"),
+        (ROBIN_ID, "eng-meadow", "deny"),
+        (SAM_ID, "doc-harbor-costs", "deny"),
     }
     rows = fabricated.rows(PAIR)
     readers = {values for record, values in rows if record.endswith("Access")}
@@ -90,9 +95,11 @@ def test_a_new_person_in_a_place_gets_rows_of_their_own() -> None:
     """Each row is written once by its id, so one id for two people would leave the second
     without the row."""
     first = {row.id for row in fabricated.entitlements(PAIR)}
-    other = "user:kim@example.org"
-    moved = {person: other if who == ROBIN else who for person, who in PAIR.items()}
+    other = InstalledPerson("workspace-user:1003", "user:kim@example.org")
+    moved = {
+        person: other if who.login == ROBIN else who for person, who in PAIR.items()
+    }
     later = fabricated.entitlements(moved)
-    assert {row.subject for row in later if row.id in first} == {SAM}
-    assert {row.subject for row in later if row.id not in first} == {other}
+    assert {row.subject for row in later if row.id in first} == {SAM_ID}
+    assert {row.subject for row in later if row.id not in first} == {other.id}
     assert not any("@" in row.id or "example" in row.id for row in later)

@@ -49,15 +49,15 @@ operator's own notes.
 | Role | Who | Must be able to | Must not |
 |---|---|---|---|
 | Operator | One named person | Run `databricks` against the workspace; `CAN MANAGE` on the App **[unverified]**; deploy ([step 6](runbook.md#6-deploy-the-app)); submit the database jobs as the provisioning identity ([steps 4 and 5](runbook.md#4-provision-the-stores)); create the Lakebase branch of [section 3](#3-upgrading-the-tables) **[unverified]**; hold the release folders | Approve a request of a release they wrote |
-| Approver | One named person who is **not** an author of the release | Run `permissions list`, `approve` and `revoke` ([step 7](runbook.md#7-approve-the-permissions)): a database role that step 4 gave a `--login` **[read]**: runbook step 4, and the ledger key, which is `READ` on the secret scope **[unverified]** | Be listed in `BATTEN_MANIFEST_AUTHORS` |
+| Approver | One named person who is **not** an author of the release | Run `permissions list`, `approve` and `revoke` ([step 7](runbook.md#7-approve-the-permissions)): a database role that step 4 gave a `--login` **[read]**: runbook step 4, and the ledger key, which is `READ` on the secret scope **[unverified]** | Be one of the release's authors |
 | Second approver | Another person, also not an author | The same as the approver | |
 | On call | One named person; no rotation | Read the App's log (`databricks apps logs`), restart the App, and reach the operator | |
 
 1. Write the names, and how to reach each, in the operator's own notes, outside this repository.
-2. Give the release's real authors to `scripts/prepare_app_yaml.py` (`--author user:<workspace user name>`, once for
-   each, the name exactly as the workspace reports it), which writes them into `app.yaml`
-   ([runbook step 3](runbook.md#3-prepare-and-review-the-deployment-documents), item 5); never edit the line by
-   hand. The App and the jobs refuse to start without the authors or the script's `--no-authors --settings` statement; a job gets the authors from `job-definitions --setting BATTEN_MANIFEST_AUTHORS=...`.
+2. Give the release's real authors to batten's preparation (`--authors user:<address>[,...]`,
+   [runbook step 3](runbook.md#3-prepare-and-review-the-deployment-documents), items 3 and 5), which writes them into the
+   environment document that the App and the jobs both read. The preparation refuses to run without `--authors` or the
+   explicit `--no-authors`; `BATTEN_MANIFEST_AUTHORS` is refused at start (batten 0.1.0a7).
    The first deployment used an invented author, so nothing showed that an author is kept from approving; with real
    ones, check it once: have an author run `permissions approve` for a pending request and expect a refusal
    **[unverified]**.
@@ -566,7 +566,7 @@ adds nothing, and approving it is refused with `approval_conflict` **[run on the
 id** is pending: a new model digest (any release that changes the model, section 3) asks again for every request, and
 the new approvals get a new end date, 90 days on or the `--expires` time **[run on the local host]**. The operator
 venv's `permissions` has the commands `list`, `approve`, `reject`, `approve-release`, `revoke`, `check`, `orphans` and `prune`, and no
-command that renews in place **[run on the local host]**: `permissions --help` of batten 0.1.0a6 built at the pinned
+command that renews in place **[run on the local host]**: `permissions --help` of batten 0.1.0a7 built at the pinned
 commit. So the way to renew is a release that changes the model, or batten adding a command; and nothing renews on
 its own. Because a model change asks for everything again (section 3), the 90 days are a reason to plan a release,
 not a small step.

@@ -161,7 +161,9 @@ async def test_the_entitlement_rows_decide_before_the_operation_runs(
     stored = tables.entitlement_rows
 
     async def excluded(*args: Any) -> list[EntitlementRow]:
-        deny = ("person", "lead", "read", "document", "doc-harbor-plan", "deny")
+        who = quoin.local.person_id("lead")  # a person row names the permanent id
+        assert who is not None
+        deny = ("person", who, "read", "document", "doc-harbor-plan", "deny")
         return [*await stored(*args), EntitlementRow(*deny)]
 
     async def broken(*_args: Any) -> list[EntitlementRow]:

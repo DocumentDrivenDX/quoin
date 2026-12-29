@@ -64,6 +64,22 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
         ),
         1,
     ),
+    # A grant by login for somebody who is not installed yet (SD-042: a grant names a permanent
+    # id, which only an installed person has). `refresh_access` turns it into an entitlement row
+    # on the person's id when they first sign in. It is no entitlement row and decides nothing.
+    "Pending": (
+        "pending_grants",
+        (
+            "pg_id",
+            "pg_login",
+            "pg_action",
+            "pg_resource_kind",
+            "pg_resource_id",
+            "pg_effect",
+            "pg_expires_at",
+        ),
+        1,
+    ),
     "Session": ("sessions", ("ses_id", "ses_owner", "ses_engagement"), 2),
     # Company research (FEAT-013). `sub_session` is empty while the subject is only proposed.
     "Subject": (
@@ -191,12 +207,17 @@ RECORDS: dict[str, tuple[str, tuple[str, ...], int]] = {
 # Batten reads the entitlement rows by these column names (CONTRACT-035). A value outside
 # `VALUES` would make it refuse every call the row could be about, so the table refuses it.
 EXPIRES = "ent_expires_at"  # empty when the row holds for good; the only such field
+PENDING_EXPIRES = "pg_expires_at"  # the same, for a pending grant
+EXPIRY = (EXPIRES, PENDING_EXPIRES)
 ENTITLEMENT_PREFIX = "ent_"
 VALUES = {
     "ent_subject_kind": ("person", "group"),
     "ent_action": ("read", "write", "manage", "*"),
     "ent_resource_kind": ("engagement", "document"),
     "ent_effect": ("allow", "deny"),
+    "pg_action": ("read", "write", "manage", "*"),
+    "pg_resource_kind": ("engagement", "document"),
+    "pg_effect": ("allow", "deny"),
 }
 WATCH_CONTENT = ("wat_topics", "wat_sources", "wat_recipients", "wat_cadence")
 Rule = dict[str, object]
@@ -245,6 +266,7 @@ PERSON_RULES: dict[str, dict[str, Rule]] = {
     ),
     "DocumentAccess": rules(select=owner("da_person")),
     "Entitlement": rules(),
+    "Pending": rules(),
     # A session names its engagement once: no rule lets anyone change or remove the row.
     "Session": rules(
         select=owner("ses_owner"),
@@ -302,7 +324,7 @@ def _table(record: str) -> dict[str, object]:
             {
                 "field": ref(f),
                 "name": f.removeprefix(ENTITLEMENT_PREFIX),
-                "nativeType": {"kind": "timestamptz" if f == EXPIRES else "text"},
+                "nativeType": {"kind": "timestamptz" if f in EXPIRY else "text"},
             }
             for f in fields
         ],
@@ -408,7 +430,7 @@ def _add(
     """Insert one row. `owner_field` is the caller; every other field is a parameter.
     Without `expires`, a row that could end is added without an end."""
     table, every, _keys = RECORDS[record]
-    fields = tuple(f for f in every if expires or f != EXPIRES)
+    fields = tuple(f for f in every if expires or f not in EXPIRY)
     mine = {"field": ref(owner_field), "value": {"kind": "currentPrincipal"}}
     return _write(
         name,
@@ -486,6 +508,28 @@ def _commands() -> list[dict[str, object]]:
         # How access changes while Quoin runs, also as the batch role. See `access.py`.
         _add("add_expiring_entitlement", "Entitlement", expires=True),
         _remove("remove_entitlement", "Entitlement"),
+        _add("add_pending", "Pending"),
+        _add("add_expiring_pending", "Pending", expires=True),
+        _remove("remove_pending", "Pending"),
+        _read(
+            "list_pending_for_login",
+            "Pending",
+            RECORDS["Pending"][1],
+            "pg_login",
+        ),
+        _read(
+            "list_engagement_pending",
+            "Pending",
+            RECORDS["Pending"][1],
+            "doc_engagement",
+            among={
+                "op": "or",
+                "args": [
+                    _equals("pg_resource_id", _value("doc_engagement", None)),
+                    _in_engagement("pg_resource_id"),
+                ],
+            },
+        ),
         _remove("remove_engagement_reader", "EngagementAccess"),
         _remove("remove_document_reader", "DocumentAccess"),
         _read(
@@ -671,7 +715,7 @@ def seed_rows(people: Iterable[str]) -> list[tuple[str, tuple[str, ...]]]:
 
 def _seed_row(record: str, values: tuple[str, ...]) -> dict[str, object]:
     """A seeded entitlement never expires, so that field is left out."""
-    fields = [f for f in RECORDS[record][1] if f != EXPIRES]
+    fields = [f for f in RECORDS[record][1] if f not in EXPIRY]
     return {
         "table": RECORDS[record][0],
         "values": [
@@ -699,9 +743,9 @@ def _elements() -> list[dict[str, object]]:
             "id": name,
             "name": name,
             "kind": "field",
-            "scalarType": "timestamp" if name == EXPIRES else "string",
+            "scalarType": "timestamp" if name in EXPIRY else "string",
             "cardinality": "one",
-            "nullability": "absent-allowed" if name == EXPIRES else "required",
+            "nullability": "absent-allowed" if name in EXPIRY else "required",
             "extensions": {},
         }
         for _table_name, names, _keys in RECORDS.values()

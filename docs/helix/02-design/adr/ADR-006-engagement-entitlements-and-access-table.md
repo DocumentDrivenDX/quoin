@@ -119,8 +119,11 @@ only declarations and data.
    could not undo it: batten finds an engagement as the caller. An administrator **can** exclude
    another administrator. An exclusion from the whole engagement is from every action, so it takes
    `manage` away from that person too, until somebody else ends it. It refuses a team whose members the host does
-   not know (`team_not_known`). An exclusion of somebody Quoin has not seen is accepted, and the
-   answer says so (`subject_known`).
+   not know (`team_not_known`). A person row names the permanent id (batten SD-042), which Quoin takes from the
+   people installed on the host. An exclusion of a login nobody installed has an id for is kept as a pending grant
+   by login (the owner's decision on item 174), in its own record outside the entitlement rows; the answer says
+   `pending`. `refresh_access` turns it into an entitlement row on the caller's id at their first visit, and
+   removing it by login withdraws it while it waits.
 4. **Refusals by surface** (CONTRACT-035 error semantics and Tether binding):
 
    | Surface | Condition | Refusal |

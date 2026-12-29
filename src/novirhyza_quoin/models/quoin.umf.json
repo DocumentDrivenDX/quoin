@@ -175,6 +175,69 @@
      "extensions": {}
     },
     {
+     "id": "pg_id",
+     "name": "pg_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "pg_login",
+     "name": "pg_login",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "pg_action",
+     "name": "pg_action",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "pg_resource_kind",
+     "name": "pg_resource_kind",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "pg_resource_id",
+     "name": "pg_resource_id",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "pg_effect",
+     "name": "pg_effect",
+     "kind": "field",
+     "scalarType": "string",
+     "cardinality": "one",
+     "nullability": "required",
+     "extensions": {}
+    },
+    {
+     "id": "pg_expires_at",
+     "name": "pg_expires_at",
+     "kind": "field",
+     "scalarType": "timestamp",
+     "cardinality": "one",
+     "nullability": "absent-allowed",
+     "extensions": {}
+    },
+    {
      "id": "ses_id",
      "name": "ses_id",
      "kind": "field",
@@ -974,6 +1037,55 @@
         {
          "module": "quoin",
          "element": "ent_id"
+        }
+       ]
+      }
+     ],
+     "extensions": {}
+    },
+    {
+     "id": "Pending",
+     "name": "Pending",
+     "kind": "record",
+     "members": [
+      {
+       "module": "quoin",
+       "element": "pg_id"
+      },
+      {
+       "module": "quoin",
+       "element": "pg_login"
+      },
+      {
+       "module": "quoin",
+       "element": "pg_action"
+      },
+      {
+       "module": "quoin",
+       "element": "pg_resource_kind"
+      },
+      {
+       "module": "quoin",
+       "element": "pg_resource_id"
+      },
+      {
+       "module": "quoin",
+       "element": "pg_effect"
+      },
+      {
+       "module": "quoin",
+       "element": "pg_expires_at"
+      }
+     ],
+     "keys": [
+      {
+       "id": "primary",
+       "name": "primary",
+       "primary": true,
+       "fields": [
+        {
+         "module": "quoin",
+         "element": "pg_id"
         }
        ]
       }
@@ -1978,6 +2090,193 @@
            "field": {
             "module": "quoin",
             "element": "ent_effect"
+           }
+          },
+          "values": [
+           {
+            "string": "allow"
+           },
+           {
+            "string": "deny"
+           }
+          ]
+         }
+        }
+       ],
+       "foreignKeys": [],
+       "policy": {
+        "mode": "native-rls",
+        "person": {
+         "select": {
+          "kind": "deny"
+         },
+         "insert": {
+          "kind": "deny"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "deny"
+         }
+        },
+        "batch": {
+         "select": {
+          "kind": "allow"
+         },
+         "insert": {
+          "kind": "allow"
+         },
+         "update": {
+          "kind": "deny"
+         },
+         "delete": {
+          "kind": "allow"
+         }
+        }
+       }
+      },
+      {
+       "id": "pending_grants",
+       "record": {
+        "module": "quoin",
+        "element": "Pending"
+       },
+       "name": "pending_grants",
+       "columns": [
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_id"
+         },
+         "name": "pg_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_login"
+         },
+         "name": "pg_login",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_action"
+         },
+         "name": "pg_action",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         },
+         "name": "pg_resource_kind",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         },
+         "name": "pg_resource_id",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_effect"
+         },
+         "name": "pg_effect",
+         "nativeType": {
+          "kind": "text"
+         }
+        },
+        {
+         "field": {
+          "module": "quoin",
+          "element": "pg_expires_at"
+         },
+         "name": "pg_expires_at",
+         "nativeType": {
+          "kind": "timestamptz"
+         }
+        }
+       ],
+       "indexes": [],
+       "checks": [
+        {
+         "id": "pg_action",
+         "name": "pg_action",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "pg_action"
+           }
+          },
+          "values": [
+           {
+            "string": "read"
+           },
+           {
+            "string": "write"
+           },
+           {
+            "string": "manage"
+           },
+           {
+            "string": "*"
+           }
+          ]
+         }
+        },
+        {
+         "id": "pg_resource_kind",
+         "name": "pg_resource_kind",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "pg_resource_kind"
+           }
+          },
+          "values": [
+           {
+            "string": "engagement"
+           },
+           {
+            "string": "document"
+           }
+          ]
+         }
+        },
+        {
+         "id": "pg_effect",
+         "name": "pg_effect",
+         "expression": {
+          "op": "in",
+          "arg": {
+           "op": "field",
+           "field": {
+            "module": "quoin",
+            "element": "pg_effect"
            }
           },
           "values": [
@@ -4757,6 +5056,521 @@
         },
         "returning": [],
         "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_pending",
+       "parameters": [
+        {
+         "id": "pg_id",
+         "field": {
+          "module": "quoin",
+          "element": "pg_id"
+         }
+        },
+        {
+         "id": "pg_login",
+         "field": {
+          "module": "quoin",
+          "element": "pg_login"
+         }
+        },
+        {
+         "id": "pg_action",
+         "field": {
+          "module": "quoin",
+          "element": "pg_action"
+         }
+        },
+        {
+         "id": "pg_resource_kind",
+         "field": {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         }
+        },
+        {
+         "id": "pg_resource_id",
+         "field": {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         }
+        },
+        {
+         "id": "pg_effect",
+         "field": {
+          "module": "quoin",
+          "element": "pg_effect"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "pending_grants",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_login"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_login"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_action"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_action"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_resource_kind"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_resource_kind"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_resource_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_resource_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_effect"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_effect"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "pg_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_login"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_action"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_effect"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "add_expiring_pending",
+       "parameters": [
+        {
+         "id": "pg_id",
+         "field": {
+          "module": "quoin",
+          "element": "pg_id"
+         }
+        },
+        {
+         "id": "pg_login",
+         "field": {
+          "module": "quoin",
+          "element": "pg_login"
+         }
+        },
+        {
+         "id": "pg_action",
+         "field": {
+          "module": "quoin",
+          "element": "pg_action"
+         }
+        },
+        {
+         "id": "pg_resource_kind",
+         "field": {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         }
+        },
+        {
+         "id": "pg_resource_id",
+         "field": {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         }
+        },
+        {
+         "id": "pg_effect",
+         "field": {
+          "module": "quoin",
+          "element": "pg_effect"
+         }
+        },
+        {
+         "id": "pg_expires_at",
+         "field": {
+          "module": "quoin",
+          "element": "pg_expires_at"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "insert",
+        "table": "pending_grants",
+        "values": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_login"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_login"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_action"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_action"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_resource_kind"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_resource_kind"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_resource_id"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_resource_id"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_effect"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_effect"
+          }
+         },
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_expires_at"
+          },
+          "value": {
+           "kind": "parameter",
+           "parameter": "pg_expires_at"
+          }
+         }
+        ],
+        "returning": [
+         {
+          "module": "quoin",
+          "element": "pg_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_login"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_action"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_effect"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_expires_at"
+         }
+        ],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "remove_pending",
+       "parameters": [
+        {
+         "id": "pg_id",
+         "field": {
+          "module": "quoin",
+          "element": "pg_id"
+         }
+        }
+       ],
+       "consistency": "transaction",
+       "replay": "caller-key-required",
+       "body": {
+        "kind": "delete",
+        "table": "pending_grants",
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "pg_id"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "pg_id"
+         }
+        },
+        "returning": [],
+        "maxRows": 1
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_pending_for_login",
+       "parameters": [
+        {
+         "id": "pg_login",
+         "field": {
+          "module": "quoin",
+          "element": "pg_login"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "pending_grants",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "pg_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_login"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_action"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_effect"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_expires_at"
+         }
+        ],
+        "where": {
+         "op": "eq",
+         "field": {
+          "module": "quoin",
+          "element": "pg_login"
+         },
+         "value": {
+          "kind": "parameter",
+          "parameter": "pg_login"
+         }
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
+       }
+      },
+      {
+       "version": "umf.table-operation/0.1",
+       "id": "list_engagement_pending",
+       "parameters": [
+        {
+         "id": "doc_engagement",
+         "field": {
+          "module": "quoin",
+          "element": "doc_engagement"
+         }
+        }
+       ],
+       "consistency": "statement",
+       "replay": "none",
+       "body": {
+        "kind": "read",
+        "table": "pending_grants",
+        "fields": [
+         {
+          "module": "quoin",
+          "element": "pg_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_login"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_action"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_kind"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_resource_id"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_effect"
+         },
+         {
+          "module": "quoin",
+          "element": "pg_expires_at"
+         }
+        ],
+        "where": {
+         "op": "or",
+         "args": [
+          {
+           "op": "eq",
+           "field": {
+            "module": "quoin",
+            "element": "pg_resource_id"
+           },
+           "value": {
+            "kind": "parameter",
+            "parameter": "doc_engagement"
+           }
+          },
+          {
+           "op": "related",
+           "table": "documents",
+           "matches": [
+            {
+             "source": {
+              "module": "quoin",
+              "element": "pg_resource_id"
+             },
+             "target": {
+              "module": "quoin",
+              "element": "doc_id"
+             }
+            }
+           ],
+           "where": {
+            "op": "eq",
+            "field": {
+             "module": "quoin",
+             "element": "doc_engagement"
+            },
+            "value": {
+             "kind": "parameter",
+             "parameter": "doc_engagement"
+            }
+           }
+          }
+         ]
+        },
+        "orderBy": [
+         {
+          "field": {
+           "module": "quoin",
+           "element": "pg_id"
+          },
+          "direction": "asc"
+         }
+        ],
+        "result": "page",
+        "maxRows": 50,
+        "cursorKey": "primary"
        }
       },
       {

@@ -11,7 +11,7 @@ from batten.contracts import OperationCall
 from batten.tables import TablePort
 from batten.tables.batch import BatchTables, BatchTablesError
 
-from .model import EXPIRES
+from .model import EXPIRY
 
 # Record and agent session ids.
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
@@ -164,7 +164,7 @@ BATCH: dict[str, tuple[str, str]] = {
 
 def _values(inputs: Mapping[str, str]) -> dict[str, object]:
     return {
-        name: {"timestamp" if name == EXPIRES else "string": value}
+        name: {"timestamp" if name in EXPIRY else "string": value}
         for name, value in inputs.items()
     }
 

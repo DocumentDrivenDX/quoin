@@ -5,9 +5,18 @@ from __future__ import annotations
 import json
 import re
 
+import pytest
+from batten.contracts import InstalledPerson
+
 from novirhyza_quoin import model
 from novirhyza_quoin.fabricated import entitlements
-from novirhyza_quoin.grants import grant_subject, login_of, person_rows
+from novirhyza_quoin.grants import (
+    Logins,
+    UnknownPerson,
+    grant_subject,
+    login_of,
+    person_rows,
+)
 from novirhyza_quoin.seed import ENTITLEMENTS, PEOPLE
 
 
@@ -17,24 +26,44 @@ def test_the_install_seed_holds_group_rows_only() -> None:
     assert '"harbor_team"' in seeded
 
 
-def test_the_subject_and_the_login_are_each_others_inverse() -> None:
-    for login in PEOPLE:
-        assert login_of(grant_subject(login)) == login
+# Made-up ids, one for each fixture login.
+IDS = {login: f"local:{n:032x}" for n, login in enumerate(PEOPLE, start=1)}
+INSTALLED = {
+    f"role_{login}": InstalledPerson(found, login) for login, found in IDS.items()
+}
 
 
-def test_the_person_rows_are_the_seeds_with_each_subject_as_a_grant_names_it() -> None:
-    written = person_rows(PEOPLE)
+def test_the_subject_is_the_permanent_id_and_the_login_is_its_inverse() -> None:
+    for login, found in IDS.items():
+        assert grant_subject(INSTALLED, login) == found
+        assert login_of(INSTALLED, found) == login
+
+
+def test_a_login_nobody_has_names_no_id_and_an_id_nobody_has_matches_no_login() -> None:
+    with pytest.raises(UnknownPerson):
+        grant_subject(INSTALLED, "stranger")
+    unknown = "local:" + "f" * 32
+    assert login_of(INSTALLED, unknown) == unknown not in PEOPLE
+
+
+def test_the_person_rows_are_the_seeds_with_each_subject_an_id() -> None:
+    written = person_rows(IDS)
     expected = [row for row in ENTITLEMENTS if row.subject_kind == "person"]
     assert [row.id for row in written] == [row.id for row in expected]
-    assert all(row.subject == grant_subject(row.subject) for row in written)
-    assert person_rows(["analyst"]) and all(
-        row.subject == "analyst" for row in person_rows(["analyst"])
-    )
+    assert all(row.subject in IDS.values() for row in written)
+    only = person_rows({"analyst": IDS["analyst"]})
+    assert only and all(row.subject == IDS["analyst"] for row in only)
 
 
-def test_the_fabricated_load_names_people_through_the_same_function() -> None:
-    rows = entitlements({"lead": "user:lead@example.test"})
-    persons = [row for row in rows if row.subject_kind == "person"]
-    assert persons and {row.subject for row in persons} == {
-        grant_subject("user:lead@example.test")
-    }
+def test_the_fabricated_load_names_people_by_id() -> None:
+    mine = {"lead": InstalledPerson("workspace-user:1001", "user:lead@example.test")}
+    persons = [row for row in entitlements(mine) if row.subject_kind == "person"]
+    assert persons and {row.subject for row in persons} == {"workspace-user:1001"}
+
+
+def test_logins_follows_the_host_map_as_it_is_filled() -> None:
+    filled: dict[str, InstalledPerson] = {}
+    view = Logins(filled)
+    assert dict(view) == {}
+    filled.update(INSTALLED)
+    assert view["role_lead"] == "lead" and len(view) == len(INSTALLED)

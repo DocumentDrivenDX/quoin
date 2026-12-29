@@ -8,6 +8,12 @@ row rule lets a person do it, so these hooks write them as the application's bat
   first checks that the caller's role has it and that a `manage` row names them.
 - `refresh_access` settles the caller's own access rows and nobody else's: on a first visit, when
   a person has a database role and no row yet, and after an entitlement has ended by itself.
+  First it turns each grant that waits for the caller's login into an entitlement row on their
+  permanent id.
+
+A person row names the permanent id, which only an installed person has. An exclusion of a login
+nobody installed has that id for is kept as a pending grant, by login, outside the entitlement rows:
+it decides nothing until the person first signs in, and can be withdrawn while it waits.
 
 To settle is to compare the access rows with what the entitlement rows say now, and write the
 difference. It repeats until nothing differs, so a call that stopped half-way is simply made
@@ -27,8 +33,8 @@ from typing import Literal, cast
 from batten.capabilities import Context, Hook, Proceed
 from batten.contracts import Operation, OperationCall, OperationOutcome, Resource
 
-from .grants import grant_subject, login_of
-from .model import EXPIRES
+from .grants import Installed, UnknownPerson, grant_subject, login_of
+from .model import EXPIRES, PENDING_EXPIRES
 from .policy import READING, Entitlement, readers
 from .policy import Resource as Record
 from .records import BatchRecords, Page, Refused, choice, fields, ident, line
@@ -53,6 +59,9 @@ BATCH_TABLES: dict[str, list[str]] = {
         "add_expiring_entitlement",
         "add_entitlement",
         "remove_entitlement",
+        "add_expiring_pending",
+        "add_pending",
+        "remove_pending",
         "add_engagement_reader",
         "add_document_reader",
         "remove_engagement_reader",
@@ -63,6 +72,8 @@ BATCH_TABLES: dict[str, list[str]] = {
         "list_engagements",
         "list_documents",
         "list_engagement_entitlements",
+        "list_engagement_pending",
+        "list_pending_for_login",
         "list_engagement_readers",
         "list_document_readers",
     ],
@@ -78,9 +89,14 @@ class _Change:
 
     adds: bool
     subject_kind: Literal["person", "group"]
-    subject: str
+    subject: str | None  # a person's id; None while nobody installed has the login
     record: Record
     ends: str | None
+    login: str = ""  # of a person, as the caller typed it
+
+    @property
+    def pending(self) -> bool:
+        return self.subject_kind == "person" and self.subject is None
 
     @property
     def effect(self) -> Literal["allow", "deny"]:
@@ -96,13 +112,32 @@ class _Change:
             row["ent_effect"],
         ) == (self.subject_kind, self.subject, self.record, self.effect)
 
+    def replaces_pending(self, row: Row) -> bool:
+        return (row["pg_login"], row["pg_resource_kind"], row["pg_resource_id"]) == (
+            self.login,
+            *self.record,
+        )
+
+    def pending_row(self, key: str) -> dict[str, str]:
+        """The pending grant to add: an exclusion by login, with an id from the call's key."""
+        kind, ident = self.record
+        return {
+            "pg_id": "pg-" + hashlib.sha256(key.encode()).hexdigest()[:32],
+            "pg_login": self.login,
+            "pg_action": "*",
+            "pg_resource_kind": kind,
+            "pg_resource_id": ident,
+            "pg_effect": "deny",
+            **({PENDING_EXPIRES: self.ends} if self.ends else {}),
+        }
+
     def row(self, key: str) -> dict[str, str]:
         """The row to add. Its id comes from the call's key, so a repeated call adds one."""
         kind, ident = self.record
         return {
             "ent_id": "ent-" + hashlib.sha256(key.encode()).hexdigest()[:32],
             "ent_subject_kind": self.subject_kind,
-            "ent_subject": self.subject,
+            "ent_subject": cast("str", self.subject),
             # A team reads and never manages. An exclusion is from everything.
             "ent_action": "read" if self.effect == "allow" else "*",
             "ent_resource_kind": kind,
@@ -122,7 +157,7 @@ class _Found:
     written: frozenset[Reader]
 
 
-def _requested(call: OperationCall) -> tuple[str, _Change]:
+def _requested(call: OperationCall, people: Installed) -> tuple[str, _Change]:
     given = fields(
         replace(call, inputs={**dict.fromkeys(OPTIONAL), **call.inputs}),
         "engagement_id",
@@ -138,14 +173,25 @@ def _requested(call: OperationCall) -> tuple[str, _Change]:
         raise Refused("invalid", "invalid")
     if (document is not None and person is None) or (ends is not None and not adds):
         raise Refused("invalid", "invalid")  # a team is for a whole engagement
+    login = "" if person is None else line(person)
+    subject: str | None
+    if person is None:
+        subject = line(team)
+    else:
+        try:
+            subject = grant_subject(people, login)
+        except UnknownPerson:
+            # A grant names the permanent id, which only an installed person has: this one waits.
+            subject = None
     return engagement, _Change(
         adds,
         "group" if person is None else "person",
-        line(team) if person is None else grant_subject(line(person)),
+        subject,
         ("engagement", engagement)
         if document is None
         else ("document", ident(document)),
         None if ends is None else _end(ends),
+        login,
     )
 
 
@@ -165,7 +211,7 @@ def _read_end(value: object) -> str:
     return str(value["timestamp"]) if isinstance(value, Mapping) else ""
 
 
-def _live(rows: Iterable[Row]) -> list[Entitlement]:
+def _live(rows: Iterable[Row], people: Installed) -> list[Entitlement]:
     """The rows that hold now, by the same clock and rule as batten's own decision."""
     now = datetime.now(UTC)
     return [
@@ -173,7 +219,7 @@ def _live(rows: Iterable[Row]) -> list[Entitlement]:
             row["ent_id"],
             cast("Literal['person', 'group']", row["ent_subject_kind"]),
             # Readers are keyed by login: a person row's subject is translated before them.
-            login_of(row["ent_subject"])
+            login_of(people, row["ent_subject"])
             if row["ent_subject_kind"] == "person"
             else row["ent_subject"],
             row["ent_action"],
@@ -186,12 +232,12 @@ def _live(rows: Iterable[Row]) -> list[Entitlement]:
     ]
 
 
-def _same(row: Row, new: Row) -> bool:
+def _same(row: Row, new: Row, expires: str = EXPIRES) -> bool:
     """Whether a row in the tables is the one this call adds. They write a time their own way."""
 
     def plain(one: Row) -> dict[str, object]:
-        end = one.get(EXPIRES)
-        return {**one, EXPIRES: datetime.fromisoformat(end) if end else None}
+        end = one.get(expires)
+        return {**one, expires: datetime.fromisoformat(end) if end else None}
 
     return plain(row) == plain(new)
 
@@ -207,11 +253,11 @@ Work = Callable[[OperationCall, BatchRecords], Awaitable[dict[str, object]]]
 
 
 class AccessHooks:
-    """`people` is the host's own map of database role to person, read at each call, so that it
-    may change while the host runs. `teams` gives the members of each team the host knows."""
+    """`people` is the host's own map of database role to installed person (id and login), read at
+    each call, because the host fills it when it opens. `teams` gives the members of each team the host knows."""
 
     def __init__(self) -> None:
-        self.people: Mapping[str, str] = {}
+        self.people: Installed = {}
         self.teams: Mapping[str, Sequence[str]] = {}
 
     def hooks(self) -> dict[str, Hook]:
@@ -237,18 +283,14 @@ class AccessHooks:
     async def _change(
         self, call: OperationCall, records: BatchRecords
     ) -> dict[str, object]:
-        engagement, change = _requested(call)
-        if (change.subject_kind, change.subject) == (
-            "person",
-            grant_subject(call.actor.subject),
-        ):
-            # Batten asks for `manage` on the engagement and does not look at its documents, so
-            # an administrator kept from one document could otherwise let themselves back in.
-            raise Refused("precondition_failed", "own_access")
+        engagement, change = _requested(call, self.people)
+        self._not_oneself(call, change)
         found = await self._find(call, records, engagement)
         kind, about = change.record
         if kind == "document" and about not in found.documents:
             raise Refused("not_found", "not_found")
+        if change.pending:
+            return await self._wait(call, records, engagement, change)
         new = change.row(call.key or "")
         if change.adds and any(
             row["ent_id"] == new["ent_id"] and not _same(row, new) for row in found.rows
@@ -267,25 +309,94 @@ class AccessHooks:
         for row in replaced:
             if not (change.adds and row == new["ent_id"]):
                 await self._write(call, records, "remove_entitlement", ent_id=row)
+        if (
+            change.login
+        ):  # the person is installed now: nothing of theirs is to wait any more
+            await self._clear(call, records, engagement, change)
         settled, _changed = await self._settle(call, records, engagement)
+        return self._answer(engagement, settled, pending=False)
+
+    @staticmethod
+    def _not_oneself(call: OperationCall, change: _Change) -> None:
+        if (
+            call.person_id is None
+        ):  # the host names every person here; refuse what it does not
+            raise Refused("precondition_failed", "own_access")
+        if change.subject_kind == "person" and change.subject == call.person_id:
+            # Batten asks for `manage` on the engagement and does not look at its documents, so
+            # an administrator kept from one document could otherwise let themselves back in.
+            raise Refused("precondition_failed", "own_access")
+
+    @staticmethod
+    def _answer(
+        engagement: str, settled: Iterable[Reader], *, pending: bool
+    ) -> dict[str, object]:
         return {
             "engagement_id": engagement,
             "readers": sum(kind == "engagement" for kind, _id, _role in settled),
-            # False may be a misspelled name, or somebody who has not been here yet.
-            "subject_known": change.subject
-            in (
-                self.teams
-                if change.subject_kind == "group"
-                else [grant_subject(login) for login in self.people.values()]
-            ),
+            # True: no installed person has this login, so nothing is in force yet.
+            "pending": pending,
         }
+
+    async def _waiting(
+        self, call: OperationCall, records: BatchRecords, engagement: str
+    ) -> list[dict[str, str]]:
+        rows = _whole(
+            await records.every(
+                call, "list_engagement_pending", doc_engagement=engagement
+            )
+        )
+        return [
+            {**row, PENDING_EXPIRES: _read_end(row[PENDING_EXPIRES])} for row in rows
+        ]
+
+    async def _clear(
+        self,
+        call: OperationCall,
+        records: BatchRecords,
+        engagement: str,
+        change: _Change,
+    ) -> None:
+        for row in await self._waiting(call, records, engagement):
+            if change.replaces_pending(row):
+                await self._write(call, records, "remove_pending", pg_id=row["pg_id"])
+
+    async def _wait(
+        self,
+        call: OperationCall,
+        records: BatchRecords,
+        engagement: str,
+        change: _Change,
+    ) -> dict[str, object]:
+        """A change about somebody nobody installed has an id for: keep it, by login, until they
+        first sign in (`_resolve`). The same rules as for a row: a key is for one change, and
+        an add replaces the end of the one that is there."""
+        new = change.pending_row(call.key or "")
+        waiting = await self._waiting(call, records, engagement)
+        if change.adds and any(
+            row["pg_id"] == new["pg_id"] and not _same(row, new, PENDING_EXPIRES)
+            for row in waiting
+        ):
+            raise Refused("precondition_failed", "key_reused")
+        if change.adds:
+            add = "add_expiring_pending" if change.ends else "add_pending"
+            await records.change(call, add, **new)
+            waiting = await self._waiting(call, records, engagement)
+        replaced = [r["pg_id"] for r in waiting if change.replaces_pending(r)]
+        if change.adds and new["pg_id"] not in replaced:
+            replaced = []  # a repeated call, and a later one has removed its row
+        for row in replaced:
+            if not (change.adds and row == new["pg_id"]):
+                await self._write(call, records, "remove_pending", pg_id=row)
+        settled, _changed = await self._settle(call, records, engagement)
+        return self._answer(engagement, settled, pending=True)
 
     def _check(
         self, call: OperationCall, engagement: str, after: Sequence[Row]
     ) -> None:
         """Refuse, before anything is written, what would be worked out wrongly or could not
         be undone by the person who does it."""
-        rows = _live(after)
+        rows = _live(after, self.people)
         for row in rows:
             if (
                 row.action in READING
@@ -301,10 +412,51 @@ class AccessHooks:
         self, call: OperationCall, records: BatchRecords
     ) -> dict[str, object]:
         fields(call)
-        mine = [r for r, person in self.people.items() if person == call.actor.subject]
+        mine = [r for r, p in self.people.items() if p.login == call.actor.subject]
         if not mine:
             raise Refused("precondition_failed", "no_role")
-        return {"changed": await self.expand(call, records, mine[0])}
+        resolved = await self._resolve(call, records)
+        return {"changed": await self.expand(call, records, mine[0]) or resolved}
+
+    async def _resolve(self, call: OperationCall, records: BatchRecords) -> bool:
+        """The caller's first visit: each grant that waited for their login becomes an entitlement
+        row on their permanent id, then stops waiting. The row's id and key come from the pending
+        grant's, so a call that stopped half-way is simply made again."""
+        who = call.person_id
+        if who is None:
+            return False
+        waiting = _whole(
+            await records.every(
+                call, "list_pending_for_login", pg_login=call.actor.subject
+            )
+        )
+        now = datetime.now(UTC)
+        for row in waiting:
+            end = _read_end(row[PENDING_EXPIRES])
+            if not end or datetime.fromisoformat(end) > now:
+                new = {
+                    "ent_id": "ent-"
+                    + hashlib.sha256(f"pending:{row['pg_id']}".encode()).hexdigest()[
+                        :32
+                    ],
+                    "ent_subject_kind": "person",
+                    "ent_subject": who,
+                    "ent_action": row["pg_action"],
+                    "ent_resource_kind": row["pg_resource_kind"],
+                    "ent_resource_id": row["pg_resource_id"],
+                    "ent_effect": row["pg_effect"],
+                    **({EXPIRES: end} if end else {}),
+                }
+                add = "add_expiring_entitlement" if end else "add_entitlement"
+                try:
+                    await records.change(
+                        replace(call, key=f"pending:{row['pg_id']}"), add, **new
+                    )
+                except Refused as error:
+                    if error.code != "conflict":  # which says the row is there
+                        raise
+            await self._write(call, records, "remove_pending", pg_id=row["pg_id"])
+        return bool(waiting)
 
     async def expand(
         self, call: OperationCall, records: BatchRecords, role: str
@@ -348,10 +500,10 @@ class AccessHooks:
         )
 
     def _wanted(self, found: _Found) -> frozenset[Reader]:
-        rows = _live(found.rows)
+        rows = _live(found.rows, self.people)
         top: Record = ("engagement", found.engagement)
         chains = [(top,), *((("document", doc), top) for doc in found.documents)]
-        people = dict(self.people)
+        people = {role: p.login for role, p in self.people.items()}
         return frozenset(
             (*chain[0], role)
             for chain in chains
