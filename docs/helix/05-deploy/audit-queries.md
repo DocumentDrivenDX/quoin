@@ -70,6 +70,12 @@ A `status` line holds token counts and names, never text. **Not there either:** 
   three refused. What a trigger cannot stop is its owner dropping or altering the table, or the platform's
   superuser disabling it. Nothing in Quoin or batten does either.
 
+**Wider reading is not built, and batten has no part of it to use.** Batten's approvers and entitlements decide
+who may use an operation, a tool or a release; none of them guards this table, and no route of its host reads it
+(the contract says audit is "queried/exported only under current scope and access policy" and leaves the access to
+the operator). So any reader beyond the operator is a database grant by the operator or the platform's
+owner, outside both products, or a new batten route. Who that is, is the owner's decision (ADR-010, open question).
+
 ## The questions
 
 Settings go in the step's `env`, as the runbook's ["The settings of a step"](runbook.md#the-settings-of-a-step)
@@ -112,11 +118,32 @@ stop says nothing was lost through the queue; one without a clean stop says noth
 | What did the agent's tools do? | `tools` | Counts by tool and result, then each call: time, person, session, tool, effect, result, engagement | none | run locally only |
 | What can the table say about itself? | `compare` | Sessions where turn starts and ends differ; person and day where the agent's tool call counts differ from the host's; model calls paired one by one by model call id, in both directions | none | run locally only |
 | What ran as the application and not as a person? | `application` | What `system` and `watcher` (and `AUDIT_APPLICATION_ACTORS`, a comma-separated list) did, then every name in the window with its count and whether it is listed | none | run locally only |
+| Does the table show a gap in itself? (ADR-010 decision 5) | `completeness` | The leads of `failures` and `compare` that point at a call or an entry with no counterpart: calls with no end, turns that began and did not end, tool call counts and model calls that differ; then `leads: N` and, when it could not look at everything, `not checked: <why>`. **Exit status 1 when `N` is more than 0; 2 when it did not look at the whole table** | none; takes no narrowing setting; `AUDIT_DAYS` defaults to 366 | run locally only |
+| What would a retention period reach? | `retention` | The rows older than `AUDIT_RETENTION_DAYS` (count, oldest, newest of them, bytes of frames), the rows younger, and the older ones by month. It removes nothing and chooses no period, and has no default: the period is always given | `AUDIT_RETENTION_DAYS` | run locally only |
 | How big is the record? | `size` | Rows, first and last time, bytes with indexes, then rows for each day | none | run locally only |
 
 `deploy/job/audit.py` stays the count-and-first-row check of runbook step 8.4.
 
 ### What each answer cannot tell you
+
+- **`completeness`**: every row it prints is a lead and not a verdict (the same caveats as `compare` and the call with
+  no end below). It is the table-only half of ADR-010 decision 5. **It says "complete" only when it looked at
+  everything**: it refuses `AUDIT_APPLICATION_ACTORS` (a name listed there is exempt from the model-call leads, which narrows the check) and `AUDIT_ACTOR`, `AUDIT_SESSION`, `AUDIT_ENGAGEMENT`, `AUDIT_DOCUMENT`, `AUDIT_WORKFLOW` and
+  `AUDIT_REASON`, and when its window (`AUDIT_DAYS`, default and most 366) does not reach the table's first row, or the
+  table is empty, it prints `not checked: <why>` and exits 2, even with no lead. `leads: N` counts every lead; when
+  `AUDIT_LIMIT` cut a list it says so, and the lists show only the newest rows. It cannot compare each session's
+  agent frames with the host's frames of the same calls, since the host's rows carry no session. It pairs model
+  calls by id (only those that went through, `ok`) and compares tool calls by person and day, where a missing
+  agent entry and a surplus host row of the same person and day cancel and show nothing. A model call the host made
+  for a name the application runs as (`system`, `watcher`, `AUDIT_APPLICATION_ACTORS`) has no agent entry by design
+  and is not a lead. It cannot find a lost entry with no host counterpart (ADR-010, open question), and does not
+  compare the gateway's side. Nothing schedules it: running it by hand, or as a job step once scheduled work exists on
+  a workspace, is the operator's.
+- **Against ADR-010 decision 5**, which says the automatic check compares each session's agent frames with the host's frames
+  of the same calls: `completeness` cannot do that, because the host's rows carry no session. It pairs model calls by id
+  (only those that went through) and compares tool calls by person and day. Decision 5 is not changed by this page.
+- **`retention`**: it counts and decides nothing. The period is the owner's (ADR-010, open question), and no
+  command of batten or Quoin removes a row (below).
 
 - **`documents`**: the frame of a read that succeeded names the document, and since the change that added it
   the engagement, and never the session or the turn. Frames written before that change name no engagement. To
@@ -181,9 +208,19 @@ stop says nothing was lost through the queue; one without a clean stop says noth
   model call, so the key to join on is there, **if the gateway keeps those tags** (not checked); nothing reads the gateway's side); a person's groups at the time; whether a turn
   has all its records (the completeness check of ADR-010 is not built).
 
+## Open points of the record
+
+ADR-010 and FEAT-004 leave the retention period and any reader besides the operator to the owner, before real client
+records, and the loss of agent entries to a later decision. This page records what is true today (below, and "Who can
+read it"); the owner's questions, each with a recommendation, are in the description of pull request 63. Nothing here
+decides them.
+
 ## Retention, as it is today
 
-This is a fact and not a policy.
+This is a fact and not a policy. Batten leaves the period to the host's operator and has no command that
+removes or expires a row (its postgres-services guide, on batten main, says of the audit record "There is no retention
+command", and the table refuses a delete to every role). So a retention period needs the owner's choice and then a batten change that can apply it;
+Quoin has none to write. The `retention` question above shows what a candidate period would reach.
 
 - **Nothing removes a row.** The App, Quoin and batten have no job, setting or command that deletes or expires
   one, and the table refuses it (above). The runbook's routine table says "batten removes none".
