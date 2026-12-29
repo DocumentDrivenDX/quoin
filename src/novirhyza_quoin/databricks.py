@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from batten.capabilities import ModelBindingConfig, SecretsBinding
-from batten.contracts import Execution, OperationOutcome
+from batten.contracts import Execution, InstalledPerson, OperationOutcome
 from batten.hosting.databricks.embedded import (
     AgentOperator,
     DatabricksBindings,
@@ -126,8 +126,10 @@ def bindings(
     version = workflows.VERSION if searches else workflows.WITHOUT_SEARCH
     hooks = {**parts.hooks(), **loader.hooks()}
 
-    def execution(tables: TablePort, people: Mapping[str, str]) -> Execution:
-        loader.people = people
+    def execution(
+        tables: TablePort, people: Mapping[str, InstalledPerson]
+    ) -> Execution:
+        loader.people = {role: person.login for role, person in people.items()}
         return parts.execution(tables, people)
 
     def alias(identity: Literal["application", "caller"]) -> AliasBinding:

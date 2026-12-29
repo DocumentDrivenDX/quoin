@@ -95,7 +95,7 @@ corrected above). Then, each as one release built from a throwaway copy of the s
 > installed distribution is in its `databricks-apps` lock or is a wheel the deployment declares by hash.
 > Quoin ships one `requirements.txt` that the preparation script writes: binary-only, hash-pinned, with
 > Batten's four wheels and Quoin's own as `./wheels/<file>` lines. There is no `uv` project in the App and
-> the file is never edited. Batten PyPI release 0.1.0a5 does not have this path; 0.1.0a6 has it, and the four
+> the file is never edited. Batten PyPI release 0.1.0a5 does not have this path; 0.1.0a6 and 0.1.0a7 have it, and the four
 > Batten wheels now come from PyPI at that release (step 2).
 >
 > **Databricks Apps runs Python 3.11, and so does Quoin.** There is one version and no 3.13 path:
@@ -134,7 +134,7 @@ export NAME=quoin-test-1                 # every resource; a test name starts wi
 export DATABRICKS_CONFIG_PROFILE=<profile>  # the development workspace, and no other
 export SRC=/absolute/path/quoin-app      # the App's source directory
 export BATTEN=/absolute/path/batten      # a checkout of batten at the release tag below, for its scripts (the wheels come from PyPI)
-export BATTEN_COMMIT=83b31a16bb7b2296f1da227ddda9e61598969cb6   # tag v0.1.0a6
+export BATTEN_COMMIT=ab269caa073967152cf6c7501e0644fda9be08f4   # tag v0.1.0a7
 git -C "$BATTEN" checkout "$BATTEN_COMMIT"   # the release; it carries 327 (approve-release), 329 (authors from the variable) and 336 (approve-release reads one listing; shortened options refused), after 318 and 296
 export REL=/absolute/path/quoin-release  # the documents of steps 2, 3 and 5
 mkdir -p "$SRC/deployment" "$SRC/wheels"
@@ -181,9 +181,9 @@ that is filled in.
 ### 2. Build the release
 
 1. Check out Quoin at the release commit, with its CI green. Development, CI and the App all use batten
-   0.1.0a6 from PyPI, so the tests run on the code the App runs: the test that compares `APPROVING` in
-   `deploy/job/step.py` with the `permissions` subcommands whose parser requires `--as` runs in CI (0.1.0a6 has
-   `approve-release`), and `deploy/expected-requests/` is compared with 0.1.0a6's `permission_drafts`. Check
+   0.1.0a7 from PyPI, so the tests run on the code the App runs: the test that compares `APPROVING` in
+   `deploy/job/step.py` with the `permissions` subcommands whose parser requires `--as` runs in CI (0.1.0a7 has
+   `approve-release`), and `deploy/expected-requests/` is compared with 0.1.0a7's `permission_drafts`. Check
    once that the run was not skipped: `uv run pytest tests/unit/test_job_step.py -q` must show no `skipped`,
    and `uv run python scripts/expected_requests.py` must print nothing.
 2. Build Quoin's wheel and download batten's four from PyPI at the pinned release (`pyproject.toml`; the
@@ -194,8 +194,8 @@ that is filled in.
    rm -rf "$SRC/wheels" && mkdir "$SRC/wheels"
    uv build --wheel --out-dir "$SRC/wheels"
    uvx --from pip pip download --no-deps --only-binary=:all: --dest "$SRC/wheels" \
-     novirhyza-batten==0.1.0a6 novirhyza-batten-local==0.1.0a6 \
-     novirhyza-batten-tether==0.1.0a6 novirhyza-batten-storage==0.1.0a6
+     novirhyza-batten==0.1.0a7 novirhyza-batten-local==0.1.0a7 \
+     novirhyza-batten-tether==0.1.0a7 novirhyza-batten-storage==0.1.0a7
    rm -f "$SRC/wheels/.gitignore"
    ```
 
@@ -639,7 +639,7 @@ shows an ordinary run whose remaining sources were not attempted, and the alerts
 and the audit record of the roster question.
 
 **The settings file** is `quoin-settings.json` in the deployment folder, beside the other files the
-job is given, and the operator can read it back. A stopgap, because batten 0.1.0a6 takes job settings
+job is given, and the operator can read it back. A stopgap, because batten 0.1.0a7 takes job settings
 only for its own fixed names. Whether batten's start check accepts an extra file in that folder has
 **not been checked on a workspace**:
 

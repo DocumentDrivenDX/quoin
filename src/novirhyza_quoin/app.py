@@ -9,7 +9,13 @@ from pathlib import Path
 
 from batten.asgi import AppListing
 from batten.capabilities import Hook, ModelBindingConfig, VectorBindingConfig
-from batten.contracts import ArtifactRef, Operation, OperationCall, OperationOutcome
+from batten.contracts import (
+    ArtifactRef,
+    InstalledPerson,
+    Operation,
+    OperationCall,
+    OperationOutcome,
+)
 from batten.hosting.local import LocalApplication
 from batten.network.egress import Transport
 from batten.notify import Backend
@@ -78,8 +84,10 @@ class Hooks:
         self.collecting, self.access = CollectHooks(), AccessHooks()
 
     def execution(
-        self, tables: TablePort, people: Mapping[str, str]
+        self, tables: TablePort, installed: Mapping[str, InstalledPerson]
     ) -> QuoinOperations:
+        # Batten hands over each role's person id and login; Quoin's readers are keyed by login.
+        people = {role: person.login for role, person in installed.items()}
         found = QuoinOperations(tables)
         self.access.people = people
         self.collecting.admission.people = people

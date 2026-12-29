@@ -449,21 +449,21 @@ wheels = [
 
 [[package]]
 name = "novirhyza-batten"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "novirhyza-batten-storage" },
     { name = "starlette" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/49/8f/e05abda915a73b466269e4510a5cf09677b87450313d7369531d79b42ed3/novirhyza_batten-0.1.0a6.tar.gz", hash = "sha256:a4250ff1666c88f29b3aeba6dde03c98bdd4c99a4fc2fa6289ad79f6cc68dc52", size = 185235, upload-time = "2026-12-26T05:37:07.191Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c4/3c/9fecf1668a05483484fcc86f6d905d50c5e7839f65eebfc718a62f130488/novirhyza_batten-0.1.0a7.tar.gz", hash = "sha256:f283985ee8def260b20dd59cf282e705d361ff9035e7273352cbef09f6dac11a", size = 195625, upload-time = "2026-12-29T03:31:39.923Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8a/fa/7c94a3fd4c898a0c48c4050f89af468adfd4a85c261bbe47bcd8aaf54ca4/novirhyza_batten-0.1.0a6-py3-none-any.whl", hash = "sha256:bd094fd81e2f5c380fa1a4309dbe81c9c49612458316e9a09746926b8702d714", size = 274321, upload-time = "2026-12-26T05:37:05.749Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/3d/bc9fcc32c206640b129f0f66aca66091376e8eacb328693097e61c711125/novirhyza_batten-0.1.0a7-py3-none-any.whl", hash = "sha256:499170400068e342de63658876db07a7b3521faca2c9c842e8fce4bbd4441fc0", size = 286572, upload-time = "2026-12-29T03:31:38.522Z" },
 ]
 
 [[package]]
 name = "novirhyza-batten-local"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "novirhyza-batten" },
@@ -473,9 +473,9 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/09/d703dd5f6a2c9f2c8d26610098b757a63475ea0bf61b4de072f8b26026f4/novirhyza_batten_local-0.1.0a6.tar.gz", hash = "sha256:776a818c5c79815677b0d8473968e5b9989698ff99870c9cc20ddd55eb02a4e7", size = 302240, upload-time = "2026-12-26T05:37:03.4Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e0/ff/ef254f2a8945de932984038429c88352c816598dd42b854d30b3197ef00b/novirhyza_batten_local-0.1.0a7.tar.gz", hash = "sha256:42008fdb974a3896dac278f8b92cdead1c8a9e211d0522c8edca8025dd956a9f", size = 325292, upload-time = "2026-12-29T03:31:39.24Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/10/b05c49bec6d57085774415b4dfddc4a23644505fc37c47f42ece04fe2b5a/novirhyza_batten_local-0.1.0a6-py3-none-any.whl", hash = "sha256:302020aff5cbca31ef519c830f9537f8d6f54ef11a4f650b990d756d3303d6fd", size = 439468, upload-time = "2026-12-26T05:37:01.957Z" },
+    { url = "https://files.pythonhosted.org/packages/59/91/5b5f6d4c59e01d31f8c5d5ac3470a3d11f69d9a0f82764200052a8401279/novirhyza_batten_local-0.1.0a7-py3-none-any.whl", hash = "sha256:e18f26cfd9b24e995276e4768a708cdf48b4f47fdd8f0dc5caef526fb49fe36a", size = 473929, upload-time = "2026-12-29T03:31:37.797Z" },
 ]
 
 [package.optional-dependencies]
@@ -495,25 +495,25 @@ serving = [
 
 [[package]]
 name = "novirhyza-batten-storage"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d1/65/0a4efdf92aee4ca1f2bdd84c4a8f928a18d3763953f0e14034b10163204a/novirhyza_batten_storage-0.1.0a6.tar.gz", hash = "sha256:000c1d6fdd9c164b9bf52185732535edcff043883a12476157036bc4f74e23f9", size = 42365, upload-time = "2026-12-26T05:37:06.687Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/31/ea/d51fa224c2c6ad74a732907ceca8c85f62a11bc7963e699813e97c6d0ed3/novirhyza_batten_storage-0.1.0a7.tar.gz", hash = "sha256:594bfc504e3e2f6030a6d009ebc9eeea26a7164e31f111d6661c078a15725142", size = 42365, upload-time = "2026-12-29T03:31:33.952Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/0f/81028bc981b7b37d1a617c4feff7f4df2ea1559a51b09b393793f8297e22/novirhyza_batten_storage-0.1.0a6-py3-none-any.whl", hash = "sha256:67918519bfbc434568664108d011854986517160161dfee773ead939d905bcce", size = 59020, upload-time = "2026-12-26T05:37:05.477Z" },
+    { url = "https://files.pythonhosted.org/packages/40/30/c2f61a752337e146fe602ad2db0d06cc7d7b93a3e0aff7f6c642cd448277/novirhyza_batten_storage-0.1.0a7-py3-none-any.whl", hash = "sha256:3cbcf80b10e8abfd67552b57a85ee53b15cffe1e8e554fc2c5fb5d6fafafed1d", size = 59021, upload-time = "2026-12-29T03:31:33.037Z" },
 ]
 
 [[package]]
 name = "novirhyza-batten-tether"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "novirhiza-tether" },
     { name = "novirhiza-tether-web-api" },
     { name = "novirhyza-batten" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/63/b9/f2352f896400a760e27404413aa1bc543e4e8002c470b1681caa2016bbfc/novirhyza_batten_tether-0.1.0a6.tar.gz", hash = "sha256:870837b60e506365336a07c26fa5a88b5656dded4036d3a4b39c8fa6e9d58abc", size = 32079, upload-time = "2026-12-26T05:37:04.841Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a5/d2/b7c8fc9e831e9c0bff688954064dfc737a9172cdb21f9d19a5d484269939/novirhyza_batten_tether-0.1.0a7.tar.gz", hash = "sha256:3056095a21f97e7652b00d4cc6b31893809ba519c3268c1d8ccf2c2f366304e6", size = 32083, upload-time = "2026-12-29T03:31:34.723Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/0a/d3ae0ee42c367104c66b79cfb81987654e0e33945b06efce9b88a84af7ea/novirhyza_batten_tether-0.1.0a6-py3-none-any.whl", hash = "sha256:471b292c6cf69a18309b3009edc8732a904b896675955ebdfd2806975c65e215", size = 43649, upload-time = "2026-12-26T05:37:03.692Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/49/b6a89e862295240d71359bdee3b0c8d14af7d47404100b22577e8a5c41d4/novirhyza_batten_tether-0.1.0a7-py3-none-any.whl", hash = "sha256:78c16a86ef059ff5c0dd81baf04aec138697591a0f0994d365ef414ed79bb2da", size = 43648, upload-time = "2026-12-29T03:31:33.534Z" },
 ]
 
 [package.optional-dependencies]
@@ -559,23 +559,23 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "novirhyza-batten", specifier = "==0.1.0a6" },
-    { name = "novirhyza-batten-local", specifier = "==0.1.0a6" },
-    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], marker = "extra == 'databricks'", specifier = "==0.1.0a6" },
-    { name = "novirhyza-batten-storage", specifier = "==0.1.0a6" },
-    { name = "novirhyza-batten-tether", extras = ["postgres"], specifier = "==0.1.0a6" },
+    { name = "novirhyza-batten", specifier = "==0.1.0a7" },
+    { name = "novirhyza-batten-local", specifier = "==0.1.0a7" },
+    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], marker = "extra == 'databricks'", specifier = "==0.1.0a7" },
+    { name = "novirhyza-batten-storage", specifier = "==0.1.0a7" },
+    { name = "novirhyza-batten-tether", extras = ["postgres"], specifier = "==0.1.0a7" },
     { name = "psycopg", specifier = "==3.3.10" },
     { name = "umf-access", specifier = "==0.10.24" },
 ]
 provides-extras = ["databricks"]
 
 [package.metadata.requires-dev]
-build = [{ name = "novirhyza-batten-local", extras = ["authoring"], specifier = "==0.1.0a6" }]
+build = [{ name = "novirhyza-batten-local", extras = ["authoring"], specifier = "==0.1.0a7" }]
 dev = [
     { name = "httpx2", specifier = "==2.18.1" },
     { name = "markdown-it-py", specifier = "==4.0.0" },
-    { name = "novirhyza-batten-local", extras = ["authoring"], specifier = "==0.1.0a6" },
-    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], specifier = "==0.1.0a6" },
+    { name = "novirhyza-batten-local", extras = ["authoring"], specifier = "==0.1.0a7" },
+    { name = "novirhyza-batten-local", extras = ["lakebase", "serving"], specifier = "==0.1.0a7" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.4.1.post1" },
     { name = "pyyaml", specifier = "==6.0.3" },
